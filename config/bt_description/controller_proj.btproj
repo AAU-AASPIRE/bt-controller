@@ -6,9 +6,9 @@
         <Control ID="BC_Fallback"/>
         <Control ID="BC_Fallback_Async"/>
         <Action ID="Command_Execution">
-            <input_port name="Uuid" default="{ID}" type="std::string">UUID for the command to execute</input_port>
+            <input_port name="Uuid" default="{Uuid}" type="std::string">UUID for the command to execute</input_port>
             <input_port name="Command" default="Command" type="std::string">The command to execute on the station</input_port>
-            <input_port name="Station" default="{Station}" type="std::string">The station to register with</input_port>
+            <input_port name="Entity" default="{Station}" type="std::string">The station to register with</input_port>
         </Action>
         <Action ID="Configure">
             <output_port name="StationMap" default="{StationMap}" type="std::map&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt;, int, std::less&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; &gt;, std::allocator&lt;std::pair&lt;std::__cxx11::basic_string&lt;char, std::char_traits&lt;char&gt;, std::allocator&lt;char&gt; &gt; const, int&gt; &gt; &gt;">The StationMap of the system for this batch</output_port>
@@ -84,7 +84,13 @@
         <SubTree ID="Unload" editable="true">
             <input_port name="Station" default="Unload"/>
         </SubTree>
+        <Decorator ID="UseResource">
+            <input_port name="Context" default="-1" type="int">The Context on how the station should be used</input_port>
+            <inout_port name="Uuid" default="{Uuid}" type="std::string">UUID Used for registration</inout_port>
+            <input_port name="Station" default="{Station}" type="std::string">The station to register with</input_port>
+        </Decorator>
         <Decorator ID="UseStation">
+            <input_port name="Context" type="int">The Context on how the station should be used</input_port>
             <input_port name="Uuid" default="{ID}" type="std::string">UUID Used for registration</input_port>
             <input_port name="Station" default="{Station}" type="std::string">The station to register with</input_port>
         </Decorator>

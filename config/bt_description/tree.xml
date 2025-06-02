@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <root BTCPP_format="4">
   <BehaviorTree ID="Filling">
-    <UseStation Uuid="{ProductID}"
-                Station="{Station}">
+    <UseResource Uuid="{ProductID}"
+                 Station="{Station}">
       <ReactiveSequence>
         <ReactiveFallback>
           <Data_Condition expected_value="operational"
@@ -18,7 +18,7 @@
                           TargetPosition="{Station}"/>
           <Command_Execution Uuid="{ProductID}"
                              Command="Tare"
-                             Station="{Station}"/>
+                             Entity="{Station}"/>
           <BC_Fallback>
             <Data_Condition expected_value="2.0;2.2"
                             comparison_type="inside"
@@ -33,7 +33,7 @@
                               Station="{Station}"/>
               <Command_Execution Uuid="{ProductID}"
                                  Command="Dispense"
-                                 Station="{Station}"/>
+                                 Entity="{Station}"/>
             </Sequence>
             <Sequence>
               <Data_Condition expected_value="0"
@@ -48,7 +48,7 @@
           </BC_Fallback>
         </Sequence>
       </ReactiveSequence>
-    </UseStation>
+    </UseResource>
   </BehaviorTree>
 
   <BehaviorTree ID="Load">
@@ -56,8 +56,8 @@
       <PopElement ProductID="{ProductID}"
                   if_empty="SUCCESS"
                   Queue="{ProductIDs}"/>
-      <UseStation Uuid="{ProductID}"
-                  Station="{Station}">
+      <UseResource Uuid="{ProductID}"
+                   Station="{Station}">
         <ReactiveSequence>
           <ReactiveFallback>
             <Data_Condition expected_value="operational"
@@ -73,10 +73,10 @@
                             TargetPosition="{Station}"/>
             <Command_Execution Uuid="{ProductID}"
                                Command="Load"
-                               Station="{Station}"/>
+                               Entity="{Station}"/>
           </Sequence>
         </ReactiveSequence>
-      </UseStation>
+      </UseResource>
     </SequenceWithMemory>
   </BehaviorTree>
 
@@ -91,9 +91,21 @@
                           Field="State"
                           Message="State"
                           Station="Planar"/>
-          <Command_Execution Uuid="123"
-                             Command="Help"
-                             Station="Martin"/>
+          <UseResource Context="10"
+                       Uuid="{Uuid}"
+                       Station="Intervention">
+            <Sequence>
+              <Command_Execution Uuid="{Uuid}"
+                                 Command="Moin"
+                                 Entity="Intervention"/>
+              <Command_Execution Uuid="{Uuid}"
+                                 Command="Moin"
+                                 Entity="Intervention"/>
+              <Command_Execution Uuid="{Uuid}"
+                                 Command="Moin"
+                                 Entity="Intervention"/>
+            </Sequence>
+          </UseResource>
         </Fallback>
         <Parallel failure_count="-1"
                   success_count="1">
@@ -115,8 +127,8 @@
   </BehaviorTree>
 
   <BehaviorTree ID="QualityControl">
-    <UseStation Uuid="{ProductID}"
-                Station="{Station}">
+    <UseResource Uuid="{ProductID}"
+                 Station="{Station}">
       <ReactiveSequence>
         <ReactiveFallback>
           <Data_Condition expected_value="operational"
@@ -132,15 +144,15 @@
                           TargetPosition="{Station}"/>
           <Command_Execution Uuid="{ProductID}"
                              Command="Capture"
-                             Station="{Station}"/>
+                             Entity="{Station}"/>
         </Sequence>
       </ReactiveSequence>
-    </UseStation>
+    </UseResource>
   </BehaviorTree>
 
   <BehaviorTree ID="Scrap">
-    <UseStation Uuid="{ProductID}"
-                Station="{Station}">
+    <UseResource Uuid="{ProductID}"
+                 Station="{Station}">
       <ReactiveSequence>
         <ReactiveFallback>
           <Data_Condition expected_value="operational"
@@ -156,15 +168,15 @@
                           TargetPosition="{Station}"/>
           <Command_Execution Uuid="{ProductID}"
                              Command="Unload"
-                             Station="{Station}"/>
+                             Entity="{Station}"/>
         </Sequence>
       </ReactiveSequence>
-    </UseStation>
+    </UseResource>
   </BehaviorTree>
 
   <BehaviorTree ID="Stoppering">
-    <UseStation Uuid="{ProductID}"
-                Station="{Station}">
+    <UseResource Uuid="{ProductID}"
+                 Station="{Station}">
       <ReactiveSequence>
         <ReactiveFallback>
           <Data_Condition expected_value="operational"
@@ -180,15 +192,15 @@
                           TargetPosition="{Station}"/>
           <Command_Execution Uuid="{ProductID}"
                              Command="Stopper"
-                             Station="{Station}"/>
+                             Entity="{Station}"/>
         </Sequence>
       </ReactiveSequence>
-    </UseStation>
+    </UseResource>
   </BehaviorTree>
 
   <BehaviorTree ID="Unload">
-    <UseStation Uuid="{ProductID}"
-                Station="{Station}">
+    <UseResource Uuid="{ProductID}"
+                 Station="{Station}">
       <ReactiveSequence>
         <ReactiveFallback>
           <Data_Condition expected_value="operational"
@@ -204,10 +216,10 @@
                           TargetPosition="{Station}"/>
           <Command_Execution Uuid="{ProductID}"
                              Command="Unload"
-                             Station="{Station}"/>
+                             Entity="{Station}"/>
         </Sequence>
       </ReactiveSequence>
-    </UseStation>
+    </UseResource>
   </BehaviorTree>
 
   <BehaviorTree ID="Xbot_Production">
@@ -255,12 +267,12 @@
     <Control ID="BC_Fallback"/>
     <Action ID="Command_Execution">
       <input_port name="Uuid"
-                  default="{ID}"
+                  default="{Uuid}"
                   type="std::string">UUID for the command to execute</input_port>
       <input_port name="Command"
                   default="Command"
                   type="std::string">The command to execute on the station</input_port>
-      <input_port name="Station"
+      <input_port name="Entity"
                   default="{Station}"
                   type="std::string">The station to register with</input_port>
     </Action>
@@ -351,10 +363,13 @@
       <input_port name="Station"
                   default="Unload"/>
     </SubTree>
-    <Decorator ID="UseStation">
-      <input_port name="Uuid"
-                  default="{ID}"
-                  type="std::string">UUID Used for registration</input_port>
+    <Decorator ID="UseResource">
+      <input_port name="Context"
+                  default="-1"
+                  type="int">The Context on how the station should be used</input_port>
+      <inout_port name="Uuid"
+                  default="{Uuid}"
+                  type="std::string">UUID Used for registration</inout_port>
       <input_port name="Station"
                   default="{Station}"
                   type="std::string">The station to register with</input_port>
