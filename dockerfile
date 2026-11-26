@@ -17,7 +17,7 @@ RUN apt-get update && apt-get install -y \
 
 WORKDIR /opt/build_tp
 
-COPY ./BT_Controller/third_party ./third_party
+COPY ./third_party ./third_party
 
 # Paho.mqtt.cpp
 RUN mkdir paho_build && cd paho_build && \
@@ -101,27 +101,26 @@ COPY --from=third_party_builder /opt/third_party_install /usr/local
 
 RUN ldconfig
 
-WORKDIR /src/AP2030-UNS
+WORKDIR /src/bt-controller
 
-COPY ./BT_Controller/CMakeLists.txt ./BT_Controller/CMakeLists.txt
-#COPY ./MQTTSchemas ./MQTTSchema
-COPY ./BTDescriptions ./MQTTSchemas/
-COPY ./BT_Controller/src ./BT_Controller/src/
-COPY ./BT_Controller/include ./BT_Controller/include/
+COPY ./CMakeLists.txt ./CMakeLists.txt
+COPY ./src ./src/
+COPY ./include ./include/
+# Header-only, included from the source tree (CMakeLists: third_party/cpp-httplib)
+COPY ./third_party/cpp-httplib ./third_party/cpp-httplib/
 
-WORKDIR /src/AP2030-UNS/BT_Controller
 RUN mkdir -p build
 # The WORKDIR for cmake and make should be the build directory
-WORKDIR /src/AP2030-UNS/BT_Controller/build
+WORKDIR /src/bt-controller/build
 
-RUN --mount=type=cache,target=/src/AP2030-UNS/BT_Controller/build \
+RUN --mount=type=cache,target=/src/bt-controller/build \
     cmake ..
 
 # Create a directory where artifacts will be copied to become part of the layer
 RUN mkdir -p /opt/app_artifacts
 
-RUN --mount=type=cache,target=/src/AP2030-UNS/BT_Controller/build \
-    sh -c "make VERBOSE=1 -j$(nproc) && cp /src/AP2030-UNS/BT_Controller/build/bt_controller /opt/app_artifacts/"
+RUN --mount=type=cache,target=/src/bt-controller/build \
+    sh -c "make VERBOSE=1 -j$(nproc) && cp /src/bt-controller/build/bt_controller /opt/app_artifacts/"
 
 FROM ubuntu:jammy
 
@@ -142,11 +141,10 @@ COPY --from=third_party_builder /opt/third_party_install/lib/libbehaviortree_cpp
 COPY --from=third_party_builder /opt/third_party_install/lib/libjson-schema-validator.so* /usr/local/lib/
 RUN ldconfig
 
-WORKDIR /AP2030-UNS
+# Copy the artifact from the location where it was placed in the layer; config/ beside build/, as in the repository
+COPY --from=app_builder /opt/app_artifacts/bt_controller /app/build/bt_controller
+COPY ./config /app/config
 
-# Copy the artifact from the location where it was placed in the layer
-COPY --from=app_builder /opt/app_artifacts/bt_controller /AP2030-UNS/BT_Controller/build/bt_controller
-
-WORKDIR /AP2030-UNS/BT_Controller/build
+WORKDIR /app/build
 # Command to run the application
 CMD ["./bt_controller"]
