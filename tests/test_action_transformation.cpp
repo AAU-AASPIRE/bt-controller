@@ -88,7 +88,7 @@ TEST(ActionTransformation, ReadsArgsConstantsAndNow)
 
 TEST(ActionTransformation, ReadsParameterParametersAndVariables)
 {
-    // params[0] is the IMA dispenser, params[1] is a Product whose UUID
+    // params[0] is the dispensing station, params[1] is a Product whose UUID
     // we want to forward as the message Uuid (matches the YAML example
     // `'{"Uuid": params[1].Parameters.Uuid}'`).
     const nlohmann::json context = {
