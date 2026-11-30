@@ -199,6 +199,24 @@ namespace exec
                 step("call");
                 if (isCancelled())
                     stop(CallStatus::Cancelled, "halted before the call was sent");
+                result_.invocation = bindings_.at("invocation").value;
+                if (host_.journal)
+                {
+                    // write-ahead: a call the journal cannot record is not made
+                    JournalSent sent{result_.invocation, spec_.unit, host_.writer, spec_.capability,
+                                     spec_.operation.submodel_id + "#" + spec_.operation.id_short_path, {}, result_.inputs};
+                    for (const auto &subject : spec_.subjects)
+                        sent.subjects.push_back(subject.id.value);
+                    try
+                    {
+                        host_.journal->callSent(sent);
+                    }
+                    catch (const std::exception &e)
+                    {
+                        stop(CallStatus::Failed, std::string("the journal cannot record the call, so it is not made: ") + e.what());
+                    }
+                    step("journal sent");
+                }
                 result_.invoked = true;
                 step("invoke");
                 try
@@ -244,7 +262,23 @@ namespace exec
             result.message = spec.node + ": no Translation";
             return result;
         }
-        return Cycle(spec, host, cancelled).run();
+        auto result = Cycle(spec, host, cancelled).run();
+        if (host.journal && result.invoked)
+        {
+            JournalAnswer answer{toString(result.status), result.outcome.value_or(""), result.error.value_or(""),
+                                 result.status == CallStatus::Succeeded ? "" : result.message, result.outputs};
+            try
+            {
+                host.journal->callAnswered(result.invocation, answer);
+                result.steps.push_back("journal answered");
+            }
+            catch (const std::exception &e)
+            {
+                // the call was made; only the record of its answer is missing, so it stays in question
+                result.message += (result.message.empty() ? "" : "; ") + std::string("the journal did not record the answer: ") + e.what();
+            }
+        }
+        return result;
     }
 
     AsyncCall::AsyncCall(CallSpec spec, CallHost host) : shared_(std::make_shared<Shared>())

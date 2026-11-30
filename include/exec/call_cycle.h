@@ -1,5 +1,6 @@
 #pragma once
 
+#include "exec/journal.h"
 #include "exec/operation.h"
 #include "lua/translation.h"
 #include "state/state_store.h"
@@ -43,6 +44,8 @@ namespace exec
     struct CallSpec
     {
         std::string node;                                 // for messages
+        std::string unit;                                 // the unit the call is for (the journal's); empty: none
+        std::string capability;                           // what it runs, for the journal
         std::vector<SubjectSpec> subjects;
         nlohmann::json properties = nlohmann::json::object(); // the capability's properties for the scripts
         std::string pre;                                  // ASK of the Pre conditions; empty: none
@@ -76,6 +79,7 @@ namespace exec
         std::optional<std::string> error;
         std::string message;
         bool invoked = false;          // the call was sent (the device may have acted)
+        std::string invocation;        // the call's IRI ($invocation)
         nlohmann::json inputs;         // what Call returned
         nlohmann::json outputs;        // what the Operation answered
         std::vector<std::string> steps; // what was done, in order, for the log (and the journal, phase 8)
@@ -88,6 +92,8 @@ namespace exec
         state::StateStore &store;
         Invoker &invoker;
         std::string writer;
+        /// When given: the call is recorded as sent before it is made (and not made if that fails), and its answer after.
+        Journal *journal = nullptr;
     };
 
     /// Run one call to its end: Pre, Start effects, the subjects' state, Call, invoke, Reply, the End effects of the

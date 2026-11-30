@@ -8,6 +8,7 @@
 #include <thread>
 
 #include "bt/nodes.h"
+#include "exec/journal.h"
 
 using namespace bt_nodes;
 using nlohmann::json;
@@ -231,4 +232,26 @@ TEST_F(Fixture, ASkillThatDoesNotFitItsCapabilityStopsTheTreeWhenItIsBuilt)
     const auto hash = resolver.capability(json::parse(CAPABILITY))->translation_hash;
     auto pinned = factory.createTreeFromText(tree(SKILL + " translation=\"" + hash + "\""));
     EXPECT_NO_THROW(prepare(pinned));
+}
+
+TEST_F(Fixture, WithAJournalAUnitsWritesSettleItsCallsAndItsCallsAreRecorded)
+{
+    exec::StoreJournal journal(store);
+    context.journal = &journal;
+    auto t = factory.createTreeFromText(TREE);
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    const auto unit = t.rootBlackboard()->get<std::string>("unit");
+    std::vector<std::string> updates;
+    for (const auto &entry : store.log)
+        if (entry.rfind("update ", 0) == 0)
+            updates.push_back(entry.substr(7));
+    // admit (settles nothing yet), the call sent, the call answered, the End effects with the settling in one request
+    ASSERT_EQ(updates.size(), 4u);
+    EXPECT_NE(updates[0].find("settledAt"), std::string::npos);
+    EXPECT_NE(updates[1].find("sentAt"), std::string::npos);
+    EXPECT_NE(updates[1].find("<" + unit + ">"), std::string::npos);
+    EXPECT_NE(updates[2].find("answeredAt"), std::string::npos);
+    EXPECT_NE(updates[2].find("\"InTolerance\""), std::string::npos);
+    EXPECT_EQ(updates[3].find("INSERT DATA { <" + unit + "> <urn:p#result> 'in' } ;"), 0u) << updates[3];
+    EXPECT_NE(updates[3].find("settledAt"), std::string::npos);
 }

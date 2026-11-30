@@ -162,7 +162,12 @@ namespace bt_nodes
     {
         try
         {
-            context_.store->update(state::bindQuery(required(*this, "update"), bindingsOf(*this)));
+            std::string update = state::bindQuery(required(*this, "update"), bindingsOf(*this));
+            // the unit's answered calls are settled by its next write, in the same request (one transaction)
+            if (context_.journal)
+                if (auto unit = config().blackboard->getAnyLocked("unit"); unit && !unit->empty())
+                    update += " ;\n" + context_.journal->settle(unit->cast<std::string>());
+            context_.store->update(update);
             return BT::NodeStatus::SUCCESS;
         }
         catch (const BT::RuntimeError &)
@@ -296,6 +301,9 @@ namespace bt_nodes
         prepare();
         exec::CallSpec spec;
         spec.node = name();
+        spec.capability = capability_->container;
+        if (auto unit = config().blackboard->getAnyLocked("unit"); unit && !unit->empty())
+            spec.unit = unit->cast<std::string>();
         for (size_t i = 0; i < subjects_.size(); ++i)
         {
             const auto &binding = subjects_[i];
@@ -323,8 +331,8 @@ namespace bt_nodes
         setOutput("outcome", std::string());
         setOutput("error", std::string());
         last_.reset();
-        call_ = std::make_unique<exec::AsyncCall>(std::move(spec),
-                                                  exec::CallHost{*context_.store, *context_.invoker, context_.writer});
+        call_ = std::make_unique<exec::AsyncCall>(
+            std::move(spec), exec::CallHost{*context_.store, *context_.invoker, context_.writer, context_.journal});
         return BT::NodeStatus::RUNNING;
     }
 

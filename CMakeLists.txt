@@ -31,6 +31,7 @@ add_library(bt_controller_common STATIC
     src/exec/aas_invoker.cpp
     src/exec/call_cycle.cpp
     src/exec/capability.cpp
+    src/exec/journal.cpp
     src/bt/nodes.cpp
     src/bt/batch.cpp
     src/bt/run_metrics.cpp
@@ -102,7 +103,7 @@ if(BT_CONTROLLER_BUILD_TESTS)
     )
     add_test(NAME test_utils COMMAND test_utils)
 
-    foreach(test test_lua_sandbox test_translation test_state_store test_aas_invoker test_call_cycle test_nodes test_capability test_aas_client test_batch test_batch_station)
+    foreach(test test_lua_sandbox test_translation test_state_store test_aas_invoker test_call_cycle test_nodes test_capability test_aas_client test_batch test_batch_station test_journal)
         add_executable(${test} tests/${test}.cpp)
         target_link_libraries(${test} PRIVATE bt_controller_common GTest::gtest GTest::gtest_main)
         add_test(NAME ${test} COMMAND ${test})

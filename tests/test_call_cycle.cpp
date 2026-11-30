@@ -273,6 +273,88 @@ TEST(CallCycle, SubjectsMayNotTakeTheHostsNames)
     EXPECT_EQ(runCall(spec, {store, invoker, "bt:1"}).status, CallStatus::Failed);
 }
 
+namespace
+{
+    struct FakeJournal : exec::Journal
+    {
+        std::vector<std::string> log;
+        bool fail = false;
+        exec::JournalSent last_sent;
+        exec::JournalAnswer last_answer;
+        void unitAdmitted(const std::string &, const std::string &, const std::string &, const std::string &) override {}
+        void unitEnded(const std::string &, const std::string &) override {}
+        void callSent(const exec::JournalSent &sent) override
+        {
+            if (fail)
+                throw state::StoreError("store down");
+            last_sent = sent;
+            log.push_back("sent");
+        }
+        void callAnswered(const std::string &invocation, const exec::JournalAnswer &answer) override
+        {
+            EXPECT_EQ(invocation, last_sent.invocation);
+            last_answer = answer;
+            log.push_back("answered");
+        }
+        std::string settle(const std::string &) const override { return ""; }
+        std::vector<exec::OpenCall> openCalls(const std::string &) override { return {}; }
+        std::vector<std::string> unfinishedUnits(const std::string &) override { return {}; }
+    };
+}
+
+TEST(CallCycle, TheJournalRecordsACallBeforeItIsMadeAndItsAnswerAfter)
+{
+    FakeStore store;
+    FakeInvoker invoker;
+    FakeJournal journal;
+    invoker.answer = [&](const json &)
+    {
+        EXPECT_EQ(journal.log, (std::vector<std::string>{"sent"})) << "recorded before the call";
+        return json{{"ErrorID", 0}, {"Weight", 1.95}};
+    };
+    auto spec = filling();
+    spec.unit = UNIT;
+    spec.capability = "OfferedCapabilities/Filling";
+    const auto result = runCall(spec, {store, invoker, "bt:1", &journal});
+    EXPECT_EQ(result.status, CallStatus::Succeeded) << result.message;
+    EXPECT_EQ(journal.log, (std::vector<std::string>{"sent", "answered"}));
+    EXPECT_EQ(journal.last_sent.unit, UNIT);
+    EXPECT_EQ(journal.last_sent.invocation, result.invocation);
+    EXPECT_EQ(journal.last_sent.inputs, (json{{"Volume", 2.0}}));
+    EXPECT_EQ(journal.last_sent.subjects.size(), 4u);
+    EXPECT_EQ(journal.last_answer.status, "Succeeded");
+    EXPECT_EQ(journal.last_answer.outcome, "InTolerance");
+}
+
+TEST(CallCycle, ACallTheJournalCannotRecordIsNotMade)
+{
+    FakeStore store;
+    FakeInvoker invoker;
+    FakeJournal journal;
+    journal.fail = true;
+    const auto result = runCall(filling(), {store, invoker, "bt:1", &journal});
+    EXPECT_EQ(result.status, CallStatus::Failed);
+    EXPECT_FALSE(result.invoked);
+    EXPECT_TRUE(invoker.calls.empty());
+    EXPECT_TRUE(contains(result.message, "not made")) << result.message;
+}
+
+TEST(CallCycle, TheJournalRecordsAFailedCallsError)
+{
+    FakeStore store;
+    FakeInvoker invoker;
+    FakeJournal journal;
+    invoker.answer = [](const json &) { return json{{"ErrorID", 3}, {"Weight", 0.0}}; };
+    runCall(filling(), {store, invoker, "bt:1", &journal});
+    EXPECT_EQ(journal.last_answer.status, "SkillFailed");
+    EXPECT_EQ(journal.last_answer.error, "PumpFault");
+
+    FakeJournal halted;
+    std::atomic<bool> cancelled{true};
+    runCall(filling(), {store, invoker, "bt:1", &halted}, &cancelled);
+    EXPECT_TRUE(halted.log.empty()) << "nothing sent, nothing to record";
+}
+
 TEST(AsyncCall, TheTreeKeepsTickingWhileTheSkillRuns)
 {
     FakeStore store;

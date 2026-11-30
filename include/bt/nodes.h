@@ -2,6 +2,7 @@
 
 #include "exec/call_cycle.h"
 #include "exec/capability.h"
+#include "exec/journal.h"
 #include "state/state_store.h"
 
 #include <behaviortree_cpp/bt_factory.h>
@@ -26,6 +27,7 @@ namespace bt_nodes
         state::StateStore *store = nullptr;
         exec::Invoker *invoker = nullptr;
         exec::CapabilityResolver *capabilities = nullptr;
+        exec::Journal *journal = nullptr; // when given: calls recorded, writes settle the unit's calls (plan 4.9)
         std::string writer; // bt:<instance>
         /// The graph of the current state (spec 13): where a subject's state is read for the scripts.
         std::string state_graph = "https://smartproductionlab.aau.dk/state";
