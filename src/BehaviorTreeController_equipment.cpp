@@ -6,10 +6,8 @@
 #include <behaviortree_cpp/loggers/groot2_publisher.h>
 #include <behaviortree_cpp/xml_parsing.h>
 
-#include "bt/register_all_nodes.h"
-#include "bt/execution_refs.h"
+#include "bt/nodes.h"
 #include "backends/aas/aas_client.h"
-#include "backends/backend_registry.h"
 #include "utils.h"
 
 #include <iostream>
@@ -23,9 +21,8 @@ bool BehaviorTreeController::registerNodesWithAASConfig()
 {
     try
     {
-        registerAllNodes(*bt_factory_);
+        bt_nodes::registerNodes(*bt_factory_, *nodes_);
 
-        BackendRegistry::instance().initializeAll();
         return true;
     }
     catch (const std::exception &e)
@@ -54,7 +51,7 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
 {
     try
     {
-        auto u = BackendRegistry::instance().getAasClient()->fetchPolicyBTUrl(pid);
+        auto u = aas_client_->fetchPolicyBTUrl(pid);
         if (!u.has_value())
             return false;
         std::string url = u.value();

@@ -10,9 +10,6 @@
 
 #include "BehaviorTreeController.h"
 
-#include "bt/execution_refs.h"
-#include "bt/register_all_nodes.h"
-#include "backends/backend_registry.h"
 #include "utils.h"
 
 #include <behaviortree_cpp/loggers/groot2_publisher.h>
@@ -248,8 +245,6 @@ void BehaviorTreeController::Resetting()
         std::lock_guard<std::mutex> lk(process_aas_id_mutex_);
         process_aas_id_.clear();
     }
-
-    BackendRegistry::instance().deinitializeAll();
 
     if (bt_tree_.rootNode())
     {

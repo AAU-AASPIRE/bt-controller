@@ -11,9 +11,10 @@
 #include <behaviortree_cpp/xml_parsing.h>
 
 #include "backends/controller_rest_api.h"
-#include "bt/register_all_nodes.h"
-#include "bt/execution_refs.h"
-#include "backends/backend_registry.h"
+#include "backends/aas/aas_client.h"
+#include "bt/nodes.h"
+#include "exec/operation.h"
+#include "state/state_store.h"
 #include "utils.h"
 
 #include <csignal>
@@ -40,8 +41,13 @@ BehaviorTreeController::BehaviorTreeController(int argc, char *argv[])
     g_controller_instance = this;
     loadAppConfiguration(argc, argv);
 
-    // Hand the config to the registry: it creates the AAS client and the KG client.
-    BackendRegistry::instance().configure(app_params_);
+    aas_client_ = std::make_unique<AASClient>(app_params_.aasServerUrl, app_params_.aasRegistryUrl);
+    state_store_ = std::make_unique<state::SparqlStore>(state::SparqlStore::oxigraph(app_params_.state_store_url));
+    invoker_ = std::make_unique<exec::AasInvoker>(app_params_.aasServerUrl);
+    nodes_ = std::make_unique<bt_nodes::NodeContext>();
+    nodes_->store = state_store_.get();
+    nodes_->invoker = invoker_.get();
+    nodes_->writer = "bt:" + app_params_.controller_id;
 
     // REST API.
     {

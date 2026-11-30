@@ -86,11 +86,10 @@ BtControllerParameters loadControllerParameters(int argc, char *argv[])
 
     params.metrics_dir = envOrDefault("BT_METRICS_DIR", params.metrics_dir);
     params.rest_api_port = std::stoi(envOrDefault("BT_REST_API_PORT", std::to_string(params.rest_api_port)));
-    params.kg_query_url = envOrDefault("FUSEKI_QUERY_URL", "http://kg-fuseki:3030/kg/sparql");
-    params.kg_update_url = envOrDefault("FUSEKI_UPDATE_URL", "");
-    params.kg_graph = envOrDefault("KG_ABOX_GRAPH", "urn:kg:abox");
+    params.state_store_url = envOrDefault("STATE_STORE_URL", params.state_store_url);
     params.bt_local_descriptions_dir = envOrDefault("BT_LOCAL_DESCRIPTIONS_DIR", "");
 
-    std::cout << "  Metrics Dir: " << params.metrics_dir << std::endl;
+    std::cout << "  Metrics Dir: " << params.metrics_dir << std::endl
+              << "  State Store: " << params.state_store_url << std::endl;
     return params;
 }

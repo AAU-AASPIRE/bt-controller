@@ -20,9 +20,7 @@ struct BtControllerParameters
     std::string metrics_dir = "/data/run_metrics"; // BT_METRICS_DIR
     int rest_api_port = 8090;                      // BT_REST_API_PORT; 0 disables it
 
-    std::string kg_query_url;  // FUSEKI_QUERY_URL
-    std::string kg_update_url; // FUSEKI_UPDATE_URL
-    std::string kg_graph;      // KG_ABOX_GRAPH
+    std::string state_store_url = "http://state-store:7878"; // STATE_STORE_URL: the state store (Oxigraph)
 };
 
 /// Replace ${VAR} and ${VAR:-default} with the environment's values.

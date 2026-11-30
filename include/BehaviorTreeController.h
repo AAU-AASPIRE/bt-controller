@@ -13,6 +13,19 @@
 #include "utils.h"
 
 class ControllerRestApi;
+class AASClient;
+namespace state
+{
+    class SparqlStore;
+}
+namespace exec
+{
+    class AasInvoker;
+}
+namespace bt_nodes
+{
+    struct NodeContext;
+}
 
 class BehaviorTreeController;
 extern BehaviorTreeController *g_controller_instance;
@@ -47,6 +60,12 @@ public:
 private:
     BtControllerParameters app_params_;
     std::unique_ptr<BT::BehaviorTreeFactory> bt_factory_;
+
+    // What the nodes run against (plan 4.8): the AAS, the state store, the Operations.
+    std::unique_ptr<AASClient> aas_client_;
+    std::unique_ptr<state::SparqlStore> state_store_;
+    std::unique_ptr<exec::AasInvoker> invoker_;
+    std::unique_ptr<bt_nodes::NodeContext> nodes_;
 
     // BT infrastructure owned by controller.
     std::unique_ptr<ControllerRestApi> rest_api_;

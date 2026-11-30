@@ -3,8 +3,6 @@
 
 #include "BehaviorTreeController.h"
 
-#include "bt/execution_refs.h"
-#include "backends/backend_registry.h"
 #include "utils.h"
 
 #include <behaviortree_cpp/loggers/bt_observer.h>

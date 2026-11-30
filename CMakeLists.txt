@@ -20,18 +20,11 @@ add_library(bt_controller_common STATIC
     src/http.cpp
     src/controller_config.cpp
     src/backends/aas/aas_client.cpp
-    src/bt/execution_refs.cpp
     src/bt/bt_log.cpp
-    src/backends/kg/kg_query_client.cpp
-    src/backends/backend_registry.cpp
-    src/backends/aas/action_backend.cpp
-    src/backends/kg/condition_backend.cpp
     src/backends/controller_rest_api.cpp
     src/BehaviorTreeController_PackML.cpp
     src/BehaviorTreeController_equipment.cpp
     src/BehaviorTreeController_metrics.cpp
-    src/bt/actions/execute_action_node.cpp
-    src/bt/conditions/fluent_check_node.cpp
     src/lua/sandbox.cpp
     src/lua/translation.cpp
     src/state/state_store.cpp
@@ -95,17 +88,6 @@ option(BT_CONTROLLER_BUILD_TESTS "Build BT_Controller unit tests" OFF)
 if(BT_CONTROLLER_BUILD_TESTS)
     find_package(GTest REQUIRED)
     enable_testing()
-    add_executable(test_execution_refs
-        tests/test_execution_refs.cpp
-    )
-    target_link_libraries(test_execution_refs
-        PRIVATE
-            bt_controller_common
-            GTest::gtest
-            GTest::gtest_main
-    )
-    add_test(NAME test_execution_refs COMMAND test_execution_refs)
-
     add_executable(test_utils
         tests/test_utils.cpp
     )
