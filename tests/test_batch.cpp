@@ -8,6 +8,7 @@
 #include <set>
 
 #include "bt/batch.h"
+#include "bt/run_metrics.h"
 
 using bt_run::Batch;
 using bt_run::BatchOptions;
@@ -166,4 +167,27 @@ TEST_F(Fixture, HaltingStopsEveryRunningInstance)
 TEST_F(Fixture, NeedsAnInstance)
 {
     EXPECT_THROW(Batch(tree(1), {.quantity = 1, .instances = 0}, "urn:process"), std::invalid_argument);
+}
+
+TEST_F(Fixture, MetricsReportEachUnitAndTheNodesSummedOverUnits)
+{
+    Batch batch(tree(2, 3), {.quantity = 3, .instances = 2}, "urn:process");
+    bt_run::RunMetrics metrics;
+    metrics.begin("run-1", "urn:process", "bt-test", batch.options());
+    batch.on_admitted = [&](const bt_run::UnitRecord &unit, BT::Tree &t) { metrics.unitAdmitted(unit, t); };
+    batch.on_ended = [&](const bt_run::UnitRecord &unit, BT::Tree &t) { metrics.unitEnded(unit, t); };
+    const auto status = runToEnd(batch);
+    const auto report = metrics.report(status);
+
+    EXPECT_EQ(report["final_status"], "FAILURE");
+    EXPECT_EQ(report["quantity"], 3);
+    EXPECT_EQ(report["instances"], 2);
+    EXPECT_EQ(report["units_ended"], 3);
+    EXPECT_EQ(report["units_succeeded"], 2);
+    ASSERT_EQ(report["units"].size(), 3u);
+    EXPECT_EQ(report["units"][0]["unit"], batch.units()[0].unit);
+    ASSERT_EQ(report["by_node"].size(), 1u) << "one node, summed over the units";
+    EXPECT_EQ(report["by_node"][0]["success"], 2);
+    EXPECT_EQ(report["by_node"][0]["failure"], 1);
+    EXPECT_EQ(report["by_category"]["action"]["success"], 2);
 }

@@ -33,6 +33,7 @@ add_library(bt_controller_common STATIC
     src/exec/capability.cpp
     src/bt/nodes.cpp
     src/bt/batch.cpp
+    src/bt/run_metrics.cpp
 )
 
 target_include_directories(bt_controller_common
