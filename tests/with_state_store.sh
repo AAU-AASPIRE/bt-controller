@@ -8,9 +8,14 @@ trap 'docker rm -f "$name-store" >/dev/null 2>&1; docker network rm "$name" >/de
 docker run -d --rm --name "$name-store" --network "$name" ghcr.io/oxigraph/oxigraph:0.5.13 \
     serve --location /data --bind 0.0.0.0:7878 >/dev/null
 docker build -q --target test -t "$name" -f dockerfile . >/dev/null
-# ctest counts a skipped test as passed: the store's tests run once more on their own, and a skip fails the run.
+# ctest counts a skipped test as passed: the tests that need the store (Oxigraph.*) run once more on their own,
+# and a skip fails the run.
 docker run --rm --network "$name" -e STATE_STORE_URL="http://$name-store:7878" "$name" sh -c '
-    ctest --test-dir /src/bt-controller/build-tests --output-on-failure &&
-    out=$(/src/bt-controller/build-tests/test_state_store --gtest_filter="Oxigraph.*") && echo "$out" | tail -3 &&
-    ! echo "$out" | grep -q SKIPPED'
+    cd /src/bt-controller/build-tests && ctest --output-on-failure || exit 1
+    for t in test_*; do
+        [ -x "$t" ] || continue
+        out=$(./$t --gtest_filter="Oxigraph.*") || { echo "$out"; exit 1; }
+        if echo "$out" | grep -q SKIPPED; then echo "$t: skipped a store test"; exit 1; fi
+        echo "$out" | grep -q "PASSED  \] [1-9]" && echo "$t: $(echo "$out" | grep "PASSED")"
+    done'
 docker rmi "$name" >/dev/null

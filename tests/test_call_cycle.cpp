@@ -3,6 +3,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cstdlib>
 #include <functional>
 
 #include "exec/call_cycle.h"
@@ -294,4 +295,47 @@ TEST(AsyncCall, TheTreeKeepsTickingWhileTheSkillRuns)
     }
     ASSERT_TRUE(result);
     EXPECT_EQ(result->status, CallStatus::Succeeded) << result->message;
+}
+
+TEST(Oxigraph, ACallWritesItsEffectsAndProvenanceAsTheStoreHoldsThem)
+{
+    const char *url = std::getenv("STATE_STORE_URL");
+    if (!url)
+        GTEST_SKIP() << "STATE_STORE_URL is not set (tests/with_state_store.sh)";
+    auto store = state::SparqlStore::oxigraph(url);
+    const std::string G = "<https://smartproductionlab.aau.dk/state>";
+    const std::string PROV = "https://smartproductionlab.aau.dk/dmp/state#";
+    store.update("DELETE WHERE { GRAPH " + G + " { <" + UNIT + "> ?p ?o } }; DELETE WHERE { GRAPH " + G +
+                 " { <" + MODULE + "> ?p ?o } }; DELETE WHERE { GRAPH <" + "https://smartproductionlab.aau.dk/state/provenance" + "> { ?r ?p ?o } }");
+    // The module reports itself idle (observed, the DMP's) a moment after the call; the unit starts empty.
+    store.update("INSERT DATA { GRAPH " + G + " { <" + UNIT + "> <" + LAB + "Empty> true } }");
+
+    FakeInvoker invoker;
+    invoker.answer = [&](const json &)
+    {
+        store.update("INSERT DATA { GRAPH " + G + " { <" + MODULE + "> <" + LAB + "Idle> true } }");
+        return json{{"ErrorID", 0}, {"Weight", 2.02}};
+    };
+    auto spec = filling();
+    spec.pre = "ASK { GRAPH " + G + " { $unit <" + LAB + "Empty> true } }";
+    spec.start = {};
+    spec.post = "ASK { GRAPH " + G + " { $unit <" + LAB + "FillResult> \"InTolerance\" } }";
+    // One effect set, one update: replace the asserted values and their provenance record (spec 13).
+    spec.outcomes["InTolerance"] = {
+        "PREFIX lab: <" + LAB + ">\nPREFIX prov: <" + PROV + ">\n"
+        "DELETE { GRAPH " + G + " { $unit lab:Empty ?e . $unit lab:FillResult ?r } }\n"
+        "INSERT { GRAPH " + G + " { $unit lab:Empty false . $unit lab:FillResult \"InTolerance\" }\n"
+        "         GRAPH <https://smartproductionlab.aau.dk/state/provenance> {\n"
+        "           <urn:test:record> prov:subject $unit ; prov:property lab:FillResult ; prov:writer $writer ;\n"
+        "                             prov:source $invocation ; prov:time $time } }\n"
+        "WHERE { OPTIONAL { GRAPH " + G + " { $unit lab:Empty ?e } } OPTIONAL { GRAPH " + G + " { $unit lab:FillResult ?r } } }",
+        {"ASK { GRAPH " + G + " { $module <" + LAB + "Idle> true } }"}};
+
+    const auto result = runCall(spec, {store, invoker, "bt:instance-1"});
+    ASSERT_EQ(result.status, CallStatus::Succeeded) << result.message;
+    EXPECT_FALSE(store.ask("ASK { GRAPH " + G + " { <" + UNIT + "> <" + LAB + "Empty> true } }"));
+    const auto prov = store.select("SELECT ?w ?s WHERE { GRAPH ?g { <urn:test:record> <" + PROV + "writer> ?w ; <" + PROV + "source> ?s } }");
+    ASSERT_EQ(prov.size(), 1u);
+    EXPECT_EQ(prov[0].at("w").json(), "bt:instance-1");
+    EXPECT_EQ(prov[0].at("s").value.rfind("urn:uuid:", 0), 0u);
 }
