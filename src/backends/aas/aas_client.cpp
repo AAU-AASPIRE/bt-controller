@@ -6,30 +6,11 @@
 #include <regex>
 #include "utils.h"
 
-namespace
-{
-    std::optional<std::string> lastKeyValue(const nlohmann::json &reference_element)
-    {
-        if (!reference_element.is_object())
-            return std::nullopt;
-        if (!reference_element.contains("value") || !reference_element["value"].is_object())
-            return std::nullopt;
-        const auto &val = reference_element["value"];
-        if (!val.contains("keys") || !val["keys"].is_array() || val["keys"].empty())
-            return std::nullopt;
-        const auto &last = val["keys"].back();
-        if (!last.contains("value") || !last["value"].is_string())
-            return std::nullopt;
-        return last["value"].get<std::string>();
-    }
-}
-
 static size_t WriteCallback(void *contents, size_t size, size_t nmemb, void *userp)
 {
     ((std::string *)userp)->append((char *)contents, size * nmemb);
     return size * nmemb;
 }
-
 
 AASClient::AASClient(const std::string &aas_server_url, const std::string &registry_url)
     : aas_server_url_(aas_server_url),
@@ -91,64 +72,6 @@ nlohmann::json AASClient::makeGetRequest(const std::string &endpoint, bool use_r
     }
 
     return nlohmann::json::parse(readBuffer);
-}
-
-std::optional<nlohmann::json> AASClient::fetchPropertyValue(
-    const std::string &asset_id,
-    const std::string &submodel_id_short,
-    const std::string &property_id_short)
-{
-    // Simple version: delegate to path-based version with single-element vector
-    return fetchPropertyValue(asset_id, submodel_id_short, std::vector<std::string>{property_id_short});
-}
-
-std::optional<nlohmann::json> AASClient::fetchPropertyValue(
-    const std::string &asset_id,
-    const std::string &submodel_id_short,
-    const std::vector<std::string> &property_path)
-{
-    try
-    {
-        std::cout << "Fetching property value from AAS with path - Asset: " << asset_id
-                  << ", Submodel: " << submodel_id_short
-                  << ", Path: [";
-        for (size_t i = 0; i < property_path.size(); ++i)
-        {
-            std::cout << property_path[i];
-            if (i < property_path.size() - 1)
-                std::cout << " -> ";
-        }
-        std::cout << "]" << std::endl;
-
-        // Fetch the submodel data using common helper
-        auto submodel_data = fetchSubmodelData(asset_id, submodel_id_short);
-        if (!submodel_data.has_value())
-        {
-            return std::nullopt;
-        }
-
-        // Navigate through the path to find the target property
-        if (!submodel_data->contains("submodelElements") || !(*submodel_data)["submodelElements"].is_array())
-        {
-            std::cerr << "Submodel missing submodelElements array" << std::endl;
-            return std::nullopt;
-        }
-
-        // Use the extracted recursive search method
-        auto result = searchPropertyInElements((*submodel_data)["submodelElements"], property_path, 0);
-        if (result.has_value())
-        {
-            return result;
-        }
-
-        std::cerr << "Could not find property path" << std::endl;
-        return std::nullopt;
-    }
-    catch (const std::exception &e)
-    {
-        std::cerr << "Exception fetching property value with path from AAS: " << e.what() << std::endl;
-        return std::nullopt;
-    }
 }
 
 std::optional<nlohmann::json> AASClient::fetchSubmodelData(
@@ -255,201 +178,6 @@ std::optional<nlohmann::json> AASClient::fetchSubmodelData(
     }
 }
 
-std::optional<nlohmann::json> AASClient::searchPropertyInElements(
-    const nlohmann::json &elements,
-    const std::vector<std::string> &property_path,
-    size_t path_idx)
-{
-    if (path_idx >= property_path.size())
-    {
-        return std::nullopt;
-    }
-
-    const std::string &target_id_short = property_path[path_idx];
-    bool is_last_element = (path_idx == property_path.size() - 1);
-
-    // Search at current level
-    for (const auto &elem : elements)
-    {
-        if (elem.contains("idShort") && elem["idShort"] == target_id_short)
-        {
-            // Found matching element
-            if (is_last_element)
-            {
-                // This is the target property - return its value
-                if (elem.contains("value") && !elem["value"].is_array())
-                {
-                    std::cout << "Found property at path end, value: " << elem["value"].dump() << std::endl;
-                    return elem["value"];
-                }
-                else if (elem.contains("valueId"))
-                {
-                    std::cout << "Found property at path end, valueId: " << elem["valueId"].dump() << std::endl;
-                    return elem["valueId"];
-                }
-                else if (elem.contains("value") && elem["value"].is_array())
-                {
-                    // Return the whole collection/element if it's an array
-                    std::cout << "Found collection at path end" << std::endl;
-                    return elem["value"];
-                }
-                else
-                {
-                    std::cerr << "Found element but it has no value or valueId" << std::endl;
-                    return std::nullopt;
-                }
-            }
-            else
-            {
-                // Not the last element - descend into nested structure
-                if (elem.contains("value") && elem["value"].is_array())
-                {
-                    auto result = searchPropertyInElements(elem["value"], property_path, path_idx + 1);
-                    if (result.has_value())
-                        return result;
-                }
-                else if (elem.contains("statements") && elem["statements"].is_array())
-                {
-                    auto result = searchPropertyInElements(elem["statements"], property_path, path_idx + 1);
-                    if (result.has_value())
-                        return result;
-                }
-            }
-        }
-    }
-
-    // Not found at this level - search recursively in nested structures
-    for (const auto &elem : elements)
-    {
-        if (elem.contains("value") && elem["value"].is_array())
-        {
-            auto result = searchPropertyInElements(elem["value"], property_path, path_idx);
-            if (result.has_value())
-                return result;
-        }
-        else if (elem.contains("statements") && elem["statements"].is_array())
-        {
-            auto result = searchPropertyInElements(elem["statements"], property_path, path_idx);
-            if (result.has_value())
-                return result;
-        }
-    }
-
-    return std::nullopt;
-}
-
-std::optional<nlohmann::json> AASClient::fetchRequiredCapabilities(const std::string &aas_shell_id)
-{
-    try
-    {
-        std::cout << "Fetching RequiredCapabilities submodel for AAS: " << aas_shell_id << std::endl;
-
-        // Step 1: Fetch the full shell to get submodel references
-        std::string encoded_id = bt_utils::base64urlEncode(aas_shell_id);
-        std::string shell_endpoint = "/shells/" + encoded_id;
-        nlohmann::json shell_data = makeGetRequest(shell_endpoint);
-
-        if (!shell_data.contains("submodels") || !shell_data["submodels"].is_array())
-        {
-            std::cerr << "Shell missing submodels array" << std::endl;
-            return std::nullopt;
-        }
-
-        // Step 2: Find the RequiredCapabilities submodel reference
-        std::string submodel_id;
-        for (const auto &submodel_ref : shell_data["submodels"])
-        {
-            if (submodel_ref.contains("keys") && submodel_ref["keys"].is_array())
-            {
-                std::string ref_value = submodel_ref["keys"][0]["value"];
-                if (ref_value.find("RequiredCapabilities") != std::string::npos)
-                {
-                    submodel_id = ref_value;
-                    break;
-                }
-            }
-        }
-
-        if (submodel_id.empty())
-        {
-            std::cerr << "RequiredCapabilities submodel reference not found for AAS: " << aas_shell_id << std::endl;
-            return std::nullopt;
-        }
-
-        std::cout << "Found RequiredCapabilities submodel reference: " << submodel_id << std::endl;
-
-        // Step 3: Fetch the submodel using base64url-encoded ID
-        std::string submodel_id_b64 = bt_utils::base64urlEncode(submodel_id);
-        std::string submodel_url = "/submodels/" + submodel_id_b64;
-
-        nlohmann::json submodel_data = makeGetRequest(submodel_url);
-        std::cout << "Successfully fetched RequiredCapabilities submodel" << std::endl;
-
-        return submodel_data;
-    }
-    catch (const std::exception &e)
-    {
-        std::cerr << "Error fetching RequiredCapabilities: " << e.what() << std::endl;
-        return std::nullopt;
-    }
-}
-
-std::optional<nlohmann::json> AASClient::fetchProcessInformation(const std::string &aas_shell_id)
-{
-    try
-    {
-        std::cout << "Fetching ProcessInformation submodel for AAS: " << aas_shell_id << std::endl;
-
-        // Step 1: Fetch the full shell to get submodel references
-        std::string encoded_id = bt_utils::base64urlEncode(aas_shell_id);
-        std::string shell_endpoint = "/shells/" + encoded_id;
-        nlohmann::json shell_data = makeGetRequest(shell_endpoint);
-
-        if (!shell_data.contains("submodels") || !shell_data["submodels"].is_array())
-        {
-            std::cerr << "Shell missing submodels array" << std::endl;
-            return std::nullopt;
-        }
-
-        // Step 2: Find the ProcessInformation submodel reference
-        std::string submodel_id;
-        for (const auto &submodel_ref : shell_data["submodels"])
-        {
-            if (submodel_ref.contains("keys") && submodel_ref["keys"].is_array())
-            {
-                std::string ref_value = submodel_ref["keys"][0]["value"];
-                if (ref_value.find("ProcessInformation") != std::string::npos)
-                {
-                    submodel_id = ref_value;
-                    break;
-                }
-            }
-        }
-
-        if (submodel_id.empty())
-        {
-            std::cerr << "ProcessInformation submodel reference not found for AAS: " << aas_shell_id << std::endl;
-            return std::nullopt;
-        }
-
-        std::cout << "Found ProcessInformation submodel reference: " << submodel_id << std::endl;
-
-        // Step 3: Fetch the submodel using base64url-encoded ID
-        std::string submodel_id_b64 = bt_utils::base64urlEncode(submodel_id);
-        std::string submodel_url = "/submodels/" + submodel_id_b64;
-
-        nlohmann::json submodel_data = makeGetRequest(submodel_url);
-        std::cout << "Successfully fetched ProcessInformation submodel" << std::endl;
-
-        return submodel_data;
-    }
-    catch (const std::exception &e)
-    {
-        std::cerr << "Error fetching ProcessInformation: " << e.what() << std::endl;
-        return std::nullopt;
-    }
-}
-
 std::optional<std::string> AASClient::fetchPolicyBTUrl(const std::string &aas_shell_id)
 {
     try
@@ -548,68 +276,6 @@ std::optional<std::string> AASClient::fetchPolicyBTUrl(const std::string &aas_sh
     }
 }
 
-std::optional<nlohmann::json> AASClient::lookupAssetById(const std::string &asset_id)
-{
-    try
-    {
-        std::string encoded_id = bt_utils::base64urlEncode(asset_id);
-        std::string endpoint = "/shell-descriptors/" + encoded_id;
-        nlohmann::json response = makeGetRequest(endpoint, true);
-        return response;
-    }
-    catch (const std::exception &e)
-    {
-        std::cerr << "Error looking up asset: " << e.what() << std::endl;
-        return std::nullopt;
-    }
-}
-
-std::optional<std::string> AASClient::lookupAasIdFromAssetId(const std::string &asset_id)
-{
-    try
-    {
-        std::cout << "Looking up AAS shell ID for asset: " << asset_id << std::endl;
-
-        // Query the registry for all shell descriptors
-        std::string endpoint = "/shell-descriptors";
-        nlohmann::json response = makeGetRequest(endpoint, true);
-
-        if (!response.contains("result") || !response["result"].is_array())
-        {
-            std::cerr << "Invalid response from registry" << std::endl;
-            return std::nullopt;
-        }
-
-        // Search for shell with matching globalAssetId
-        // In the registry response, globalAssetId is directly in the shell descriptor
-        for (const auto &shell_descriptor : response["result"])
-        {
-            if (shell_descriptor.contains("globalAssetId") &&
-                shell_descriptor["globalAssetId"].get<std::string>() == asset_id)
-            {
-                if (shell_descriptor.contains("id"))
-                {
-                    std::string shell_id = shell_descriptor["id"].get<std::string>();
-                    std::cout << "  ✓ Found matching AAS shell ID: " << shell_id << std::endl;
-                    return shell_id;
-                }
-            }
-        }
-
-        std::cerr << "No AAS shell found for asset ID: " << asset_id << std::endl;
-        return std::nullopt;
-    }
-    catch (const std::exception &e)
-    {
-        std::cerr << "Error looking up AAS ID from asset ID: " << e.what() << std::endl;
-        return std::nullopt;
-    }
-}
-
-// ---------------------------------------------------------------------------
-// PR2/PR3 additions
-// ---------------------------------------------------------------------------
-
 nlohmann::json AASClient::makePostRequest(const std::string &endpoint,
                                           const nlohmann::json &body,
                                           bool use_registry)
@@ -691,30 +357,6 @@ namespace
         }
         std::replace(dot_path.begin(), dot_path.end(), '/', '.');
         return dot_path;
-    }
-}
-
-std::optional<nlohmann::json> AASClient::fetchSubmodelById(const std::string &submodel_id)
-{
-    try
-    {
-        if (submodel_id.empty())
-        {
-            return std::nullopt;
-        }
-        std::string sm_b64 = bt_utils::base64urlEncode(submodel_id);
-        nlohmann::json result = makeGetRequest("/submodels/" + sm_b64);
-        if (result.is_null())
-        {
-            return std::nullopt;
-        }
-        return result;
-    }
-    catch (const std::exception &e)
-    {
-        std::cerr << "Exception fetching submodel by id '" << submodel_id
-                  << "': " << e.what() << std::endl;
-        return std::nullopt;
     }
 }
 

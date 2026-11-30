@@ -1,113 +1,50 @@
 #pragma once
 
-#include <string>
-#include <optional>
-#include <map>
-#include <memory>
-#include <nlohmann/json.hpp>
 #include <curl/curl.h>
-#include "utils.h"
-#include "bt/execution_refs.h"
+#include <nlohmann/json.hpp>
 
-// Forward declarations
+#include <optional>
+#include <string>
 
+/// A client of the AAS API (BaSyx: AAS repository and registry). Identifiers in paths are base64url-encoded.
 class AASClient
 {
-
 public:
     AASClient(const std::string &aas_server_url,
               const std::string &registry_url = "");
     ~AASClient();
 
-    // Fetch a property value directly from the AAS
-    // Simple version: searches recursively for first match
-    std::optional<nlohmann::json> fetchPropertyValue(
-        const std::string &asset_id,
-        const std::string &submodel_id_short,
-        const std::string &property_id_short);
-
-    // Path-based version: navigates through specific hierarchy path
-    // Example path: {"EntryNode", "Loading", "Location", "x"}
-    // This allows targeting specific nested properties when multiple properties share the same idShort
-    std::optional<nlohmann::json> fetchPropertyValue(
-        const std::string &asset_id,
-        const std::string &submodel_id_short,
-        const std::vector<std::string> &property_path);
-
-    // Fetch the RequiredCapabilities submodel from a process AAS
-    std::optional<nlohmann::json> fetchRequiredCapabilities(const std::string &aas_shell_id);
-
-    // Fetch the ProcessInformation submodel from a process AAS
-    std::optional<nlohmann::json> fetchProcessInformation(const std::string &aas_shell_id);
-
-    // Fetch the BT description URL from the Policy submodel of a process AAS
+    /// The BT description URL from the Policy submodel of a process AAS.
     std::optional<std::string> fetchPolicyBTUrl(const std::string &aas_shell_id);
 
-    // Fetch the shell descriptor to get the asset ID from registry
-    std::optional<nlohmann::json> lookupAssetById(const std::string &asset_id);
-
-    // Lookup AAS shell ID from asset ID using the registry
-    std::optional<std::string> lookupAasIdFromAssetId(const std::string &asset_id);
-
-    // ------------------------------------------------------------------
-    // PR2/PR3 additions: generic submodel-element access and invocation.
-    // ------------------------------------------------------------------
-
-    /// Fetch an arbitrary submodel-element by its slash-delimited idShort
-    /// path within a given submodel of an asset.
-    ///
-    /// Example slash_path: "Capabilities/Dispense/Transformation"
-    /// Returns the parsed JSON element on success, std::nullopt on failure.
+    /// A submodel element by its slash-delimited idShort path within a submodel of an asset
+    /// (e.g. "Skills/Dispense/Dispense"); std::nullopt on failure.
     std::optional<nlohmann::json> fetchSubmodelElementByPath(
         const std::string &asset_id,
         const std::string &submodel_id_short,
         const std::string &slash_path);
 
-    /// Fetch a submodel by its full identifier (URL form). Issues a GET to
-    ///   /submodels/<base64url(submodel_id)>
-    /// Returns the parsed JSON submodel on success, std::nullopt on failure.
-    /// Used to dereference planner-emitted Object references whose first
-    /// key is of type "Submodel" (i.e. points directly at a submodel).
-    std::optional<nlohmann::json> fetchSubmodelById(const std::string &submodel_id);
-
-    /// Invoke an AAS Operation submodel-element via its dot-delimited path.
-    ///
-    /// Used as the AAS-direct fallback when no Asset Interface Description
-    /// is available for an action. Issues a POST to
-    ///   /submodels/<base64url(submodel_id)>/submodel-elements/<dot.path>/invoke
-    /// with the supplied JSON body. Returns the parsed JSON response on
-    /// success, std::nullopt on failure.
+    /// Invoke an Operation by its dot-delimited path:
+    ///   POST /submodels/<base64url(submodel_id)>/submodel-elements/<dot.path>/invoke
+    /// with `input_json` as the body; the parsed response, or std::nullopt on failure.
     std::optional<nlohmann::json> invokeOperation(
         const std::string &asset_id,
         const std::string &submodel_id_short,
         const std::string &operation_aas_path,
         const nlohmann::json &input_json);
 
-
-
 private:
     std::string aas_server_url_;
     std::string registry_url_;
     CURL *curl_;
 
-    // Helper to make HTTP GET requests
     nlohmann::json makeGetRequest(const std::string &endpoint, bool use_registry = false);
-
-    // Helper to make HTTP POST requests with a JSON body
     nlohmann::json makePostRequest(const std::string &endpoint,
                                    const nlohmann::json &body,
                                    bool use_registry = false);
 
-
-
-    // Helper to fetch submodel data from AAS (common logic for fetchPropertyValue overloads)
+    /// A submodel of the asset found by its idShort.
     std::optional<nlohmann::json> fetchSubmodelData(
         const std::string &asset_id,
         const std::string &submodel_id_short);
-
-    // Recursive helper to search for property path in submodel elements
-    std::optional<nlohmann::json> searchPropertyInElements(
-        const nlohmann::json &elements,
-        const std::vector<std::string> &property_path,
-        size_t path_idx);
 };

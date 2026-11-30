@@ -22,7 +22,6 @@ add_library(bt_controller_common STATIC
     src/backends/kg/kg_query_client.cpp
     src/backends/backend_registry.cpp
     src/backends/aas/action_backend.cpp
-    src/backends/aas/condition_backend.cpp
     src/backends/kg/condition_backend.cpp
     src/backends/controller_rest_api.cpp
     src/BehaviorTreeController_PackML.cpp
