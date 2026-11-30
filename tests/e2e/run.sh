@@ -19,10 +19,22 @@ docker run -d --name "$name-store" --network "$name" ghcr.io/oxigraph/oxigraph:0
     serve --location /data --bind 0.0.0.0:7878 >/dev/null
 docker run -d --name "$name-aas" --network "$name" -v "$here:/e2e:ro" python:3.12-alpine \
     python /e2e/fake_aas.py >/dev/null
-docker run -d --name "$name-controller" --network "$name" \
-    -e AAS_SERVER="$name-aas" -e AAS_PORT=8081 -e AAS_REGISTRY="$name-aas" -e AAS_REGISTRY_PORT=8081 \
-    -e STATE_STORE_URL="http://$name-store:7878" -e BT_METRICS_DIR=/tmp/metrics bt-controller:e2e >/dev/null
-docker run --rm --network "$name" -v "$here:/e2e:ro" python:3.12-alpine \
-    python /e2e/drive.py "http://$name-controller:8090" "http://$name-aas:8081" "http://$name-store:7878"
+controller() {
+    docker run -d --name "$name-controller" --network "$name" \
+        -e AAS_SERVER="$name-aas" -e AAS_PORT=8081 -e AAS_REGISTRY="$name-aas" -e AAS_REGISTRY_PORT=8081 \
+        -e STATE_STORE_URL="http://$name-store:7878" -e BT_METRICS_DIR=/tmp/metrics bt-controller:e2e >/dev/null
+}
+drive() {
+    docker run --rm --network "$name" -v "$here:/e2e:ro" python:3.12-alpine \
+        python /e2e/drive.py "$1" "http://$name-controller:8090" "http://$name-aas:8081" "http://$name-store:7878"
+}
+controller
+drive batch
 echo "--- run metrics"
-docker exec "$name-controller" sh -c 'cat /tmp/metrics/*/bt_controller.json' | head -c 1500; echo
+docker exec "$name-controller" sh -c 'cat /tmp/metrics/*/bt_controller.json' | head -c 600; echo
+echo "--- a crash: the controller killed with units under way, a fresh one started"
+drive start
+docker kill "$name-controller" >/dev/null
+docker rm "$name-controller" >/dev/null
+controller
+drive in-question

@@ -6,7 +6,7 @@ import sys
 import time
 import urllib.request
 
-CONTROLLER, AAS, STORE = sys.argv[1:4]
+MODE, CONTROLLER, AAS, STORE = sys.argv[1:5]
 QUANTITY, INSTANCES = 4, 2
 PROCESS = "https://example.org/aas/TestProcess"
 
@@ -25,20 +25,64 @@ def check(condition, what):
         sys.exit(1)
 
 
-for _ in range(100):
-    try:
-        call("GET", f"{CONTROLLER}/health")
-        break
-    except OSError:
-        time.sleep(0.2)
+JOURNAL = "https://smartproductionlab.aau.dk/state/journal"
+J = "https://smartproductionlab.aau.dk/execution/journal#"
 
-# PackML: the controller comes up STOPPED; Reset brings it to IDLE, where Start applies.
-call("POST", f"{CONTROLLER}/operations/Reset", {})
-for _ in range(100):
-    if call("GET", f"{CONTROLLER}/health").get("state") == "IDLE":
-        break
-    time.sleep(0.05)
-call("POST", f"{CONTROLLER}/operations/Start", {"Process": PROCESS, "Quantity": QUANTITY, "Instances": INSTANCES})
+
+def sparql(query):
+    return call("POST", f"{STORE}/query", query, "application/sparql-query")["results"]["bindings"]
+
+
+def start(quantity, instances):
+    for _ in range(100):
+        try:
+            call("GET", f"{CONTROLLER}/health")
+            break
+        except OSError:
+            time.sleep(0.2)
+    # PackML: the controller comes up STOPPED; Reset brings it to IDLE, where Start applies.
+    call("POST", f"{CONTROLLER}/operations/Reset", {})
+    for _ in range(100):
+        if call("GET", f"{CONTROLLER}/health").get("state") == "IDLE":
+            break
+        time.sleep(0.05)
+    call("POST", f"{CONTROLLER}/operations/Start", {"Process": PROCESS, "Quantity": quantity, "Instances": instances})
+
+
+if MODE == "start":
+    # Start a batch and return once two units are under way (the controller is then killed by run.sh).
+    start(QUANTITY, INSTANCES)
+    deadline = time.time() + 20
+    while time.time() < deadline:
+        batch = call("GET", f"{CONTROLLER}/health").get("batch") or {}
+        if batch.get("running", 0) == INSTANCES and batch.get("admitted", 0) >= INSTANCES:
+            print("two units under way: " + json.dumps(batch))
+            sys.exit(0)
+        time.sleep(0.02)
+    check(False, "two units under way")
+
+if MODE == "in-question":
+    # A fresh controller, after the last one was killed: Start reports what the journal holds of that run.
+    killed = {b["u"]["value"] for b in sparql(f"SELECT ?u WHERE {{ GRAPH <{JOURNAL}> {{ ?u <{J}process> <{PROCESS}> . "
+                                                f"FILTER NOT EXISTS {{ ?u <{J}endedAt> ?e }} }} }}")}
+    start(1, 1)
+    health = {}
+    for _ in range(100):
+        health = call("GET", f"{CONTROLLER}/health")
+        if health.get("state") == "EXECUTE":
+            break
+        time.sleep(0.05)
+    print(json.dumps(health.get("in_question")))
+    question = health.get("in_question") or {}
+    check(len(killed) >= 2, f"the journal holds the killed run's unfinished units ({len(killed)})")
+    check(set(question.get("units", [])) >= killed, "Start reports them")
+    calls = question.get("calls", [])
+    check(len(calls) >= 1 and all(c["unit"] in killed for c in calls), f"and their calls in question ({len(calls)})")
+    call("POST", f"{CONTROLLER}/operations/Abort", {})
+    print("crash: ok")
+    sys.exit(0)
+
+start(QUANTITY, INSTANCES)
 most_running = 0
 health = {}
 deadline = time.time() + 60
@@ -66,4 +110,12 @@ rows = call("POST", f"{STORE}/query", "SELECT ?u WHERE { GRAPH <https://smartpro
 units = {b["u"]["value"] for b in rows["results"]["bindings"]}
 check(len(units) == QUANTITY and all(u.startswith("urn:uuid:") for u in units), "the store holds every unit's effects")
 check({u[len("urn:uuid:"):] for u in units} == set(stats["served"]), "the units in the store are those the station served")
+ended = sparql(f"SELECT ?u ?r WHERE {{ GRAPH <{JOURNAL}> {{ ?u <{J}process> <{PROCESS}> ; <{J}result> ?r }} }}")
+check(sorted(b["r"]["value"] for b in ended if b["u"]["value"] in units) == ["SUCCESS"] * QUANTITY,
+      "the journal has every unit ended, succeeded")
+journal_calls = sparql(f"SELECT ?c ?answered ?settled WHERE {{ GRAPH <{JOURNAL}> {{ ?c <{J}sentAt> ?s ; <{J}unit> ?u . "
+                       f"OPTIONAL {{ ?c <{J}answeredAt> ?answered }} OPTIONAL {{ ?c <{J}settledAt> ?settled }} "
+                       f"VALUES ?u {{ {' '.join('<' + u + '>' for u in units)} }} }} }}")
+check(len(journal_calls) == 3 * QUANTITY, f"the journal has every call ({len(journal_calls)})")
+check(all("answered" in b and "settled" in b for b in journal_calls), "every call answered and settled")
 print("end-to-end: ok")
