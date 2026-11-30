@@ -6,21 +6,23 @@ around each call: it checks conditions against the state store, translates subje
 (the capability's Lua Translation), and applies the effects of the outcome
 (`aaspire-internal/docs/execution-plan.md`, D1, D34, D37, D38).
 
-> **Moved from AP2030-UNS** (`BT_Controller/`, with its history) on 26 Nov 2026. Still to be aligned: it parses an
-> older Skills layout than ARSO's `Skills/<skill>/Start/Start`, reads its trees from files (`config/`) where they
-> are to come from the process AAS as a Blob, and does not yet query the state store or run the Translations.
+> **Moved from AP2030-UNS** (`BT_Controller/`, with its history) on 26 Nov 2026. Being rebuilt on the execution
+> model (branch `execution-model`, plan phase 7): the MQTT backend, the JSONata transformations and the old
+> execution-model parser are gone; still to come are the Lua host for the Translations, the call cycle against the
+> state store, and reading the tree from the Process AAS as a Blob.
 
 | Where | What |
 | --- | --- |
-| `src/`, `include/` | The controller: AAS client and submodel parsers, MQTT and AAS action backends, the BT nodes |
+| `src/`, `include/` | The controller: PackML loop and REST API, AAS client, KG client, the BT nodes |
 | `config/` | The controller's configuration |
-| `tests/` | Its tests |
-| `third_party/` | Submodules: BehaviorTree.CPP, paho.mqtt.cpp, nlohmann/json, json-schema-validator, magic_enum, cpp-httplib |
+| `tests/` | Its tests (GoogleTest) |
+| `third_party/` | Submodules: BehaviorTree.CPP, nlohmann/json, magic_enum, cpp-httplib |
 | `dockerfile` | The image: builds the third-party libraries and the controller |
-| `docs/ARCHITECTURE.md` | How it is built |
+| `docs/ARCHITECTURE.md` | How it works today |
 
 ```bash
 git clone --recurse-submodules https://github.com/AAU-AASPIRE/bt-controller.git
+docker build --target test .                      # build with the tests and run them
 docker build -f dockerfile -t bt-controller .
 ```
 
