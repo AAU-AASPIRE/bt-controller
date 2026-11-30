@@ -11,17 +11,24 @@ compiled (D16), and reads its tree from the Process AAS (D28).
 
 | Command (REST, `src/backends/controller_rest_api.cpp`) | Transition |
 | --- | --- |
-| `POST /operations/Start {"Process": "<aas id>"}` | IDLE → STARTING → EXECUTE |
-| `Stop`, `Abort` (also SIGINT, SIGTERM) | any → STOPPED, ABORTED |
-| `Reset`, `Clear` | STOPPED/COMPLETE/ABORTED → IDLE; ABORTED → STOPPED |
-| `Hold`/`Unhold`, `Suspend`/`Unsuspend` | EXECUTE ⇄ HELD, SUSPENDED |
-| `GET /health` | status |
+| `POST /operations/Start {"Process": "<aas id>", "Quantity": n, "Instances": k}` | IDLE → STARTING → EXECUTE |
+| `Stop`, `Abort` (also SIGINT, SIGTERM) | any → STOPPED, ABORTED (every running tree halted) |
+| `Reset`, `Clear` | STOPPED/COMPLETE/ABORTED → IDLE; ABORTED → STOPPED (the controller comes up STOPPED) |
+| `Hold`/`Unhold`, `Suspend`/`Unsuspend` | EXECUTE ⇄ HELD, SUSPENDED: ticking stops, nothing is halted; calls in flight finish, the trees go on where they stopped |
+| `GET /health` | the state and the batch: quantity, instances, admitted, running, succeeded, failed |
 
 Starting registers the nodes, reads the tree from the process AAS (its Policy submodel's `BehaviourTree`: a Blob, or
-a File's attachment), resolves every `Skill`'s capability (below) and refuses a tree that does not fit, then ticks it
-every 100 ms with the process AAS id on the blackboard.
-On completion the run's metrics (per node and category, from BehaviorTree.CPP's observer) are written to
-`$BT_METRICS_DIR/<run>/bt_controller.json`. Groot2 can attach on the configured port.
+a File's attachment), builds one instance to check it (every `Skill`'s capability resolved, below), and runs the batch.
+
+**A batch** (`bt/batch`, plan D31, D35): one tree per unit, at most `Instances` at once (the WIP limit; default
+`BT_INSTANCES`, 1), units admitted until `Quantity` (default 1). Each instance is built on a blackboard of its own
+holding `unit` (`urn:uuid:<uuid>`, minted on admission), `ordinal` and `ProcessAASId`; the tree admits the unit
+itself (an `Update` writing its initial state). Every 100 ms each running instance is ticked once; an instance that
+ends frees its slot, and the next unit is admitted on the next tick. The batch succeeds if every unit did; a failed
+unit is not replaced (open question 3). The instances share the stations through their process queues: a unit's
+Occupy answers once it is at the head (D37). Run metrics (`$BT_METRICS_DIR/<run>/bt_controller.json`): each unit with
+its status and time, each node's transitions summed over the units by its path. Groot2 follows the instance in
+slot 0.
 
 ## The Process AAS
 
@@ -89,5 +96,6 @@ them to the tree.
 ## Build and test
 
 `docker build --target test .` builds the controller with its tests (GoogleTest, `tests/`; warnings are errors) and runs them;
-`tests/with_state_store.sh` runs them beside an Oxigraph, with the tests that need a store;
+`tests/with_state_store.sh` runs them beside an Oxigraph, with the tests that need a store; `tests/e2e/run.sh` runs the
+image on a batch of 4 units, 2 at once, against Oxigraph and a fake AAS repository whose station queues;
 `docker build .` builds the image. The third-party libraries are submodules built in the image's first stage.
