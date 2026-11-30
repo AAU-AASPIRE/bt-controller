@@ -1,0 +1,273 @@
+#include "exec/capability.h"
+
+#include "http.h"
+#include "utils.h"
+
+#include <deque>
+#include <stdexcept>
+
+namespace exec
+{
+    namespace
+    {
+        const std::string LAB = "https://smartproductionlab.aau.dk/";
+        const std::string ONE_OF = LAB + "execution/OneOf/1/0";
+        const std::string TRANSLATION = LAB + "execution/Translation/1/0";
+        const std::string REALIZED_BY = "https://admin-shell.io/idta/CapabilityDescription/CapabilityRealizedBy/1/0";
+
+        std::string semanticId(const nlohmann::json &element)
+        {
+            const auto &sid = element.value("semanticId", nlohmann::json::object());
+            const auto &keys = sid.value("keys", nlohmann::json::array());
+            return keys.empty() ? "" : keys[0].value("value", "");
+        }
+
+        const nlohmann::json &children(const nlohmann::json &element)
+        {
+            static const nlohmann::json none = nlohmann::json::array();
+            if (element.contains("submodelElements"))
+                return element["submodelElements"];
+            if (element.contains("statements"))
+                return element["statements"];
+            if (element.contains("value") && element["value"].is_array())
+                return element["value"];
+            return none;
+        }
+
+        const nlohmann::json *child(const nlohmann::json &element, const std::string &id_short)
+        {
+            for (const auto &c : children(element))
+                if (c.value("idShort", "") == id_short)
+                    return &c;
+            return nullptr;
+        }
+
+        std::string keysText(const nlohmann::json &keys)
+        {
+            std::string out;
+            for (const auto &key : keys)
+                out += (out.empty() ? "" : "/") + key.value("value", "?");
+            return out;
+        }
+
+        nlohmann::json keysOf(const nlohmann::json &reference)
+        {
+            if (reference.is_array())
+                return reference;
+            if (reference.is_object() && reference.contains("keys"))
+                return reference["keys"];
+            throw std::runtime_error("not a reference: " + reference.dump());
+        }
+
+        std::string blobText(const nlohmann::json &blob)
+        {
+            if (blob.value("modelType", "") != "Blob" || !blob.contains("value"))
+                throw std::runtime_error(blob.value("idShort", "?") + " is not a Blob with a value");
+            return bt_utils::base64Decode(blob["value"].get<std::string>());
+        }
+
+        /// The first Operation under `element` (breadth first) and its idShort path below it.
+        std::optional<std::string> operationPath(const nlohmann::json &element)
+        {
+            std::deque<std::pair<const nlohmann::json *, std::string>> pending{{&element, ""}};
+            while (!pending.empty())
+            {
+                auto [node, path] = pending.front();
+                pending.pop_front();
+                if (node->value("modelType", "") == "Operation")
+                    return path;
+                for (const auto &c : children(*node))
+                    pending.emplace_back(&c, path + "/" + c.value("idShort", ""));
+            }
+            return std::nullopt;
+        }
+
+        void findOutcomes(const nlohmann::json &element, std::set<std::string> &outcomes)
+        {
+            for (const auto &c : children(element))
+            {
+                if (semanticId(c) == ONE_OF)
+                    for (const auto &outcome : children(c))
+                        outcomes.insert(outcome.value("idShort", ""));
+                else
+                    findOutcomes(c, outcomes);
+            }
+        }
+
+        nlohmann::json typedValue(const nlohmann::json &element, const nlohmann::json &value)
+        {
+            if (!value.is_string())
+                return value;
+            const std::string type = element.value("valueType", "xs:string");
+            const std::string text = value.get<std::string>();
+            if (type == "xs:boolean")
+                return text == "true" || text == "1";
+            if (type == "xs:double" || type == "xs:float" || type == "xs:decimal")
+                return std::stod(text);
+            if (type.find("nt") != std::string::npos || type == "xs:long" || type == "xs:short" || type == "xs:byte")
+                return std::stoll(text);
+            return text;
+        }
+    } // namespace
+
+    std::string translationHash(const std::string &call_script, const std::string &reply_script)
+    {
+        return bt_utils::sha256Hex(call_script + std::string(1, '\0') + reply_script);
+    }
+
+    nlohmann::json resolveElement(const SubmodelSource &submodels, const nlohmann::json &reference)
+    {
+        const auto keys = keysOf(reference);
+        if (keys.empty() || keys[0].value("type", "") != "Submodel")
+            throw std::runtime_error("a reference must start at a Submodel: " + keys.dump());
+        nlohmann::json current = submodels(keys[0].at("value").get<std::string>());
+        for (size_t i = 1; i < keys.size(); ++i)
+        {
+            const std::string name = keys[i].at("value").get<std::string>();
+            const nlohmann::json *next = nullptr;
+            if (current.value("modelType", "") == "SubmodelElementList")
+            {
+                const size_t index = std::stoul(name);
+                const auto &items = children(current);
+                if (index < items.size())
+                    next = &items[index];
+            }
+            else
+                next = child(current, name);
+            if (!next)
+                throw std::runtime_error("no " + name + " in " + keysText(keys));
+            current = *next;
+        }
+        return current;
+    }
+
+    nlohmann::json valueOnly(const nlohmann::json &element)
+    {
+        const std::string type = element.value("modelType", "");
+        if (type == "Property")
+            return element.contains("value") ? typedValue(element, element["value"]) : nlohmann::json();
+        if (type == "Range")
+            return {{"min", element.contains("min") ? typedValue(element, element["min"]) : nlohmann::json()},
+                    {"max", element.contains("max") ? typedValue(element, element["max"]) : nlohmann::json()}};
+        if (type == "ReferenceElement")
+            return element.value("value", nlohmann::json());
+        if (type == "SubmodelElementList")
+        {
+            nlohmann::json out = nlohmann::json::array();
+            for (const auto &c : children(element))
+                out.push_back(valueOnly(c));
+            return out;
+        }
+        if (type == "SubmodelElementCollection" || type == "Submodel" || type == "Entity")
+        {
+            nlohmann::json out = nlohmann::json::object();
+            for (const auto &c : children(element))
+                out[c.value("idShort", "")] = valueOnly(c);
+            return out;
+        }
+        return element.value("value", nlohmann::json());
+    }
+
+    ResolvedCapability resolveCapability(const SubmodelSource &submodels, const nlohmann::json &reference)
+    {
+        auto keys = keysOf(reference);
+        if (!keys.empty() && keys.back().value("type", "") == "Capability")
+            keys.erase(keys.size() - 1); // the Capability element: its container holds the relations
+        ResolvedCapability out;
+        out.container = keysText(keys);
+        const auto container = resolveElement(submodels, keys);
+        const auto *relations = child(container, "CapabilityRelations");
+        if (!relations)
+            throw std::runtime_error(out.container + " has no CapabilityRelations");
+
+        const nlohmann::json *realized_by = nullptr;
+        const nlohmann::json *translation = nullptr;
+        for (const auto &c : children(*relations))
+        {
+            if (semanticId(c) == REALIZED_BY || c.value("idShort", "").rfind("RealizedBy", 0) == 0)
+            {
+                if (realized_by)
+                    throw std::runtime_error(out.container + " is realized by more than one skill");
+                realized_by = &c;
+            }
+            if (semanticId(c) == TRANSLATION || c.value("idShort", "") == "Translation")
+                translation = &c;
+            if (c.value("idShort", "") == "Subjects")
+                for (const auto &subject : children(c))
+                    out.subjects.push_back(subject.value("value", nlohmann::json()));
+            if (c.value("idShort", "") == "EffectSet")
+                findOutcomes(c, out.outcomes);
+        }
+        if (!realized_by)
+            throw std::runtime_error(out.container + " is realized by no skill (RealizedBy)");
+        if (!translation)
+            throw std::runtime_error(out.container + " has no Translation");
+        const auto *call = child(*translation, "Call");
+        const auto *reply = child(*translation, "Reply");
+        if (!call || !reply)
+            throw std::runtime_error(out.container + "'s Translation lacks Call or Reply");
+        out.call_script = blobText(*call);
+        out.reply_script = blobText(*reply);
+        out.translation_hash = translationHash(out.call_script, out.reply_script);
+
+        const auto skill_keys = keysOf(realized_by->at("second"));
+        const auto skill = resolveElement(submodels, skill_keys);
+        const auto path = operationPath(skill);
+        if (!path)
+            throw std::runtime_error(keysText(skill_keys) + " holds no Operation");
+        std::string skill_path;
+        for (size_t i = 1; i < skill_keys.size(); ++i)
+            skill_path += (skill_path.empty() ? "" : "/") + skill_keys[i].at("value").get<std::string>();
+        const std::string skills_submodel = skill_keys[0].at("value").get<std::string>();
+        out.operation = {skills_submodel, skill_path + *path};
+        const auto skills = submodels(skills_submodel); // child() points into it: keep it alive
+        if (const auto *errors = child(skills, "Errors"))
+            for (const auto &error : children(*errors))
+                out.errors.insert(error.value("idShort", ""));
+
+        out.translation = std::make_shared<lua_host::Translation>(out.call_script, out.reply_script);
+        return out;
+    }
+
+    AasCapabilityResolver::AasCapabilityResolver(std::string aas_server_url) : base_url_(std::move(aas_server_url))
+    {
+        while (!base_url_.empty() && base_url_.back() == '/')
+            base_url_.pop_back();
+    }
+
+    nlohmann::json AasCapabilityResolver::submodel(const std::string &id)
+    {
+        if (auto found = submodels_.find(id); found != submodels_.end())
+            return found->second;
+        const std::string url = base_url_ + "/submodels/" + bt_utils::base64urlEncode(id);
+        const auto response = http::get(url, std::chrono::seconds(10));
+        if (!response.ok())
+            throw std::runtime_error("GET " + url + ": " +
+                                     (response.error.empty() ? "HTTP " + std::to_string(response.status) : response.error));
+        return submodels_.emplace(id, nlohmann::json::parse(response.body)).first->second;
+    }
+
+    std::shared_ptr<const ResolvedCapability> AasCapabilityResolver::capability(const nlohmann::json &keys)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        const std::string key = keysOf(keys).dump();
+        if (auto found = capabilities_.find(key); found != capabilities_.end())
+            return found->second;
+        auto resolved = std::make_shared<const ResolvedCapability>(
+            resolveCapability([this](const std::string &id) { return submodel(id); }, keys));
+        return capabilities_.emplace(key, std::move(resolved)).first->second;
+    }
+
+    nlohmann::json AasCapabilityResolver::elementValue(const nlohmann::json &keys)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return valueOnly(resolveElement([this](const std::string &id) { return submodel(id); }, keys));
+    }
+
+    void AasCapabilityResolver::clear()
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        submodels_.clear();
+        capabilities_.clear();
+    }
+}

@@ -1,0 +1,74 @@
+#pragma once
+
+#include "exec/call_cycle.h"
+
+#include <nlohmann/json.hpp>
+
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <set>
+#include <string>
+#include <vector>
+
+/// What a capability the tree runs needs from its resource's AAS (plan D34): the Translation, the Operation of the
+/// skill it is realized by, the outcomes of its OneOf, the errors of the skill, and its Subjects. Read from the AAS
+/// once when the tree is built, so the Process AAS holds only the tree.
+namespace exec
+{
+    struct ResolvedCapability
+    {
+        std::string container;                         // its idShort path, for messages
+        std::string call_script, reply_script;         // the Translation's Lua
+        std::string translation_hash;                  // sha256 of Call, a NUL byte, Reply
+        std::shared_ptr<lua_host::Translation> translation;
+        OperationRef operation;
+        std::set<std::string> outcomes;                // empty: its End effects hold no OneOf
+        std::set<std::string> errors;
+        std::vector<nlohmann::json> subjects;          // its Subjects' references, in order
+    };
+
+    /// The hash the planner writes into the tree for a Translation it checked.
+    std::string translationHash(const std::string &call_script, const std::string &reply_script);
+
+    /// A submodel by its id.
+    using SubmodelSource = std::function<nlohmann::json(const std::string &submodel_id)>;
+
+    /// The element a ModelReference's keys name (the first key a Submodel); std::runtime_error when there is none.
+    nlohmann::json resolveElement(const SubmodelSource &submodels, const nlohmann::json &keys);
+
+    /// The element's value-only form: a Property's typed value, a Range as {min, max}, a collection as an object of
+    /// its members, a list as an array, a ReferenceElement as its reference.
+    nlohmann::json valueOnly(const nlohmann::json &element);
+
+    /// Resolve the capability a ModelReference's keys name (its container, or the Capability inside it).
+    ResolvedCapability resolveCapability(const SubmodelSource &submodels, const nlohmann::json &keys);
+
+    class CapabilityResolver
+    {
+    public:
+        virtual ~CapabilityResolver() = default;
+        virtual std::shared_ptr<const ResolvedCapability> capability(const nlohmann::json &keys) = 0;
+        /// The value-only form of the element the keys name (a subject bound to an element, D19).
+        virtual nlohmann::json elementValue(const nlohmann::json &keys) = 0;
+    };
+
+    /// Reads submodels from an AAS repository, each once, and resolves capabilities from them, each once.
+    class AasCapabilityResolver : public CapabilityResolver
+    {
+    public:
+        explicit AasCapabilityResolver(std::string aas_server_url);
+        std::shared_ptr<const ResolvedCapability> capability(const nlohmann::json &keys) override;
+        nlohmann::json elementValue(const nlohmann::json &keys) override;
+        /// Forget what was read (a new run reads the AAS again).
+        void clear();
+
+    private:
+        std::string base_url_;
+        std::mutex mutex_;
+        std::map<std::string, nlohmann::json> submodels_;
+        std::map<std::string, std::shared_ptr<const ResolvedCapability>> capabilities_;
+        nlohmann::json submodel(const std::string &id);
+    };
+}
