@@ -5,20 +5,6 @@
 #include "bt/bt_log.h"
 #include "bt/execution_refs.h"
 
-namespace
-{
-    std::string lastSegment(const std::string &path)
-    {
-        if (path.empty())
-            return path;
-        std::string t = path;
-        while (!t.empty() && (t.back() == '/' || t.back() == '.'))
-            t.pop_back();
-        auto p = t.find_last_of("/.");
-        return (p == std::string::npos) ? t : t.substr(p + 1);
-    }
-}
-
 Skill::Skill(const std::string &name,
                const BT::NodeConfig &config)
     : BT::StatefulActionNode(name, config) {}

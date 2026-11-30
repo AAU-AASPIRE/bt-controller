@@ -220,7 +220,7 @@ namespace lua_host
 
         explicit State(Limits l)
             : limits(l),
-              guard{0, l.memory_bytes},
+              guard{.used = 0, .limit = l.memory_bytes, .armed = false, .exceeded = false, .deadline = {}},
               lua(sol::default_at_panic, &allocate, &guard)
         {
             lua.open_libraries(sol::lib::base, sol::lib::math, sol::lib::string, sol::lib::table);

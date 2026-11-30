@@ -48,6 +48,13 @@ target_include_directories(bt_controller_common
         ${CMAKE_CURRENT_SOURCE_DIR}/third_party/sol2/include
 )
 
+# Warnings on the controller's own code (not on the third-party headers, included as SYSTEM where possible).
+target_compile_options(bt_controller_common PRIVATE -Wall -Wextra -Wno-unused-parameter)
+option(BT_CONTROLLER_WERROR "Treat the controller's warnings as errors (the dockerfile's test stage)" OFF)
+if(BT_CONTROLLER_WERROR)
+    target_compile_options(bt_controller_common PRIVATE -Werror)
+endif()
+
 target_link_libraries(bt_controller_common
     PUBLIC
         behaviortree_cpp
