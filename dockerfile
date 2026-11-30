@@ -19,21 +19,6 @@ WORKDIR /opt/build_tp
 
 COPY ./third_party ./third_party
 
-# Paho.mqtt.cpp
-RUN mkdir paho_build && cd paho_build && \
-    cmake ../third_party/paho.mqtt.cpp \
-          -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX} \
-          -DCMAKE_BUILD_TYPE=Release \
-          -DPAHO_WITH_MQTT_C=ON \
-          -DPAHO_BUILD_STATIC=OFF \
-          -DPAHO_BUILD_SHARED=ON \
-          -DPAHO_WITH_SSL=ON \
-          -DPAHO_BUILD_SAMPLES=OFF \
-          -DPAHO_BUILD_EXAMPLES=OFF && \
-    make -j$(nproc) && \
-    make install && \
-    cd .. && rm -rf paho_build
-
 # BehaviorTree.CPP
 RUN mkdir btcpp_build && cd btcpp_build && \
     cmake ../third_party/BehaviorTree.CPP \
@@ -145,7 +130,6 @@ RUN apt-get update && apt-get install -y \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=third_party_builder /opt/third_party_install/lib/libpaho-mqtt*.so* /usr/local/lib/
 COPY --from=third_party_builder /opt/third_party_install/lib/libbehaviortree_cpp.so* /usr/local/lib/
 COPY --from=third_party_builder /opt/third_party_install/lib/libjson-schema-validator.so* /usr/local/lib/
 RUN ldconfig

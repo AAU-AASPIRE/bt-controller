@@ -9,7 +9,7 @@
 
 #include <behaviortree_cpp/bt_factory.h>
 #include <behaviortree_cpp/basic_types.h>
-#include "backends/backend_registry.h"
+#include "controller_config.h"
 #include "utils.h"
 
 class ControllerRestApi;
@@ -23,42 +23,6 @@ namespace BT
     class Groot2Publisher;
     class TreeObserver;
 }
-
-struct BtControllerParameters
-{
-    std::string configFile = "../config/controller_config.yaml";
-    bool generate_xml_models = false;
-    std::string serverURI;
-    std::string clientId;
-    std::string unsTopicPrefix;
-    std::string aasServerUrl;
-    std::string aasRegistryUrl;
-    int groot2_port;
-    std::string bt_description_path;
-    std::string bt_description_base_url = "https://aausmartproductionlab.github.io/AP2030-UNS/BTDescriptions/";
-    std::string bt_local_descriptions_dir; // override via BT_LOCAL_DESCRIPTIONS_DIR env var
-    std::string bt_nodes_path;
-
-    // Registration Service Configuration
-    std::string registration_config_path;   // Path to orchestrator's AAS description YAML
-    std::string registration_topic_pattern; // MQTT topic pattern for registration
-    std::string registration_topic;         // Resolved registration topic
-
-    // Runtime metrics
-    std::string metrics_dir = "/data/run_metrics";
-    std::string metrics_topic_prefix = "NN/Nybrovej/InnoLab/Stats";
-
-    // Interface mode: AAS = AAS, Native = from AID submodel
-    InterfaceMode interface_mode = InterfaceMode::AAS;
-
-    // REST API port (0 = disabled)
-    int rest_api_port = 8090;
-
-    // KG backend configuration (read from env)
-    std::string kg_query_url;
-    std::string kg_update_url;
-    std::string kg_graph;
-};
 
 class BehaviorTreeController
 {
@@ -137,17 +101,9 @@ private:
     // ── BT initialization pipeline helpers ──────────────────────
     bool setupEquipmentAndNodes(const std::string &process_id);
     bool createBehaviorTree(const std::string &process_id);
-    bool validateAndFinalizeTree();
 
     // Methods for node registration
     bool registerNodesWithAASConfig();
-    void unregisterAllNodes();
-
-    // Pre-fetch asset interfaces (for fast node initialization)
-    bool prefetchAssetInterfaces();
-
-    // Methods for AAS registration
-    bool publishConfigToRegistrationService();
 
     // Runtime metrics helpers
     void resetRunMetricsState();

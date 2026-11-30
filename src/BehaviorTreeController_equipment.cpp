@@ -1,5 +1,4 @@
-/// Node lifecycle: registration, unregistration,
-/// interface pre-fetch, topic subscription, and BT initialization pipeline.
+/// Node registration and the BT initialization pipeline.
 /// Part of the BehaviorTreeController implementation split.
 
 #include "BehaviorTreeController.h"
@@ -9,7 +8,7 @@
 
 #include "bt/register_all_nodes.h"
 #include "bt/execution_refs.h"
-#include "bt/bt_runtime_validator.h"
+#include "backends/aas/aas_client.h"
 #include "backends/backend_registry.h"
 #include "utils.h"
 
@@ -26,8 +25,6 @@ bool BehaviorTreeController::registerNodesWithAASConfig()
     {
         registerAllNodes(*bt_factory_);
 
-        // Backend-polymorphic initialization — MQTT backends set up
-        // NMD / interface cache; AAS / KG backends are no-ops.
         BackendRegistry::instance().initializeAll();
         return true;
     }
@@ -38,39 +35,12 @@ bool BehaviorTreeController::registerNodesWithAASConfig()
     }
 }
 
-void BehaviorTreeController::unregisterAllNodes()
-{
-    if (bt_tree_.rootNode())
-        bt_tree_.haltTree();
-    bt_publisher_.reset();
-
-    // Generic de-init: unsubscribe topics, clear backend + interface caches.
-    BackendRegistry::instance().deinitializeAll();
-
-    // Full teardown: shut down backends + MQTT transport statics.
-    BackendRegistry::instance().shutdownAll();
-
-    bt_factory_ = std::make_unique<BT::BehaviorTreeFactory>();
-    nodes_registered_ = false;
-    std::cout << "All nodes unregistered." << std::endl;
-}
-
-// ── Interface pre-fetch / topic subscription (MQTT backend only) ──────
-
-bool BehaviorTreeController::prefetchAssetInterfaces()
-{
-    // Interfaces are now lazily resolved per-skill by SkillInterfaceCache
-    // via resolveSkillInterface().  No bulk pre-fetch needed.
-    return true;
-}
-
 // ═══════════════════════════════════════════════════════════════════════
 // BT initialization pipeline
 // ═══════════════════════════════════════════════════════════════════════
 
 bool BehaviorTreeController::setupEquipmentAndNodes(const std::string &)
 {
-    // prefetchAssetInterfaces(); // removed: interfaces are now lazily resolved per-skill
     if (!registerNodesWithAASConfig())
     {
         nodes_registered_ = false;
@@ -106,7 +76,7 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
             }
         }
         if (xml.empty())
-            xml = schema_utils::fetchContentFromUrl(url);
+            xml = http_utils::fetchContentFromUrl(url);
         if (xml.empty())
             return false;
 
@@ -125,21 +95,3 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
     }
 }
 
-bool BehaviorTreeController::validateAndFinalizeTree()
-{
-    BackendRegistry::instance().prepareForExecution(bt_tree_);
-
-    if (auto *cache = BackendRegistry::instance().getInterfaceCache())
-    {
-        auto v = bt_runtime_validator::validateAndSeed(bt_tree_, *cache);
-        if (!v.ok())
-        {
-            std::cerr << bt_runtime_validator::formatReport(v) << std::endl;
-            if (bt_tree_.rootNode())
-                bt_tree_.haltTree();
-            bt_publisher_.reset();
-            return false;
-        }
-    }
-    return true;
-}

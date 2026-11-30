@@ -10,14 +10,10 @@
 #include "bt/execution_refs.h"
 
 // Forward declarations
-class IProtocolAidParser;
-class AIDParser;
 class ExecutionModelParser;
-struct SkillInterface;
 
 class AASClient
 {
-    friend class AIDParser;
     friend class ExecutionModelParser;
 
 public:
@@ -103,17 +99,8 @@ public:
         const std::string &source_aas_id,
         const std::string &transformation_aas_path);
 
-    // ── Submodel parser access ──────────────────────────────────
-    /// Access the AID (Asset Interface Description) submodel parser.
-    /// Used by SkillInterfaceCache and protocol infras for skill
-    /// interface resolution and protocol parser registration.
-    AIDParser &getAIDParser() { return *aid_parser_; }
-
-    /// Register a protocol-specific AID parser.  Delegates to AIDParser.
-    void registerProtocolParser(IProtocolAidParser &parser);
 
 private:
-    std::unique_ptr<AIDParser> aid_parser_;
     std::string aas_server_url_;
     std::string registry_url_;
     CURL *curl_;
@@ -126,17 +113,7 @@ private:
                                    const nlohmann::json &body,
                                    bool use_registry = false);
 
-    // Helper to substitute parameters in topic patterns
-    std::string substituteParams(const std::string &pattern, const nlohmann::json &params);
 
-    // Helper to fetch a schema from a URL (delegates to schema_utils)
-    nlohmann::json fetchSchemaFromUrl(const std::string &schema_url);
-
-    // Helper to recursively resolve $ref in schemas (delegates to schema_utils)
-    void resolveSchemaReferences(nlohmann::json &schema);
-
-    // Helper to encode string to base64url format (RFC 4648)
-    static std::string base64url_encode(const std::string &input);
 
     // Helper to fetch submodel data from AAS (common logic for fetchPropertyValue overloads)
     std::optional<nlohmann::json> fetchSubmodelData(

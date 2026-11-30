@@ -1,11 +1,10 @@
-/// Metrics collection, persistence, and registration config publishing.
+/// Run metrics: collected from the tree observer, written to a file per run.
 /// Part of the BehaviorTreeController implementation split.
 
 #include "BehaviorTreeController.h"
 
 #include "bt/execution_refs.h"
 #include "backends/backend_registry.h"
-#include "backends/mqtt/mqtt_infra.h"
 #include "utils.h"
 
 #include <behaviortree_cpp/loggers/bt_observer.h>
@@ -64,7 +63,7 @@ void BehaviorTreeController::initializeRunMetrics(const std::string &run_id)
 
     std::string effective_run_id = run_id;
     if (effective_run_id.empty())
-        effective_run_id = mqtt_utils::generate_uuid();
+        effective_run_id = bt_utils::generateUuid();
 
     std::lock_guard<std::mutex> lock(metrics_mutex_);
     current_run_id_ = effective_run_id;
@@ -100,7 +99,7 @@ void BehaviorTreeController::publishRunMetrics(BT::NodeStatus final_status)
 
         run_id = current_run_id_;
         if (run_id.empty())
-            run_id = mqtt_utils::generate_uuid();
+            run_id = bt_utils::generateUuid();
 
         const auto elapsed =
             std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -108,7 +107,7 @@ void BehaviorTreeController::publishRunMetrics(BT::NodeStatus final_status)
                 .count();
 
         payload["run_id"] = run_id;
-        payload["controller_id"] = app_params_.clientId;
+        payload["controller_id"] = app_params_.controller_id;
         payload["process_aas_id"] = process_id;
         payload["completed_at"] = bt_utils::getCurrentTimestampISO();
         payload["final_status"] = BT::toStr(final_status);
@@ -191,70 +190,5 @@ void BehaviorTreeController::publishRunMetrics(BT::NodeStatus final_status)
     catch (const std::exception &e)
     {
         std::cerr << "Failed to persist BT runtime metrics: " << e.what() << std::endl;
-    }
-
-    // Metric output is via std::cout above and optionally persisted to
-    // a file.  No MQTT publishing — run metrics are consumed from the
-    // terminal / log output.
-}
-
-// ── Registration ──────────────────────────────────────────────────────
-
-bool BehaviorTreeController::publishConfigToRegistrationService()
-{
-    if (app_params_.registration_config_path.empty() || app_params_.registration_topic.empty())
-    {
-        std::cout << "Registration not configured, skipping config publication" << std::endl;
-        return true;
-    }
-
-    auto *mqtt = BackendRegistry::instance().getMqttInfra()
-                     ? BackendRegistry::instance().getMqttInfra()->getMqttClient()
-                     : nullptr;
-    if (!mqtt || !mqtt->is_connected())
-    {
-        std::cerr << "Cannot publish registration config: message bus not connected" << std::endl;
-        return false;
-    }
-
-    std::cout << "Loading AAS description config from: " << app_params_.registration_config_path << std::endl;
-
-    std::ifstream config_file(app_params_.registration_config_path);
-    if (!config_file.is_open())
-    {
-        std::cerr << "Failed to open AAS description config: " << app_params_.registration_config_path << std::endl;
-        return false;
-    }
-
-    std::stringstream buffer;
-    buffer << config_file.rdbuf();
-    std::string yaml_content = buffer.str();
-    config_file.close();
-
-    if (yaml_content.empty())
-    {
-        std::cerr << "AAS description config file is empty: " << app_params_.registration_config_path << std::endl;
-        return false;
-    }
-
-    std::cout << "Publishing registration config to: " << app_params_.registration_topic << std::endl;
-
-    try
-    {
-        bool ok = mqtt->publish_message_raw(
-            app_params_.registration_topic, yaml_content,
-            2,    // QoS 2
-            false // Don't retain
-        );
-        if (ok)
-            std::cout << "Successfully published registration config to registration service" << std::endl;
-        else
-            std::cerr << "Failed to publish registration config" << std::endl;
-        return ok;
-    }
-    catch (const std::exception &e)
-    {
-        std::cerr << "Failed to publish registration config: " << e.what() << std::endl;
-        return false;
     }
 }

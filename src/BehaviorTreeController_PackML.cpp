@@ -11,7 +11,6 @@
 #include "BehaviorTreeController.h"
 
 #include "bt/execution_refs.h"
-#include "bt/bt_runtime_validator.h"
 #include "bt/register_all_nodes.h"
 #include "backends/backend_registry.h"
 #include "utils.h"
@@ -188,11 +187,6 @@ void BehaviorTreeController::Starting()
         return;
     }
     if (!createBehaviorTree(pid))
-    {
-        Aborting();
-        return;
-    }
-    if (!validateAndFinalizeTree())
     {
         Aborting();
         return;

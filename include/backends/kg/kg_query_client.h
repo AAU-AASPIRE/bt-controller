@@ -59,8 +59,7 @@ public:
 /// endpoint. Sends SPARQL ASK queries via HTTP POST, parses the JSON
 /// boolean result.
 ///
-/// The controller pulls predicate state from the KG on demand — no MQTT
-/// push from KG. Each call is a synchronous HTTP round-trip (~5-50ms).
+/// The controller pulls predicate state from the KG on demand. Each call is a synchronous HTTP round-trip (~5-50ms).
 class FusekiQueryClient : public KgClient
 {
 public:

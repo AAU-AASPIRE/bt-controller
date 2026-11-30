@@ -13,6 +13,3 @@
 [submodule "third_party/magic_enum"]
 	path = third_party/magic_enum
 	url = https://github.com/Neargye/magic_enum.git
-[submodule "third_party/paho.mqtt.cpp"]
-	path = third_party/paho.mqtt.cpp
-	url = https://github.com/eclipse/paho.mqtt.cpp.git

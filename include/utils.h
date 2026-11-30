@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cctype>
 #include <nlohmann/json.hpp>
-#include <nlohmann/json-schema.hpp>
 #include <iostream>
 #include <magic_enum/magic_enum.hpp>
 #include <chrono>
@@ -11,7 +10,6 @@
 #include <iostream>
 #include <fstream>
 #include <filesystem>
-#include <yaml-cpp/yaml.h>
 
 #include <behaviortree_cpp/bt_factory.h>
 
@@ -79,41 +77,15 @@ namespace bt_utils
      */
     std::string getCurrentTimestampISO();
     int saveXmlToFile(const std::string &xml_content, const std::string &filename);
-    bool loadConfigFromYaml(const std::string &filename,
-                            bool &generate_xml_models,
-                            std::string &serverURI,
-                            std::string &clientId,
-                            std::string &unsTopicPrefix,
-                            std::string &aasServerUri,
-                            std::string &aasRegistryUrl,
-                            int &groot2_port,
-                            std::string &bt_description_path,
-                            std::string &bt_nodes_path,
-                            std::string &registration_config_path,
-                            std::string &registration_topic_pattern);
+    std::string generateUuid();
+    /// Base64url without padding (RFC 4648, section 5): how the AAS API encodes identifiers in paths.
+    std::string base64urlEncode(const std::string &input);
 
 }
 
-namespace schema_utils
+namespace http_utils
 {
-    /**
-     * Fetch a JSON schema from a URL using CURL
-     * @param schema_url The full URL to the schema (e.g., https://example.com/schema.json)
-     * @return The parsed JSON schema, or empty JSON object on failure
-     */
-    nlohmann::json fetchSchemaFromUrl(const std::string &schema_url);
-
-    /**
-     * Resolve $ref references in a schema by fetching and inlining them
-     * @param schema The schema to resolve (modified in place)
-     */
-    void resolveSchemaReferences(nlohmann::json &schema);
-
-    /**
-     * Fetch raw text content from a URL using CURL
-     * @param url The full URL to fetch content from
-     * @return The raw content as string, or empty string on failure
-     */
+    /// The body of a GET of `url`, or empty on failure.
     std::string fetchContentFromUrl(const std::string &url);
 }
 
@@ -149,71 +121,3 @@ namespace BT
     }
 };
 
-namespace mqtt_utils
-{
-    // Generate a random UUID string
-    std::string generate_uuid();
-
-    // Load and parse a JSON schema from file
-    nlohmann::json load_schema(const std::string &schema_path);
-
-    std::string formatWildcardTopic(const std::string &topic, const std::string &id);
-    std::string formatWildcardTopic(const std::string &topic_pattern, const std::vector<std::string> &replacements);
-    std::unique_ptr<nlohmann::json_schema::json_validator> createSchemaValidator(const std::string &schema_path);
-    bool topicMatches(const std::string &pattern, const std::string &topic);
-    class Topic
-    {
-    public:
-        // Constructor with JSON schema directly
-        Topic(const std::string &topic = "",
-              const nlohmann::json &schema = nlohmann::json(),
-              int qos = 0,
-              bool retain = false);
-        // Constructor that loads schema from file path
-        static Topic fromSchemaPath(const std::string &topic,
-                                    const std::string &schema_path,
-                                    int qos = 0,
-                                    bool retain = false);
-
-        // Copy Constructor
-        Topic(const Topic &other);
-
-        // Move Constructor
-        Topic(Topic &&other) noexcept;
-
-        // Copy Assignment Operator
-        Topic &operator=(const Topic &other);
-
-        // Move Assignment Operator
-        Topic &operator=(Topic &&other) noexcept;
-
-        // Initialize schema validator
-        void initValidator();
-
-        // Getters
-        const std::string &getTopic() const { return topic_; }
-        const std::string &getPattern() const { return pattern_; }
-        const nlohmann::json &getSchema() const { return schema_; }
-        int getQos() const { return qos_; }
-        bool getRetain() const { return retain_; }
-
-        // Setters
-        void setTopic(const std::string &topic) { topic_ = topic; }
-        void setPattern(const std::string &pattern) { pattern_ = pattern; }
-        void setSchema(const nlohmann::json &schema);
-        void setSchemaFromPath(const std::string &schema_path);
-        void setQos(int qos) { qos_ = qos; }
-        void setRetain(bool retain) { retain_ = retain; }
-
-        // Validate message against schema
-        bool validateMessage(const nlohmann::json &message) const;
-
-    private:
-        std::string topic_;
-        std::string pattern_;
-        nlohmann::json schema_;
-        std::unique_ptr<nlohmann::json_schema::json_validator> schema_validator_;
-        int qos_;
-        bool retain_;
-    };
-}

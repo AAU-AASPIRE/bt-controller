@@ -1,13 +1,9 @@
 #include "backends/aas/aas_client.h"
-#include "backends/aas/aas_interface_cache.h"
-#include "backends/aas/submodel_parsers/aid_parser.h"
-#include "backends/aas/submodel_parsers/i_protocol_aid_parser.h"
 #include <stdexcept>
 #include <iostream>
 #include <sstream>
 #include <algorithm>
 #include <regex>
-#include <openssl/evp.h>
 #include "utils.h"
 
 namespace
@@ -34,29 +30,6 @@ static size_t WriteCallback(void *contents, size_t size, size_t nmemb, void *use
     return size * nmemb;
 }
 
-// Base64url encoding helper using OpenSSL (RFC 4648)
-std::string AASClient::base64url_encode(const std::string &input)
-{
-    // Calculate the size needed for base64 encoding (including padding)
-    size_t encoded_length = 4 * ((input.length() + 2) / 3);
-    std::vector<unsigned char> encoded(encoded_length + 1); // +1 for null terminator
-
-    // Use OpenSSL's base64 encoding
-    int actual_length = EVP_EncodeBlock(encoded.data(),
-                                        reinterpret_cast<const unsigned char *>(input.data()),
-                                        input.length());
-
-    std::string result(reinterpret_cast<char *>(encoded.data()), actual_length);
-
-    // Convert to base64url by replacing + with - and / with _
-    std::replace(result.begin(), result.end(), '+', '-');
-    std::replace(result.begin(), result.end(), '/', '_');
-
-    // Remove padding for base64url
-    result.erase(std::find(result.begin(), result.end(), '='), result.end());
-
-    return result;
-}
 
 AASClient::AASClient(const std::string &aas_server_url, const std::string &registry_url)
     : aas_server_url_(aas_server_url),
@@ -65,7 +38,6 @@ AASClient::AASClient(const std::string &aas_server_url, const std::string &regis
 {
     curl_global_init(CURL_GLOBAL_DEFAULT);
     curl_ = curl_easy_init();
-    aid_parser_ = std::make_unique<AIDParser>(*this);
 }
 
 AASClient::~AASClient()
@@ -119,39 +91,6 @@ nlohmann::json AASClient::makeGetRequest(const std::string &endpoint, bool use_r
     }
 
     return nlohmann::json::parse(readBuffer);
-}
-
-std::string AASClient::substituteParams(const std::string &pattern, const nlohmann::json &params)
-{
-    std::string result = pattern;
-
-    // Replace {param_name} with actual values from params JSON
-    for (auto it = params.begin(); it != params.end(); ++it)
-    {
-        std::string placeholder = "{" + it.key() + "}";
-        std::string value = it.value().is_string() ? it.value().get<std::string>() : it.value().dump();
-
-        size_t pos = 0;
-        while ((pos = result.find(placeholder, pos)) != std::string::npos)
-        {
-            result.replace(pos, placeholder.length(), value);
-            pos += value.length();
-        }
-    }
-
-    return result;
-}
-
-nlohmann::json AASClient::fetchSchemaFromUrl(const std::string &schema_url)
-{
-    // Use the shared utility function
-    return schema_utils::fetchSchemaFromUrl(schema_url);
-}
-
-void AASClient::resolveSchemaReferences(nlohmann::json &schema)
-{
-    // Use the shared utility function
-    schema_utils::resolveSchemaReferences(schema);
 }
 
 std::optional<nlohmann::json> AASClient::fetchPropertyValue(
@@ -304,7 +243,7 @@ std::optional<nlohmann::json> AASClient::fetchSubmodelData(
         }
 
         // Step 3: Fetch the submodel using base64url-encoded ID
-        std::string submodel_id_b64 = base64url_encode(submodel_id);
+        std::string submodel_id_b64 = bt_utils::base64urlEncode(submodel_id);
         std::string submodel_url = "/submodels/" + submodel_id_b64;
 
         return makeGetRequest(submodel_url);
@@ -406,7 +345,7 @@ std::optional<nlohmann::json> AASClient::fetchRequiredCapabilities(const std::st
         std::cout << "Fetching RequiredCapabilities submodel for AAS: " << aas_shell_id << std::endl;
 
         // Step 1: Fetch the full shell to get submodel references
-        std::string encoded_id = base64url_encode(aas_shell_id);
+        std::string encoded_id = bt_utils::base64urlEncode(aas_shell_id);
         std::string shell_endpoint = "/shells/" + encoded_id;
         nlohmann::json shell_data = makeGetRequest(shell_endpoint);
 
@@ -440,7 +379,7 @@ std::optional<nlohmann::json> AASClient::fetchRequiredCapabilities(const std::st
         std::cout << "Found RequiredCapabilities submodel reference: " << submodel_id << std::endl;
 
         // Step 3: Fetch the submodel using base64url-encoded ID
-        std::string submodel_id_b64 = base64url_encode(submodel_id);
+        std::string submodel_id_b64 = bt_utils::base64urlEncode(submodel_id);
         std::string submodel_url = "/submodels/" + submodel_id_b64;
 
         nlohmann::json submodel_data = makeGetRequest(submodel_url);
@@ -462,7 +401,7 @@ std::optional<nlohmann::json> AASClient::fetchProcessInformation(const std::stri
         std::cout << "Fetching ProcessInformation submodel for AAS: " << aas_shell_id << std::endl;
 
         // Step 1: Fetch the full shell to get submodel references
-        std::string encoded_id = base64url_encode(aas_shell_id);
+        std::string encoded_id = bt_utils::base64urlEncode(aas_shell_id);
         std::string shell_endpoint = "/shells/" + encoded_id;
         nlohmann::json shell_data = makeGetRequest(shell_endpoint);
 
@@ -496,7 +435,7 @@ std::optional<nlohmann::json> AASClient::fetchProcessInformation(const std::stri
         std::cout << "Found ProcessInformation submodel reference: " << submodel_id << std::endl;
 
         // Step 3: Fetch the submodel using base64url-encoded ID
-        std::string submodel_id_b64 = base64url_encode(submodel_id);
+        std::string submodel_id_b64 = bt_utils::base64urlEncode(submodel_id);
         std::string submodel_url = "/submodels/" + submodel_id_b64;
 
         nlohmann::json submodel_data = makeGetRequest(submodel_url);
@@ -518,7 +457,7 @@ std::optional<std::string> AASClient::fetchPolicyBTUrl(const std::string &aas_sh
         std::cout << "Fetching Policy submodel for AAS: " << aas_shell_id << std::endl;
 
         // Step 1: Fetch the full shell to get submodel references
-        std::string encoded_id = base64url_encode(aas_shell_id);
+        std::string encoded_id = bt_utils::base64urlEncode(aas_shell_id);
         std::string shell_endpoint = "/shells/" + encoded_id;
         nlohmann::json shell_data = makeGetRequest(shell_endpoint);
 
@@ -552,7 +491,7 @@ std::optional<std::string> AASClient::fetchPolicyBTUrl(const std::string &aas_sh
         std::cout << "Found Policy submodel reference: " << submodel_id << std::endl;
 
         // Step 3: Fetch the submodel using base64url-encoded ID
-        std::string submodel_id_b64 = base64url_encode(submodel_id);
+        std::string submodel_id_b64 = bt_utils::base64urlEncode(submodel_id);
         std::string submodel_url = "/submodels/" + submodel_id_b64;
 
         nlohmann::json submodel_data = makeGetRequest(submodel_url);
@@ -613,7 +552,7 @@ std::optional<nlohmann::json> AASClient::lookupAssetById(const std::string &asse
 {
     try
     {
-        std::string encoded_id = base64url_encode(asset_id);
+        std::string encoded_id = bt_utils::base64urlEncode(asset_id);
         std::string endpoint = "/shell-descriptors/" + encoded_id;
         nlohmann::json response = makeGetRequest(endpoint, true);
         return response;
@@ -763,7 +702,7 @@ std::optional<nlohmann::json> AASClient::fetchSubmodelById(const std::string &su
         {
             return std::nullopt;
         }
-        std::string sm_b64 = base64url_encode(submodel_id);
+        std::string sm_b64 = bt_utils::base64urlEncode(submodel_id);
         nlohmann::json result = makeGetRequest("/submodels/" + sm_b64);
         if (result.is_null())
         {
@@ -1003,7 +942,7 @@ std::optional<nlohmann::json> AASClient::invokeOperation(
             return std::nullopt;
         }
 
-        std::string submodel_id_b64 = base64url_encode(submodel_id);
+        std::string submodel_id_b64 = bt_utils::base64urlEncode(submodel_id);
         std::string dot_path = slashToDotPath(operation_aas_path);
         std::string endpoint =
             "/submodels/" + submodel_id_b64 +
@@ -1220,8 +1159,3 @@ nlohmann::json AASClient::fetchSiblingConstants(
 }
 
 // ── Submodel parser delegation ───────────────────────────────────────
-
-void AASClient::registerProtocolParser(IProtocolAidParser &parser)
-{
-    aid_parser_->registerProtocolParser(parser);
-}

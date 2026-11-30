@@ -7,8 +7,6 @@
 /// Protocol-agnostic backend for evaluating a predicate condition.
 ///
 /// IConditionBackend decouples FluentCheck from any specific data source.
-/// Backends can query a KG (SPARQL), read AAS Variables (REST), subscribe
-/// to MQTT topics, or consult the in-process SymbolicState.
 ///
 /// evaluate() returns:
 ///   - true/false  — the predicate definitively holds / does not hold
@@ -18,8 +16,7 @@ class IConditionBackend
 public:
     virtual ~IConditionBackend() = default;
 
-    /// One-time init after construction — sets up backend-specific
-    /// infrastructure (e.g. MQTT NMD/cache).  AAS/KG backends no-op.
+    /// One-time init after construction.
     virtual void initialize() {}
 
     /// One-time teardown before destruction.  Complements initialize().
@@ -33,6 +30,6 @@ public:
     /// Whether this backend is ready.
     virtual bool isConfigured() const = 0;
 
-    /// Human-readable name for logging ("KG", "Symbolic", "MQTT", …).
+    /// Human-readable name for logging ("KG", …).
     virtual std::string backendName() const = 0;
 };

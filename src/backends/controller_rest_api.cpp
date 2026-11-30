@@ -1,7 +1,6 @@
 #include "backends/controller_rest_api.h"
 #include "BehaviorTreeController.h"
 
-#define CPPHTTPLIB_OPENSSL_SUPPORT 0
 #include "httplib.h"
 
 #include <nlohmann/json.hpp>

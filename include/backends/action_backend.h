@@ -41,8 +41,7 @@ class IActionBackend
 public:
     virtual ~IActionBackend() = default;
 
-    /// One-time init after construction — sets up backend-specific
-    /// infrastructure (e.g. MQTT NMD/cache).  AAS/KG backends no-op.
+    /// One-time init after construction.
     virtual void initialize() {}
 
     /// One-time teardown before destruction — clears backend-specific

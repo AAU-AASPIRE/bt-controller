@@ -10,7 +10,6 @@ find_package(yaml-cpp REQUIRED)
 find_package(fmt REQUIRED)
 find_package(magic_enum REQUIRED)
 find_package(nlohmann_json_schema_validator REQUIRED)
-find_package(PahoMqttCpp REQUIRED)
 find_package(behaviortree_cpp REQUIRED)
 pkg_check_modules(UUID REQUIRED uuid)
 find_package(CURL REQUIRED)
@@ -38,27 +37,18 @@ FetchContent_MakeAvailable(jsonata)
 
 add_library(bt_controller_common STATIC
     src/utils.cpp
-    src/backends/mqtt/node_message_distributor.cpp
-    src/backends/mqtt/mqtt_client.cpp
+    src/controller_config.cpp
     src/backends/aas/aas_client.cpp
-    src/backends/aas/aas_interface_cache.cpp
     src/backends/aas/transformation_resolver.cpp
-    src/backends/mqtt/imqtt_subscriber.cpp
-    src/backends/aas/submodel_parsers/mqtt_aid_protocol_parser.cpp
-    src/backends/aas/submodel_parsers/aid_parser.cpp
     src/backends/aas/submodel_parsers/skills_parser.cpp
     src/backends/aas/submodel_parsers/execution_model_parser.cpp
-    src/backends/mqtt/mqtt_infra.cpp
     src/bt/execution_refs.cpp
     src/bt/bt_log.cpp
-    src/bt/bt_runtime_validator.cpp
     src/backends/kg/kg_query_client.cpp
     src/backends/backend_registry.cpp
     src/backends/aas/action_backend.cpp
     src/backends/aas/condition_backend.cpp
-    src/backends/mqtt/action_backend.cpp
     src/backends/kg/condition_backend.cpp
-    # src/backends/mqtt/condition_backend.cpp  # disabled: conditions are KG-only (Phase 1)
     src/backends/aas/binding_resolver.cpp
     src/backends/controller_rest_api.cpp
     src/BehaviorTreeController_PackML.cpp
@@ -82,7 +72,6 @@ target_link_libraries(bt_controller_common
     PUBLIC
         nlohmann_json_schema_validator::validator
         behaviortree_cpp
-        PahoMqttCpp::paho-mqttpp3
         Threads::Threads
         ${YAML_CPP_LIBRARIES}
         fmt::fmt
@@ -126,6 +115,17 @@ if(BT_CONTROLLER_BUILD_TESTS)
             GTest::gtest_main
     )
     add_test(NAME test_execution_refs COMMAND test_execution_refs)
+
+    add_executable(test_utils
+        tests/test_utils.cpp
+    )
+    target_link_libraries(test_utils
+        PRIVATE
+            bt_controller_common
+            GTest::gtest
+            GTest::gtest_main
+    )
+    add_test(NAME test_utils COMMAND test_utils)
 
     add_executable(test_action_transformation
         tests/test_action_transformation.cpp
