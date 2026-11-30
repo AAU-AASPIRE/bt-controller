@@ -54,21 +54,28 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
     {
         // A new run reads the resources' capabilities again: they may have changed since the last.
         capabilities_->clear();
-        const std::string xml = aas_client_->fetchBehaviourTree(pid);
+        tree_xml_ = aas_client_->fetchBehaviourTree(pid);
+        // One tree built and checked now, so a tree that does not fit stops before any unit is admitted.
         auto bb = BT::Blackboard::create();
+        bb->set("unit", std::string("urn:uuid:00000000-0000-0000-0000-000000000000"));
         bb->set("ProcessAASId", pid);
-        bt_tree_ = bt_factory_->createTreeFromText(xml, bb);
-
-        // Every Skill is checked against its capability now, so a tree that does not fit stops before it runs.
-        bt_tree_.applyVisitor([](BT::TreeNode *node)
-                              { if (auto *skill = dynamic_cast<bt_nodes::Skill *>(node)) skill->prepare(); });
+        makeInstance(bb);
         return true;
     }
     catch (const std::exception &e)
     {
         std::cerr << "Cannot build the behaviour tree of " << pid << ": " << e.what() << std::endl;
-        bt_tree_ = BT::Tree();
+        tree_xml_.clear();
         return false;
     }
+}
+
+BT::Tree BehaviorTreeController::makeInstance(BT::Blackboard::Ptr blackboard)
+{
+    auto tree = bt_factory_->createTreeFromText(tree_xml_, std::move(blackboard));
+    // Every Skill checked against its capability (read once per run, then cached).
+    tree.applyVisitor([](BT::TreeNode *node)
+                      { if (auto *skill = dynamic_cast<bt_nodes::Skill *>(node)) skill->prepare(); });
+    return tree;
 }
 

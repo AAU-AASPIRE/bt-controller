@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 
 /// The controller's parameters: from the YAML file (`config/controller_config.yaml`, ${VAR:-default} expanded),
@@ -16,6 +17,7 @@ struct BtControllerParameters
     std::string bt_nodes_path;
 
     std::string metrics_dir = "/data/run_metrics"; // BT_METRICS_DIR
+    std::size_t instances = 1;                     // BT_INSTANCES: the WIP limit when Start names none
     int rest_api_port = 8090;                      // BT_REST_API_PORT; 0 disables it
 
     std::string state_store_url = "http://state-store:7878"; // STATE_STORE_URL: the state store (Oxigraph)

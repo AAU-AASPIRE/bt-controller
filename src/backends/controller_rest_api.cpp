@@ -6,6 +6,8 @@
 #include <nlohmann/json.hpp>
 
 #include <iostream>
+#include <optional>
+#include <stdexcept>
 
 using namespace httplib;
 
@@ -33,12 +35,46 @@ void ControllerRestApi::start()
 
         svr.Post("/operations/Start", [this](const Request &req, Response &res)
         {
-            std::string process_id;
-            if (req.has_param("Process"))
-                process_id = req.get_param_value("Process");
-            else if (auto body = nlohmann::json::parse(req.body, nullptr, false);
-                     !body.is_null() && body.contains("Process"))
-                process_id = body["Process"].get<std::string>();
+            // Process (the process AAS id), Quantity (units to make, 1) and Instances (at most at once, the
+            // configured BT_INSTANCES), as query parameters or a JSON body.
+            const auto body = nlohmann::json::parse(req.body, nullptr, false);
+            const auto text = [&](const char *name) -> std::optional<std::string>
+            {
+                if (req.has_param(name))
+                    return req.get_param_value(name);
+                if (body.is_object() && body.contains(name))
+                    return body[name].is_string() ? body[name].get<std::string>() : body[name].dump();
+                return std::nullopt;
+            };
+            const auto count = [&](const char *name) -> std::optional<std::size_t>
+            {
+                const auto value = text(name);
+                if (!value)
+                    return std::nullopt;
+                try
+                {
+                    const long n = std::stol(*value);
+                    if (n > 0)
+                        return static_cast<std::size_t>(n);
+                }
+                catch (const std::exception &)
+                {
+                }
+                throw std::invalid_argument(std::string(name) + " must be a positive whole number");
+            };
+            const std::string process_id = text("Process").value_or("");
+            std::optional<std::size_t> quantity, instances;
+            try
+            {
+                quantity = count("Quantity");
+                instances = count("Instances");
+            }
+            catch (const std::invalid_argument &e)
+            {
+                res.status = 400;
+                res.set_content(nlohmann::json{{"error", e.what()}}.dump(), "application/json");
+                return;
+            }
 
             if (process_id.empty())
             {
@@ -48,7 +84,7 @@ void ControllerRestApi::start()
             }
 
             std::cout << "REST API: Start received, Process=" << process_id << std::endl;
-            controller_->Start(process_id);
+            controller_->Start(process_id, quantity, instances);
             res.set_content(R"({"status":"started"})", "application/json");
         });
 
@@ -110,10 +146,9 @@ void ControllerRestApi::start()
 
         svr.Get("/health", [this](const Request &, Response &res)
         {
-            res.set_content(
-                R"({"status":"ok","running":)" +
-                    std::string(controller_->isRunning() ? "true" : "false") + "}",
-                "application/json");
+            auto status = controller_->status();
+            status["status"] = "ok";
+            res.set_content(status.dump(), "application/json");
         });
 
         std::cout << "Controller REST API listening on port " << port_ << std::endl;

@@ -9,7 +9,11 @@
 
 #include <behaviortree_cpp/bt_factory.h>
 #include <behaviortree_cpp/basic_types.h>
+#include "bt/batch.h"
+#include "bt/run_metrics.h"
 #include "controller_config.h"
+
+#include <nlohmann/json.hpp>
 #include "utils.h"
 
 class ControllerRestApi;
@@ -35,7 +39,6 @@ void signalHandler(int signum);
 namespace BT
 {
     class Groot2Publisher;
-    class TreeObserver;
 }
 
 class BehaviorTreeController
@@ -51,12 +54,17 @@ public:
     void Clear();
     void Stop();
     void Reset();
-    void Start(const std::string &process_id);
+    /// Start a batch of the process: `quantity` units, at most `instances` at once (defaults: 1 and the configured
+    /// instances, BT_INSTANCES).
+    void Start(const std::string &process_id, std::optional<std::size_t> quantity = std::nullopt,
+               std::optional<std::size_t> instances = std::nullopt);
     void Hold();
     void Unhold();
     void Suspend();
     void Unsuspend();
     bool isRunning() const;
+    /// The state and the batch's units, for /health.
+    nlohmann::json status() const;
 
 private:
     BtControllerParameters app_params_;
@@ -71,24 +79,22 @@ private:
 
     // BT infrastructure owned by controller.
     std::unique_ptr<ControllerRestApi> rest_api_;
-    BT::Tree bt_tree_;
-    std::unique_ptr<BT::Groot2Publisher> bt_publisher_;
-    std::unique_ptr<BT::TreeObserver> bt_observer_;
+    // The batch (plan D31): one tree per unit, built from the process's tree.
+    std::string tree_xml_;
+    std::unique_ptr<bt_run::Batch> batch_;
+    bt_run::RunMetrics metrics_;
+    std::unique_ptr<BT::Groot2Publisher> bt_publisher_; // follows the unit in slot 0
+    mutable std::mutex status_mutex_;
+    nlohmann::json status_ = nlohmann::json::object();
 
     std::atomic<bool> nodes_registered_;
 
-    // Process AAS ID received from Start command
+    // What Start asked for
     std::string process_aas_id_;
+    bt_run::BatchOptions requested_;
     std::mutex process_aas_id_mutex_;
 
-    // Runtime metrics correlation + timing
-    std::string current_run_id_;
-    std::mutex metrics_mutex_;
-    std::chrono::steady_clock::time_point execute_started_at_;
-    std::atomic<bool> execute_timer_active_{false};
-    std::unordered_map<uint16_t, std::string> node_category_by_uid_;
-
-    PackML::State current_packml_state_;
+    std::atomic<PackML::State> current_packml_state_; // read by the REST thread
     BT::NodeStatus current_bt_tick_status_;
 
     void loadAppConfiguration(int argc, char *argv[]);
@@ -114,20 +120,20 @@ private:
     void Stopping();     // halt tree, → STOPPED
     void Aborting();     // halt tree (SIGINT), → ABORTED
     void Clearing();     // cleanup after abort, → STOPPED
-    void Holding();      // halt tree, → HELD
-    void Unholding();    // (tree already halted), → EXECUTE
-    void Suspending();   // halt tree, → SUSPENDED
-    void Unsuspending(); // (tree already halted), → EXECUTE
+    void Holding();      // stop ticking (calls in flight finish), → HELD
+    void Unholding();    // tick again where the trees stopped, → EXECUTE
+    void Suspending();   // as Holding, → SUSPENDED
+    void Unsuspending(); // as Unholding, → EXECUTE
 
     // ── BT initialization pipeline helpers ──────────────────────
     bool setupEquipmentAndNodes(const std::string &process_id);
     bool createBehaviorTree(const std::string &process_id);
+    BT::Tree makeInstance(BT::Blackboard::Ptr blackboard);
 
     // Methods for node registration
     bool registerNodesWithAASConfig();
 
-    // Runtime metrics helpers
-    void resetRunMetricsState();
-    void initializeRunMetrics(const std::string &run_id);
-    void publishRunMetrics(BT::NodeStatus final_status);
+    // Run metrics and status
+    void writeRunMetrics(BT::NodeStatus final_status);
+    void updateStatus();
 };

@@ -68,8 +68,9 @@ BehaviorTreeController::BehaviorTreeController(int argc, char *argv[])
 
 BehaviorTreeController::~BehaviorTreeController()
 {
-    if (bt_tree_.rootNode() && bt_tree_.rootNode()->status() == BT::NodeStatus::RUNNING)
-        bt_tree_.haltTree();
+    bt_publisher_.reset();
+    if (batch_)
+        batch_->halt();
 
     g_controller_instance = nullptr;
 }
