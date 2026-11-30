@@ -9,7 +9,6 @@
 #include <stdexcept>
 #include <cstdlib>
 #include <uuid/uuid.h>
-#include "http.h"
 #include <fmt/chrono.h>
 #include <chrono>
 #include <cctype>
@@ -231,20 +230,5 @@ namespace BT
             --last;
         }
         return sv.substr(first, (last - first) + 1);
-    }
-}
-
-namespace http_utils
-{
-    std::string fetchContentFromUrl(const std::string &url)
-    {
-        const auto response = http::get(url, std::chrono::seconds(30), {});
-        if (!response.ok())
-        {
-            std::cerr << "Failed to fetch " << url << ": "
-                      << (response.error.empty() ? "HTTP " + std::to_string(response.status) : response.error) << std::endl;
-            return "";
-        }
-        return response.body;
     }
 }
