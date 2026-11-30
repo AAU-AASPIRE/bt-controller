@@ -1,6 +1,7 @@
 #pragma once
 
 #include "exec/call_cycle.h"
+#include "exec/capability.h"
 #include "state/state_store.h"
 
 #include <behaviortree_cpp/bt_factory.h>
@@ -19,32 +20,21 @@
 /// is an IRI as written. (Not JSON: BehaviorTree.CPP reads an attribute in braces as a blackboard pointer.)
 namespace bt_nodes
 {
-    /// What the line planner compiled for each call node, by the id the tree's `Skill` nodes name. Subjects whose
-    /// id is empty are bound by the node's `bindings`. Filled by the Process AAS loader (phase 7) or a test.
-    class CallRegistry
-    {
-    public:
-        void put(const std::string &id, exec::CallSpec spec);
-        std::optional<exec::CallSpec> get(const std::string &id) const;
-
-    private:
-        mutable std::mutex mutex_;
-        std::map<std::string, exec::CallSpec> calls_;
-    };
-
     /// What the nodes run against; it outlives the trees built with it.
     struct NodeContext
     {
         state::StateStore *store = nullptr;
         exec::Invoker *invoker = nullptr;
+        exec::CapabilityResolver *capabilities = nullptr;
         std::string writer; // bt:<instance>
-        CallRegistry calls;
+        /// The graph of the current state (spec 13): where a subject's state is read for the scripts.
+        std::string state_graph = "https://smartproductionlab.aau.dk/state";
     };
 
     /// Parse a `bindings` port and resolve it against the blackboard.
     state::Bindings resolveBindings(const std::string &text, const BT::Blackboard &blackboard);
 
-    /// Register MintUnit, Predicate, Bind, Update and Skill with the factory.
+    /// Register MintUnit, Predicate, Bind, Update, AwaitQuery and Skill with the factory.
     void registerNodes(BT::BehaviorTreeFactory &factory, NodeContext &context);
 
     /// <MintUnit unit="{unit}"/>: a new unit IRI, urn:uuid:<uuid> (D35).
@@ -94,23 +84,57 @@ namespace bt_nodes
         NodeContext &context_;
     };
 
-    /// <Skill call="<id>" bindings="..." outcome="{outcome}" error="{error}"/>: runs the call cycle of the
-    /// compiled call `id` on a thread of its own and stays RUNNING meanwhile. SUCCESS when it succeeded (the
-    /// outcome on the `outcome` port, for the tree's branches); FAILURE otherwise, a skill's error on `error`.
+    /// <AwaitQuery query="ASK ..." bindings="..." timeout_ms="30000" poll_ms="200"/>: RUNNING until the ASK holds
+    /// (SUCCESS) or the timeout passes (FAILURE): an effect on an observed or derived variable the store must show (D36).
+    class AwaitQuery : public BT::StatefulActionNode
+    {
+    public:
+        AwaitQuery(const std::string &name, const BT::NodeConfig &config, NodeContext &context);
+        static BT::PortsList providedPorts();
+        BT::NodeStatus onStart() override;
+        BT::NodeStatus onRunning() override;
+        void onHalted() override {}
+
+    private:
+        NodeContext &context_;
+        std::string query_;
+        std::chrono::steady_clock::time_point deadline_, next_poll_;
+        std::chrono::milliseconds poll_{200};
+        BT::NodeStatus poll();
+    };
+
+    /// <Skill capability='[ModelReference keys]' subjects='[...]' translation="<sha256>" outcome="{outcome}"
+    ///        error="{error}"/>
+    /// Runs the capability (D34): its subjects bound, its Translation's call, the Operation of the skill it is realized
+    /// by, its reply. Conditions and effects are the tree's own nodes around it. The capability, its Translation and
+    /// Operation are read from the resource's AAS when the tree is built (prepare); `translation`, when given, must
+    /// be the hash of the Translation the planner checked. `subjects` lists the capability's Subjects in order, each
+    /// {"id": IRI} or {"key": blackboard key}, with "value" (a constant) or "element" (ModelReference keys, read once
+    /// from the AAS) for what the subject is bound to. The call runs on a thread of its own; SUCCESS with the outcome
+    /// on `outcome`, FAILURE otherwise, a skill's error on `error`.
     class Skill : public BT::StatefulActionNode
     {
     public:
         Skill(const std::string &name, const BT::NodeConfig &config, NodeContext &context);
         static BT::PortsList providedPorts();
+        /// Resolve the capability and check the node against it; throws BT::RuntimeError when it does not fit.
+        void prepare();
         BT::NodeStatus onStart() override;
         BT::NodeStatus onRunning() override;
         void onHalted() override;
 
-        /// The last call's result, for the log and tests.
         const std::optional<exec::CallResult> &lastResult() const { return last_; }
 
     private:
+        struct SubjectBinding
+        {
+            std::string iri;           // or
+            std::string key;           // a blackboard key
+            nlohmann::json value;      // what it is bound to (null: none)
+        };
         NodeContext &context_;
+        std::shared_ptr<const exec::ResolvedCapability> capability_;
+        std::vector<SubjectBinding> subjects_;
         std::unique_ptr<exec::AsyncCall> call_;
         std::optional<exec::CallResult> last_;
     };

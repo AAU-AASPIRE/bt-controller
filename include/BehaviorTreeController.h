@@ -21,6 +21,7 @@ namespace state
 namespace exec
 {
     class AasInvoker;
+    class AasCapabilityResolver;
 }
 namespace bt_nodes
 {
@@ -65,6 +66,7 @@ private:
     std::unique_ptr<AASClient> aas_client_;
     std::unique_ptr<state::SparqlStore> state_store_;
     std::unique_ptr<exec::AasInvoker> invoker_;
+    std::unique_ptr<exec::AasCapabilityResolver> capabilities_;
     std::unique_ptr<bt_nodes::NodeContext> nodes_;
 
     // BT infrastructure owned by controller.

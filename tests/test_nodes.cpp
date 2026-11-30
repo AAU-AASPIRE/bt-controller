@@ -42,45 +42,94 @@ namespace
         }
     };
 
+    /// The capability the tree runs, as the resolver would read it from the module's AAS.
+    struct FakeResolver : exec::CapabilityResolver
+    {
+        int reads = 0;
+        std::shared_ptr<const exec::ResolvedCapability> capability(const json &keys) override
+        {
+            ++reads;
+            if (keys.at(1).at("value") != "Fill")
+                throw std::runtime_error("no capability " + keys.dump());
+            auto c = std::make_shared<exec::ResolvedCapability>();
+            c->container = "urn:cd/Fill";
+            c->call_script = "function call(s) return { Unit = s[2].id, Volume = s[3].value, Free = s[1].state['urn:p#free'] } end";
+            c->reply_script = "function reply(o) if o.Weight > 2.1 then return { ok = true, outcome = 'OutOfTolerance' } end "
+                              "return { ok = true, outcome = 'InTolerance' } end";
+            c->translation_hash = exec::translationHash(c->call_script, c->reply_script);
+            c->translation = std::make_shared<lua_host::Translation>(c->call_script, c->reply_script);
+            c->operation = {"urn:skills", "Dispensing/Start/Start"};
+            c->outcomes = {"InTolerance", "OutOfTolerance"};
+            c->errors = {"PumpFault"};
+            c->subjects = {json::object(), json::object(), json::object()};
+            return c;
+        }
+        json elementValue(const json &) override { return 2.0; }
+    };
+
     struct Fixture : ::testing::Test
     {
         FakeStore store;
         FakeInvoker invoker;
+        FakeResolver resolver;
         NodeContext context;
         BT::BehaviorTreeFactory factory;
+        std::vector<json> calls;
 
         Fixture()
         {
             context.store = &store;
             context.invoker = &invoker;
+            context.capabilities = &resolver;
             context.writer = "bt:test";
             registerNodes(factory, context);
-            exec::CallSpec fill;
-            fill.subjects = {{"module", Term::iri(""), nullptr, ""}, {"unit", Term::iri(""), nullptr, ""}};
-            fill.pre = "ASK { $unit ?p ?o }";
-            fill.translation = std::make_shared<lua_host::Translation>(
-                "function call(s) return { Unit = s[2].id } end",
-                "function reply(o) if o.Weight > 2.1 then return { ok = true, outcome = 'OutOfTolerance' } end "
-                "return { ok = true, outcome = 'InTolerance' } end");
-            fill.outcomes["InTolerance"] = {"INSERT DATA { $unit <urn:p#result> 'in' }", {}};
-            fill.outcomes["OutOfTolerance"] = {"INSERT DATA { $unit <urn:p#result> 'out' }", {}};
-            context.calls.put("fill", fill);
+            store.rows = [](const std::string &q)
+            {
+                if (q.find("?property ?value") != std::string::npos)
+                    return q.find(MODULE) != std::string::npos
+                               ? std::vector<Row>{{{"property", Term::iri("urn:p#free")}, {"value", Term::literal(true)}}}
+                               : std::vector<Row>{};
+                return std::vector<Row>{{{"station", Term::iri(MODULE)}, {"volume", Term::literal(2.0)}}};
+            };
+            invoker.answer = [this](const json &inputs)
+            {
+                calls.push_back(inputs);
+                return json{{"Weight", 2.0}};
+            };
         }
 
-        BT::NodeStatus run(BT::Tree &tree)
+        BT::NodeStatus run(BT::Tree &tree) { return tree.tickWhileRunning(std::chrono::milliseconds(1)); }
+
+        static void prepare(BT::Tree &tree)
         {
-            return tree.tickWhileRunning(std::chrono::milliseconds(1));
+            tree.applyVisitor([](BT::TreeNode *node)
+                              { if (auto *skill = dynamic_cast<Skill *>(node)) skill->prepare(); });
         }
     };
 
-    const std::string TREE = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
+    const std::string CAPABILITY = R"([{"type":"Submodel","value":"urn:cd"},{"type":"SubmodelElementCollection","value":"Fill"}])";
+
+    std::string tree(const std::string &skill_attributes)
+    {
+        return R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
         <MintUnit unit="{unit}"/>
         <Update update="INSERT DATA { $unit &lt;urn:p#admitted&gt; true }" bindings="unit={unit}"/>
         <Bind query="SELECT ?station ?volume WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
         <Predicate query="ASK { $station &lt;urn:p#free&gt; true }" bindings="station={station}"/>
-        <Skill call="fill" bindings="unit={unit}; module={station}" outcome="{outcome}" error="{error}"/>
+        <Skill )" + skill_attributes + R"( outcome="{outcome}" error="{error}"/>
+        <Switch2 variable="{outcome}" case_1="InTolerance" case_2="OutOfTolerance">
+            <Update update="INSERT DATA { $unit &lt;urn:p#result&gt; 'in' }" bindings="unit={unit}"/>
+            <Update update="INSERT DATA { $unit &lt;urn:p#result&gt; 'out' }" bindings="unit={unit}"/>
+            <AlwaysFailure/>
+        </Switch2>
+        <AwaitQuery query="ASK { $station &lt;urn:p#idle&gt; true }" bindings="station={station}" timeout_ms="300" poll_ms="5"/>
         <Script code="branch := outcome == 'InTolerance' ? 'stopper' : 'reject'"/>
     </Sequence></BehaviorTree></root>)";
+    }
+
+    const std::string SKILL = "capability='" + CAPABILITY + "' subjects='[{\"key\":\"station\"},{\"key\":\"unit\"},"
+                              "{\"id\":\"" + LAB + "FillVolume\",\"element\":[{\"type\":\"Submodel\",\"value\":\"urn:batch\"}]}]'";
+    const std::string TREE = tree(SKILL);
 }
 
 TEST(Bindings, ResolveFromTheBlackboardOrAsWritten)
@@ -97,30 +146,43 @@ TEST(Bindings, ResolveFromTheBlackboardOrAsWritten)
 
 TEST_F(Fixture, AUnitIsMintedAdmittedAndCarriedThroughACall)
 {
-    auto tree = factory.createTreeFromText(TREE);
-    ASSERT_EQ(run(tree), BT::NodeStatus::SUCCESS);
-    const auto unit = tree.rootBlackboard()->get<std::string>("unit");
+    auto t = factory.createTreeFromText(TREE);
+    prepare(t);
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    const auto unit = t.rootBlackboard()->get<std::string>("unit");
     EXPECT_EQ(unit.rfind("urn:uuid:", 0), 0u);
-    EXPECT_EQ(tree.rootBlackboard()->get<std::string>("station"), MODULE);
-    EXPECT_EQ(tree.rootBlackboard()->get<double>("volume"), 2.0);
-    EXPECT_EQ(tree.rootBlackboard()->get<std::string>("outcome"), "InTolerance");
-    EXPECT_EQ(tree.rootBlackboard()->get<std::string>("branch"), "stopper");
+    EXPECT_EQ(t.rootBlackboard()->get<std::string>("outcome"), "InTolerance");
+    EXPECT_EQ(t.rootBlackboard()->get<std::string>("branch"), "stopper");
+    ASSERT_EQ(calls.size(), 1u);
+    EXPECT_EQ(calls[0], (json{{"Unit", unit}, {"Volume", 2.0}, {"Free", true}})) << "subjects bound, state read, element read";
 
-    ASSERT_EQ(store.log.size(), 5u); // admit, look up, the condition, the call's Pre, its End effects
+    ASSERT_EQ(store.log.size(), 8u);
     EXPECT_EQ(store.log[0], "update INSERT DATA { <" + unit + "> <urn:p#admitted> true }");
-    EXPECT_EQ(store.log[1], "select SELECT ?station ?volume WHERE { ?station <urn:p#serves> <" + unit + "> }");
     EXPECT_EQ(store.log[2], "ask ASK { <" + MODULE + "> <urn:p#free> true }");
-    EXPECT_EQ(store.log[3], "ask ASK { <" + unit + "> ?p ?o }");
-    EXPECT_EQ(store.log[4], "update INSERT DATA { <" + unit + "> <urn:p#result> 'in' }");
+    EXPECT_EQ(store.log[3], "select SELECT ?property ?value WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { <" +
+                                MODULE + "> ?property ?value } }");
+    EXPECT_EQ(store.log[6], "update INSERT DATA { <" + unit + "> <urn:p#result> 'in' }");
+    EXPECT_EQ(store.log[7], "ask ASK { <" + MODULE + "> <urn:p#idle> true }");
+    EXPECT_EQ(resolver.reads, 1);
 }
 
 TEST_F(Fixture, TheTreeBranchesOnTheOutcome)
 {
     invoker.answer = [](const json &) { return json{{"Weight", 2.5}}; };
-    auto tree = factory.createTreeFromText(TREE);
-    ASSERT_EQ(run(tree), BT::NodeStatus::SUCCESS);
-    EXPECT_EQ(tree.rootBlackboard()->get<std::string>("outcome"), "OutOfTolerance");
-    EXPECT_EQ(tree.rootBlackboard()->get<std::string>("branch"), "reject");
+    auto t = factory.createTreeFromText(TREE);
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(t.rootBlackboard()->get<std::string>("outcome"), "OutOfTolerance");
+    EXPECT_EQ(t.rootBlackboard()->get<std::string>("branch"), "reject");
+    EXPECT_NE(store.log[6].find("'out'"), std::string::npos);
+}
+
+TEST_F(Fixture, AnObservedEffectThatDoesNotShowFailsTheTree)
+{
+    store.answer = [](const std::string &q) { return q.find("idle") == std::string::npos; };
+    auto t = factory.createTreeFromText(TREE);
+    const auto started = std::chrono::steady_clock::now();
+    EXPECT_EQ(run(t), BT::NodeStatus::FAILURE);
+    EXPECT_GE(std::chrono::steady_clock::now() - started, std::chrono::milliseconds(300));
 }
 
 TEST_F(Fixture, AConditionThatDoesNotHoldOrCannotBeAnsweredFails)
@@ -128,6 +190,7 @@ TEST_F(Fixture, AConditionThatDoesNotHoldOrCannotBeAnsweredFails)
     store.answer = [](const std::string &q) { return q.find("free") == std::string::npos; };
     auto busy = factory.createTreeFromText(TREE);
     EXPECT_EQ(run(busy), BT::NodeStatus::FAILURE);
+    EXPECT_TRUE(calls.empty());
 
     store.answer = [](const std::string &) -> bool { throw state::StoreError("down"); };
     auto down = factory.createTreeFromText(TREE);
@@ -137,28 +200,35 @@ TEST_F(Fixture, AConditionThatDoesNotHoldOrCannotBeAnsweredFails)
 TEST_F(Fixture, ALookupWithoutARowFails)
 {
     store.rows = [](const std::string &) { return std::vector<Row>{}; };
-    auto tree = factory.createTreeFromText(TREE);
-    EXPECT_EQ(run(tree), BT::NodeStatus::FAILURE);
+    auto t = factory.createTreeFromText(TREE);
+    EXPECT_EQ(run(t), BT::NodeStatus::FAILURE);
 }
 
 TEST_F(Fixture, TheSkillRunsWhileTheTreeTicksAndCanBeHalted)
 {
     invoker.hold = true;
-    auto tree = factory.createTreeFromText(TREE);
-    EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING);
+    auto t = factory.createTreeFromText(TREE);
+    EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
     for (int i = 0; i < 5; ++i)
-        EXPECT_EQ(tree.tickOnce(), BT::NodeStatus::RUNNING) << "a running call does not block the tick";
-    tree.haltTree();
+        EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING) << "a running call does not block the tick";
+    t.haltTree();
     invoker.hold = false;
     std::this_thread::sleep_for(std::chrono::milliseconds(50)); // the halted call ends on its own thread
 }
 
-TEST_F(Fixture, AnUnknownCallOrAnUnboundSubjectStopsTheTree)
+TEST_F(Fixture, ASkillThatDoesNotFitItsCapabilityStopsTheTreeWhenItIsBuilt)
 {
-    auto unknown = factory.createTreeFromText(R"(<root BTCPP_format="4"><BehaviorTree ID="T">
-        <Skill call="nothing" bindings=""/></BehaviorTree></root>)");
-    EXPECT_THROW(run(unknown), BT::RuntimeError);
-    auto unbound = factory.createTreeFromText(R"(<root BTCPP_format="4"><BehaviorTree ID="T">
-        <Skill call="fill" bindings="unit=urn:uuid:1"/></BehaviorTree></root>)");
-    EXPECT_THROW(run(unbound), BT::RuntimeError);
+    const auto fails = [&](const std::string &attributes)
+    {
+        auto t = factory.createTreeFromText(tree(attributes));
+        EXPECT_THROW(prepare(t), BT::RuntimeError) << attributes;
+    };
+    fails("capability='[{\"type\":\"Submodel\",\"value\":\"urn:cd\"},{\"type\":\"SubmodelElementCollection\",\"value\":\"Cap\"}]' subjects='[]'");
+    fails("capability='" + CAPABILITY + "' subjects='[{\"key\":\"unit\"}]'");
+    fails("capability='" + CAPABILITY + "' subjects='[{\"key\":\"a\"},{\"key\":\"b\"},{\"key\":\"c\",\"id\":\"urn:x\"}]'");
+    fails(SKILL + " translation=\"0000\"");
+
+    const auto hash = resolver.capability(json::parse(CAPABILITY))->translation_hash;
+    auto pinned = factory.createTreeFromText(tree(SKILL + " translation=\"" + hash + "\""));
+    EXPECT_NO_THROW(prepare(pinned));
 }

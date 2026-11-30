@@ -43,20 +43,6 @@ namespace bt_nodes
         }
     } // namespace
 
-    void CallRegistry::put(const std::string &id, exec::CallSpec spec)
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        calls_[id] = std::move(spec);
-    }
-
-    std::optional<exec::CallSpec> CallRegistry::get(const std::string &id) const
-    {
-        std::lock_guard<std::mutex> lock(mutex_);
-        if (auto found = calls_.find(id); found != calls_.end())
-            return found->second;
-        return std::nullopt;
-    }
-
     state::Bindings resolveBindings(const std::string &text, const BT::Blackboard &blackboard)
     {
         state::Bindings bindings;
@@ -190,6 +176,54 @@ namespace bt_nodes
         }
     }
 
+    // ── AwaitQuery ───────────────────────────────────────────────────
+
+    AwaitQuery::AwaitQuery(const std::string &name, const BT::NodeConfig &config, NodeContext &context)
+        : BT::StatefulActionNode(name, config), context_(context) {}
+
+    BT::PortsList AwaitQuery::providedPorts()
+    {
+        return {BT::InputPort<std::string>("query"), BT::InputPort<std::string>("bindings"),
+                BT::InputPort<unsigned>("timeout_ms", 30000, "how long to wait"),
+                BT::InputPort<unsigned>("poll_ms", 200, "how often to ask")};
+    }
+
+    BT::NodeStatus AwaitQuery::onStart()
+    {
+        query_ = state::bindQuery(required(*this, "query"), bindingsOf(*this));
+        const auto now = std::chrono::steady_clock::now();
+        deadline_ = now + std::chrono::milliseconds(getInput<unsigned>("timeout_ms").value_or(30000));
+        poll_ = std::chrono::milliseconds(getInput<unsigned>("poll_ms").value_or(200));
+        next_poll_ = now;
+        return poll();
+    }
+
+    BT::NodeStatus AwaitQuery::onRunning() { return poll(); }
+
+    BT::NodeStatus AwaitQuery::poll()
+    {
+        const auto now = std::chrono::steady_clock::now();
+        if (now >= next_poll_)
+        {
+            next_poll_ = now + poll_;
+            try
+            {
+                if (context_.store->ask(query_))
+                    return BT::NodeStatus::SUCCESS;
+            }
+            catch (const std::exception &e)
+            {
+                BT_LOG_WARN(name() << ": " << e.what()); // the store may come back before the deadline
+            }
+        }
+        if (now >= deadline_)
+        {
+            BT_LOG_WARN(name() << ": the store did not show it in time");
+            return BT::NodeStatus::FAILURE;
+        }
+        return BT::NodeStatus::RUNNING;
+    }
+
     // ── Skill ────────────────────────────────────────────────────────
 
     Skill::Skill(const std::string &name, const BT::NodeConfig &config, NodeContext &context)
@@ -197,30 +231,99 @@ namespace bt_nodes
 
     BT::PortsList Skill::providedPorts()
     {
-        return {BT::InputPort<std::string>("call"), BT::InputPort<std::string>("bindings"),
+        return {BT::InputPort<std::string>("capability"), BT::InputPort<std::string>("subjects"),
+                BT::InputPort<std::string>("translation"),
                 BT::OutputPort<std::string>("outcome"), BT::OutputPort<std::string>("error")};
+    }
+
+    void Skill::prepare()
+    {
+        if (capability_)
+            return;
+        const auto keys = nlohmann::json::parse(required(*this, "capability"), nullptr, false);
+        if (keys.is_discarded())
+            throw BT::RuntimeError(name() + ": capability is not a JSON reference");
+        std::shared_ptr<const exec::ResolvedCapability> resolved;
+        try
+        {
+            resolved = context_.capabilities->capability(keys);
+        }
+        catch (const std::exception &e)
+        {
+            throw BT::RuntimeError(name() + ": " + e.what());
+        }
+        if (auto hash = getInput<std::string>("translation"); hash && !hash.value().empty() &&
+                                                              hash.value() != resolved->translation_hash)
+            throw BT::RuntimeError(name() + ": the Translation of " + resolved->container +
+                                   " is not the one the plan was made with (" + resolved->translation_hash + ")");
+
+        const auto list = nlohmann::json::parse(required(*this, "subjects"), nullptr, false);
+        if (!list.is_array())
+            throw BT::RuntimeError(name() + ": subjects is not a JSON array");
+        if (list.size() != resolved->subjects.size())
+            throw BT::RuntimeError(name() + ": " + resolved->container + " has " +
+                                   std::to_string(resolved->subjects.size()) + " subjects, the node binds " +
+                                   std::to_string(list.size()));
+        std::vector<SubjectBinding> subjects;
+        for (const auto &item : list)
+        {
+            SubjectBinding binding;
+            binding.iri = item.value("id", "");
+            binding.key = item.value("key", "");
+            if (binding.iri.empty() == binding.key.empty())
+                throw BT::RuntimeError(name() + ": each subject needs exactly one of id and key: " + item.dump());
+            if (item.contains("value"))
+                binding.value = item["value"];
+            else if (item.contains("element"))
+            {
+                try
+                {
+                    binding.value = context_.capabilities->elementValue(item["element"]);
+                }
+                catch (const std::exception &e)
+                {
+                    throw BT::RuntimeError(name() + ": " + e.what());
+                }
+            }
+            subjects.push_back(std::move(binding));
+        }
+        subjects_ = std::move(subjects);
+        capability_ = std::move(resolved);
     }
 
     BT::NodeStatus Skill::onStart()
     {
-        const std::string id = required(*this, "call");
-        auto spec = context_.calls.get(id);
-        if (!spec)
-            throw BT::RuntimeError(name() + ": no compiled call " + id);
-        const auto bindings = bindingsOf(*this);
-        for (auto &subject : spec->subjects)
+        prepare();
+        exec::CallSpec spec;
+        spec.node = name();
+        for (size_t i = 0; i < subjects_.size(); ++i)
         {
-            if (auto bound = bindings.find(subject.name); bound != bindings.end())
-                subject.id = bound->second;
-            else if (subject.id.value.empty())
-                throw BT::RuntimeError(name() + ": the subject " + subject.name + " of " + id + " is not bound");
+            const auto &binding = subjects_[i];
+            std::string iri = binding.iri;
+            if (!binding.key.empty())
+            {
+                auto entry = config().blackboard->getAnyLocked(binding.key);
+                if (!entry || entry->empty())
+                    throw BT::RuntimeError(name() + ": the blackboard has no " + binding.key);
+                iri = entry->cast<std::string>();
+            }
+            const std::string var = "s" + std::to_string(i + 1);
+            spec.subjects.push_back({var, state::Term::iri(iri), binding.value,
+                                     "SELECT ?property ?value WHERE { GRAPH <" + context_.state_graph + "> { $" + var +
+                                         " ?property ?value } }"});
         }
-        if (spec->node.empty())
-            spec->node = name();
+        spec.translation = capability_->translation;
+        spec.operation = capability_->operation;
+        if (capability_->outcomes.empty())
+            spec.outcomes[""] = {};
+        for (const auto &outcome : capability_->outcomes)
+            spec.outcomes[outcome] = {};
+        spec.errors = capability_->errors;
+
         setOutput("outcome", std::string());
         setOutput("error", std::string());
         last_.reset();
-        call_ = std::make_unique<exec::AsyncCall>(std::move(*spec),
+        call_ = std::make_unique<exec::AsyncCall>(std::move(spec),
                                                   exec::CallHost{*context_.store, *context_.invoker, context_.writer});
         return BT::NodeStatus::RUNNING;
     }
@@ -256,6 +359,7 @@ namespace bt_nodes
         factory.registerNodeType<Predicate>("Predicate", std::ref(context));
         factory.registerNodeType<Bind>("Bind", std::ref(context));
         factory.registerNodeType<Update>("Update", std::ref(context));
+        factory.registerNodeType<AwaitQuery>("AwaitQuery", std::ref(context));
         factory.registerNodeType<Skill>("Skill", std::ref(context));
     }
 }
