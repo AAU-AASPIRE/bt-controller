@@ -81,6 +81,23 @@ A Reply naming an outcome or error the model does not declare fails the node. On
 The call engine (`exec/call_cycle`) can also run Pre, the effects and Post itself (`CallSpec`); the Skill node leaves
 them to the tree.
 
+## The journal (`exec/journal`, plan 4.9)
+
+In the state store's graph `https://smartproductionlab.aau.dk/state/journal` (terms
+`https://smartproductionlab.aau.dk/execution/journal#`), what the controller needs after a crash:
+
+| Event | Written | Holds |
+| --- | --- | --- |
+| unit admitted | when the batch admits it | `process`, `run`, `writer`, `admittedAt` |
+| call sent | before the Operation is invoked; a call that cannot be recorded is not made | `unit`, `capability`, `operation`, `subject`s, `inputs`, `sentAt` |
+| call answered | after the answer | `status`, `outcome` or `error`, `outputs`, `answeredAt` |
+| call settled | in the same update request as the unit's next write (an `Update` node), with its next call, or at its end | `settledAt` |
+| unit ended | when its tree ends | `result`, `endedAt` |
+
+A call sent and not answered (did the device act?) or answered and not settled (are its effects in the store?), of a
+unit not ended, is in question. At Start the controller lists the process's unfinished units and calls in question
+(`/health`, `in_question`); reconciling them (quarantine, confirmation, rebinding an instance to a unit) is phase 8.
+
 ## Parts
 
 | Where | What |
@@ -88,6 +105,7 @@ them to the tree.
 | `include/controller_config.h` | Parameters: `config/controller_config.yaml` (`${VAR:-default}` expanded), then the environment (`BT_METRICS_DIR`, `BT_REST_API_PORT`, `STATE_STORE_URL`); `-g` writes the node models and exits |
 | `backends/aas/aas_client` | AAS API: the process AAS's behaviour tree, a submodel element by path |
 | `state/state_store` | The state store: SPARQL 1.1 Protocol (ASK, SELECT, UPDATE) against Oxigraph; `bindQuery` binds a compiled query's `$variables` |
+| `exec/journal` | The journal of units and calls (above) |
 | `exec/capability` | A capability resolved from its resource's AAS: Translation, Operation, outcomes, errors, Subjects |
 | `exec/operation` | Invoking an Operation as declared: typed input and in-out variables, references where `AcceptsReference` (D27), outputs read by type |
 | `http` | One HTTP request per handle, safe from any thread |
@@ -97,5 +115,6 @@ them to the tree.
 
 `docker build --target test .` builds the controller with its tests (GoogleTest, `tests/`; warnings are errors) and runs them;
 `tests/with_state_store.sh` runs them beside an Oxigraph, with the tests that need a store; `tests/e2e/run.sh` runs the
-image on a batch of 4 units, 2 at once, against Oxigraph and a fake AAS repository whose station queues;
+image on a batch of 4 units, 2 at once, against Oxigraph and a fake AAS repository whose station queues, checks the
+journal, kills the controller mid-batch and checks that a fresh one reports what was left in question;
 `docker build .` builds the image. The third-party libraries are submodules built in the image's first stage.
