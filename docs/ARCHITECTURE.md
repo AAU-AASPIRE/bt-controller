@@ -41,6 +41,7 @@ Both are stand-ins: the call cycle of D34 and the compiled ASK/SELECT queries re
 | `backends/aas/aas_client` | AAS API: the Policy's BT URL, a submodel element by path, Operation invocation |
 | `backends/kg/` | SPARQL ASK and raw UPDATE against the store |
 | `bt/execution_refs` | Parsing of the nodes' ports |
+| `lua/sandbox`, `lua/translation` | The Translations' host (D38): PUC Lua 5.2.4 through sol2, each script in an environment of the DMP's whitelist (no `json`: D38 gives it to the DMP's mappings only), 2 s of wall time per call checked every 10000 instructions and not catchable by `pcall`, a memory cap; arguments and results cross as JSON. `Translation` runs a capability's `call` and `reply` and checks their shapes. Not yet called by a node |
 
 ## Build and test
 

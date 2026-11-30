@@ -8,15 +8,15 @@ around each call: it checks conditions against the state store, translates subje
 
 > **Moved from AP2030-UNS** (`BT_Controller/`, with its history) on 26 Nov 2026. Being rebuilt on the execution
 > model (branch `execution-model`, plan phase 7): the MQTT backend, the JSONata transformations and the old
-> execution-model parser are gone; still to come are the Lua host for the Translations, the call cycle against the
-> state store, and reading the tree from the Process AAS as a Blob.
+> execution-model parser are gone; the Lua 5.2 host for the Translations is in (`src/lua`); still to come are the call
+> cycle against the state store and reading the tree from the Process AAS as a Blob.
 
 | Where | What |
 | --- | --- |
 | `src/`, `include/` | The controller: PackML loop and REST API, AAS client, KG client, the BT nodes |
 | `config/` | The controller's configuration |
 | `tests/` | Its tests (GoogleTest) |
-| `third_party/` | Submodules: BehaviorTree.CPP, nlohmann/json, magic_enum, cpp-httplib |
+| `third_party/` | Submodules: BehaviorTree.CPP, nlohmann/json, magic_enum, cpp-httplib, sol2 (Lua 5.2 itself is Ubuntu's `liblua5.2`) |
 | `dockerfile` | The image: builds the third-party libraries and the controller |
 | `docs/ARCHITECTURE.md` | How it works today |
 

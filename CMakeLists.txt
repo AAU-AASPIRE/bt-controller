@@ -11,6 +11,8 @@ find_package(fmt REQUIRED)
 find_package(magic_enum REQUIRED)
 find_package(behaviortree_cpp REQUIRED)
 pkg_check_modules(UUID REQUIRED uuid)
+# PUC Lua 5.2.4, the DMP's dialect (plan D38)
+pkg_check_modules(LUA REQUIRED lua5.2)
 find_package(CURL REQUIRED)
 
 add_library(bt_controller_common STATIC
@@ -29,6 +31,8 @@ add_library(bt_controller_common STATIC
     src/BehaviorTreeController_metrics.cpp
     src/bt/actions/execute_action_node.cpp
     src/bt/conditions/fluent_check_node.cpp
+    src/lua/sandbox.cpp
+    src/lua/translation.cpp
 )
 
 target_include_directories(bt_controller_common
@@ -39,6 +43,8 @@ target_include_directories(bt_controller_common
         ${YAML_CPP_INCLUDE_DIRS}
     PRIVATE
         ${UUID_INCLUDE_DIRS}
+        ${LUA_INCLUDE_DIRS}
+        ${CMAKE_CURRENT_SOURCE_DIR}/third_party/sol2/include
 )
 
 target_link_libraries(bt_controller_common
@@ -51,6 +57,7 @@ target_link_libraries(bt_controller_common
         ${UUID_LIBRARIES}
     PRIVATE
         CURL::libcurl
+        ${LUA_LIBRARIES}
 )
 
 add_executable(bt_controller
@@ -97,4 +104,10 @@ if(BT_CONTROLLER_BUILD_TESTS)
             GTest::gtest_main
     )
     add_test(NAME test_utils COMMAND test_utils)
+
+    foreach(test test_lua_sandbox test_translation)
+        add_executable(${test} tests/${test}.cpp)
+        target_link_libraries(${test} PRIVATE bt_controller_common GTest::gtest GTest::gtest_main)
+        add_test(NAME ${test} COMMAND ${test})
+    endforeach()
 endif()
