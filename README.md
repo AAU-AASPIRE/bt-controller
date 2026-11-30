@@ -6,10 +6,10 @@ around each call: it checks conditions against the state store, translates subje
 (the capability's Lua Translation), and applies the effects of the outcome
 (`aaspire-internal/docs/execution-plan.md`, D1, D34, D37, D38).
 
-> **Moved from AP2030-UNS** (`BT_Controller/`, with its history) on 26 Nov 2026. Being rebuilt on the execution
-> model (branch `execution-model`, plan phase 7): the nodes run compiled queries on the state store and the call
-> cycle of D34 with the capabilities' Lua Translations; still to come is reading the tree and its compiled calls
-> from the Process AAS (phase 6 defines them).
+> **Moved from AP2030-UNS** (`BT_Controller/`, with its history) on 26 Nov 2026. Rebuilt on the execution model
+> (branch `execution-model`, plan phase 7): it reads the tree from the process AAS, its SPARQL nodes run the queries the
+> planner wrote into it, and its `Skill` nodes run capabilities through their Lua Translations, read from the
+> resources' AASs. `docs/ARCHITECTURE.md` says what a tree may hold.
 
 | Where | What |
 | --- | --- |

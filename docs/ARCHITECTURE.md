@@ -17,41 +17,71 @@ compiled (D16), and reads its tree from the Process AAS (D28).
 | `Hold`/`Unhold`, `Suspend`/`Unsuspend` | EXECUTE ⇄ HELD, SUSPENDED |
 | `GET /health` | status |
 
-Starting registers the nodes, fetches the tree's URL from the process AAS's Policy submodel (or a file under
-`BT_LOCAL_DESCRIPTIONS_DIR`), builds the tree with the process AAS id on the blackboard, and ticks it every 100 ms.
+Starting registers the nodes, reads the tree from the process AAS (its Policy submodel's `BehaviourTree`: a Blob, or
+a File's attachment), resolves every `Skill`'s capability (below) and refuses a tree that does not fit, then ticks it
+every 100 ms with the process AAS id on the blackboard.
 On completion the run's metrics (per node and category, from BehaviorTree.CPP's observer) are written to
 `$BT_METRICS_DIR/<run>/bt_controller.json`. Groot2 can attach on the configured port.
 
+## The Process AAS
+
+The controller needs one thing from it: the tree, in the Policy submodel's element with semanticId
+`https://www.behaviortree.dev/BehaviourTree`, best a Blob (`application/xml`) so what was approved is what runs.
+Everything else the tree says itself, as the planner generates it:
+
+- conditions (Pre, Post, branch points), lookups and effects are SPARQL nodes with the query in the XML;
+- each `Skill` names its capability by a ModelReference; the controller reads that capability's Translation, the
+  Operation of the skill it is realized by, its outcomes and its skill's errors from the resource's AAS when the tree
+  is built; the `translation` attribute, the SHA-256 of Call, a NUL byte and Reply, pins the Translation the planner
+  checked.
+
+The state store is `STATE_STORE_URL`.
+
 ## Nodes (`include/bt/nodes.h`)
 
-Each condition, lookup and write is a query the line planner compiled (plan 4.7); a node binds its pre-bound
-`$variables` from its `bindings` port, `name=value` pairs separated by `;` where `{key}` reads an IRI from the
-blackboard (provisional: open question 5).
+Queries name their subjects as pre-bound variables, `$name`, so each is valid SPARQL alone; a node's `bindings` lists
+`name=value` pairs separated by `;`, `{key}` an IRI on the blackboard, anything else an IRI.
 
 | Node | What it does |
 | --- | --- |
 | `MintUnit unit="{unit}"` | Mints the instance's unit, `urn:uuid:<uuid>` (D35) |
 | `Predicate query bindings` | SUCCESS when the ASK holds; FAILURE when not, or when the store cannot answer |
 | `Bind query bindings` | The first row of a SELECT onto the blackboard, by column; FAILURE without a row |
-| `Update update bindings` | One update outside a call (admitting a unit, D35) |
-| `Skill call bindings outcome error` | The call cycle of the compiled call `call` (below), on a thread of its own; the outcome on `outcome` for the tree's branches, a skill's error on `error` |
+| `Update update bindings` | One update: an effect phase, a unit's admission |
+| `AwaitQuery query bindings timeout_ms poll_ms` | RUNNING until the ASK holds (SUCCESS) or the timeout (FAILURE): an effect on an observed or derived variable (D36) |
+| `Skill capability subjects translation outcome error` | Runs the capability: its subjects bound, its state read, `call` (Lua), the Operation invoked, `reply` (Lua), on a thread of its own; the outcome on `outcome`, a skill's error on `error` |
 
-**The call cycle** (`exec/call_cycle`, D34): Pre (ASK) → Start effects (one update) → the subjects' state (SELECT
-per subject) → `call` (Lua) → invoke → `reply` (Lua) → the End effects of the outcome named (one update), or
-FAILURE with the error named → await the effects on observed and derived variables (ASK, polled until a timeout)
-→ Post (ASK). The host binds `$invocation`, `$writer` (`bt:<controller id>`) and `$time` for the provenance the
-updates write. A Reply naming an outcome or error the model does not declare fails the node (open question 8). A
-halt before the call is sent stops it; after, the cycle still writes what the device did. What the planner
-compiled for each call node (`exec::CallSpec`) is put in a registry by id; reading it from the Process AAS is
-still to come.
+A `Skill`'s `subjects` is a JSON array in the order of the capability's Subjects: `{"id": IRI}` or
+`{"key": blackboard key}`, with `"value"` (a constant from planning) or `"element"` (ModelReference keys, read once from
+the AAS) for what the subject is bound to. Each subject's state comes from the state graph by one standard SELECT.
+A Reply naming an outcome or error the model does not declare fails the node. One call node in the tree:
+
+```xml
+<Sequence>
+  <Predicate query="ASK {…Pre…}" bindings="unit={unit}"/>
+  <Update update="…Start effects…" bindings="unit={unit}"/>
+  <Skill capability='[{"type":"Submodel","value":"…/CapabilityDescription"},…]'
+         subjects='[{"id":"…FillingModuleAAS"},{"key":"unit"},{"id":"…FillVolume","value":2.0},…]'
+         translation="<sha256>" outcome="{outcome}" error="{error}"/>
+  <Switch2 variable="{outcome}" case_1="InTolerance" case_2="OutOfTolerance">
+    <Update update="…End effects…"/>  <Update update="…"/>  <AlwaysFailure/>
+  </Switch2>
+  <AwaitQuery query="ASK {…observed effect…}" bindings="…"/>
+  <Predicate query="ASK {…Post…}" bindings="…"/>
+</Sequence>
+```
+
+The call engine (`exec/call_cycle`) can also run Pre, the effects and Post itself (`CallSpec`); the Skill node leaves
+them to the tree.
 
 ## Parts
 
 | Where | What |
 | --- | --- |
-| `include/controller_config.h` | Parameters: `config/controller_config.yaml` (`${VAR:-default}` expanded), then the environment (`BT_METRICS_DIR`, `BT_REST_API_PORT`, `STATE_STORE_URL`, `BT_LOCAL_DESCRIPTIONS_DIR`); `-g` writes the node models and exits |
-| `backends/aas/aas_client` | AAS API: the Policy's BT URL, a submodel element by path |
+| `include/controller_config.h` | Parameters: `config/controller_config.yaml` (`${VAR:-default}` expanded), then the environment (`BT_METRICS_DIR`, `BT_REST_API_PORT`, `STATE_STORE_URL`); `-g` writes the node models and exits |
+| `backends/aas/aas_client` | AAS API: the process AAS's behaviour tree, a submodel element by path |
 | `state/state_store` | The state store: SPARQL 1.1 Protocol (ASK, SELECT, UPDATE) against Oxigraph; `bindQuery` binds a compiled query's `$variables` |
+| `exec/capability` | A capability resolved from its resource's AAS: Translation, Operation, outcomes, errors, Subjects |
 | `exec/operation` | Invoking an Operation as declared: typed input and in-out variables, references where `AcceptsReference` (D27), outputs read by type |
 | `http` | One HTTP request per handle, safe from any thread |
 | `lua/sandbox`, `lua/translation` | The Translations' host (D38): PUC Lua 5.2.4 through sol2, each script in an environment of the DMP's whitelist (no `json`: D38 gives it to the DMP's mappings only), 2 s of wall time per call checked every 10000 instructions and not catchable by `pcall`, a memory cap; arguments and results cross as JSON. `Translation` runs a capability's `call` and `reply` and checks their shapes |
