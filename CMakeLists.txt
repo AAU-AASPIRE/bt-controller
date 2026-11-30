@@ -33,6 +33,7 @@ add_library(bt_controller_common STATIC
     src/bt/conditions/fluent_check_node.cpp
     src/lua/sandbox.cpp
     src/lua/translation.cpp
+    src/state/state_store.cpp
 )
 
 target_include_directories(bt_controller_common
@@ -105,7 +106,7 @@ if(BT_CONTROLLER_BUILD_TESTS)
     )
     add_test(NAME test_utils COMMAND test_utils)
 
-    foreach(test test_lua_sandbox test_translation)
+    foreach(test test_lua_sandbox test_translation test_state_store)
         add_executable(${test} tests/${test}.cpp)
         target_link_libraries(${test} PRIVATE bt_controller_common GTest::gtest GTest::gtest_main)
         add_test(NAME ${test} COMMAND ${test})
