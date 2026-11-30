@@ -35,6 +35,7 @@ add_library(bt_controller_common STATIC
     src/lua/sandbox.cpp
     src/lua/translation.cpp
     src/state/state_store.cpp
+    src/exec/aas_invoker.cpp
 )
 
 target_include_directories(bt_controller_common
@@ -114,7 +115,7 @@ if(BT_CONTROLLER_BUILD_TESTS)
     )
     add_test(NAME test_utils COMMAND test_utils)
 
-    foreach(test test_lua_sandbox test_translation test_state_store)
+    foreach(test test_lua_sandbox test_translation test_state_store test_aas_invoker)
         add_executable(${test} tests/${test}.cpp)
         target_link_libraries(${test} PRIVATE bt_controller_common GTest::gtest GTest::gtest_main)
         add_test(NAME ${test} COMMAND ${test})
