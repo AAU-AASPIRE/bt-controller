@@ -14,8 +14,10 @@ public:
               const std::string &registry_url = "");
     ~AASClient();
 
-    /// The BT description URL from the Policy submodel of a process AAS.
-    std::optional<std::string> fetchPolicyBTUrl(const std::string &aas_shell_id);
+    /// The behaviour tree of a Process AAS (plan D28): the Policy submodel's element with semanticId
+    /// https://www.behaviortree.dev/BehaviourTree (else its first Blob or File); a Blob's content, a File's
+    /// attachment, or what a File's URL serves. Throws std::runtime_error when there is none.
+    std::string fetchBehaviourTree(const std::string &process_aas_id);
 
     /// A submodel element by its slash-delimited idShort path within a submodel of an asset
     /// (e.g. "Skills/Dispense/Dispense"); std::nullopt on failure.

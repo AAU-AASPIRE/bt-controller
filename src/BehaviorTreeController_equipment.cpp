@@ -7,6 +7,7 @@
 #include <behaviortree_cpp/xml_parsing.h>
 
 #include "bt/nodes.h"
+#include "exec/capability.h"
 #include "backends/aas/aas_client.h"
 #include "utils.h"
 
@@ -51,43 +52,22 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
 {
     try
     {
-        auto u = aas_client_->fetchPolicyBTUrl(pid);
-        if (!u.has_value())
-            return false;
-        std::string url = u.value();
-
-        std::string xml;
-        {
-            const std::string &dir = app_params_.bt_local_descriptions_dir;
-            const std::string &gp = app_params_.bt_description_base_url;
-            if (!dir.empty() && url.rfind(gp, 0) == 0)
-            {
-                std::string fn = url.substr(gp.size());
-                std::ifstream fs(dir + "/" + fn);
-                if (fs.is_open())
-                {
-                    std::stringstream ss;
-                    ss << fs.rdbuf();
-                    xml = ss.str();
-                }
-            }
-        }
-        if (xml.empty())
-            xml = http_utils::fetchContentFromUrl(url);
-        if (xml.empty())
-            return false;
-
+        // A new run reads the resources' capabilities again: they may have changed since the last.
+        capabilities_->clear();
+        const std::string xml = aas_client_->fetchBehaviourTree(pid);
         auto bb = BT::Blackboard::create();
         bb->set("ProcessAASId", pid);
-
-        // With inlined refs, BT.CPP handles all port values directly —
-        // no TreeNodesModel defaults need manual application.
         bt_tree_ = bt_factory_->createTreeFromText(xml, bb);
 
+        // Every Skill is checked against its capability now, so a tree that does not fit stops before it runs.
+        bt_tree_.applyVisitor([](BT::TreeNode *node)
+                              { if (auto *skill = dynamic_cast<bt_nodes::Skill *>(node)) skill->prepare(); });
         return true;
     }
-    catch (const BT::RuntimeError &e)
+    catch (const std::exception &e)
     {
+        std::cerr << "Cannot build the behaviour tree of " << pid << ": " << e.what() << std::endl;
+        bt_tree_ = BT::Tree();
         return false;
     }
 }

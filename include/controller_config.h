@@ -13,8 +13,6 @@ struct BtControllerParameters
     std::string aasRegistryUrl;
     int groot2_port = 1667;
     std::string bt_description_path;
-    std::string bt_description_base_url = "https://aausmartproductionlab.github.io/AP2030-UNS/BTDescriptions/";
-    std::string bt_local_descriptions_dir; // BT_LOCAL_DESCRIPTIONS_DIR
     std::string bt_nodes_path;
 
     std::string metrics_dir = "/data/run_metrics"; // BT_METRICS_DIR

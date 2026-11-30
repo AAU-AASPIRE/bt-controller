@@ -1,5 +1,7 @@
 #include "backends/aas/aas_client.h"
 #include "http.h"
+
+#include <functional>
 #include <stdexcept>
 #include <iostream>
 #include <sstream>
@@ -131,102 +133,81 @@ std::optional<nlohmann::json> AASClient::fetchSubmodelData(
     }
 }
 
-std::optional<std::string> AASClient::fetchPolicyBTUrl(const std::string &aas_shell_id)
+std::string AASClient::fetchBehaviourTree(const std::string &process_aas_id)
 {
-    try
+    static const std::string POLICY = "https://smartproductionlab.aau.dk/submodels/Policy/1/0";
+    static const std::string TREE = "https://www.behaviortree.dev/BehaviourTree";
+    const auto semanticId = [](const nlohmann::json &element) -> std::string
     {
-        std::cout << "Fetching Policy submodel for AAS: " << aas_shell_id << std::endl;
+        const auto &keys = element.value("semanticId", nlohmann::json::object()).value("keys", nlohmann::json::array());
+        return keys.empty() ? "" : keys[0].value("value", "");
+    };
 
-        // Step 1: Fetch the full shell to get submodel references
-        std::string encoded_id = bt_utils::base64urlEncode(aas_shell_id);
-        std::string shell_endpoint = "/shells/" + encoded_id;
-        nlohmann::json shell_data = makeGetRequest(shell_endpoint);
-
-        if (!shell_data.contains("submodels") || !shell_data["submodels"].is_array())
-        {
-            std::cerr << "Shell missing submodels array" << std::endl;
-            return std::nullopt;
-        }
-
-        // Step 2: Find the Policy submodel reference
-        std::string submodel_id;
-        for (const auto &submodel_ref : shell_data["submodels"])
-        {
-            if (submodel_ref.contains("keys") && submodel_ref["keys"].is_array())
-            {
-                std::string ref_value = submodel_ref["keys"][0]["value"];
-                if (ref_value.find("Policy") != std::string::npos)
-                {
-                    submodel_id = ref_value;
-                    break;
-                }
-            }
-        }
-
-        if (submodel_id.empty())
-        {
-            std::cerr << "Policy submodel reference not found for AAS: " << aas_shell_id << std::endl;
-            return std::nullopt;
-        }
-
-        std::cout << "Found Policy submodel reference: " << submodel_id << std::endl;
-
-        // Step 3: Fetch the submodel using base64url-encoded ID
-        std::string submodel_id_b64 = bt_utils::base64urlEncode(submodel_id);
-        std::string submodel_url = "/submodels/" + submodel_id_b64;
-
-        nlohmann::json submodel_data = makeGetRequest(submodel_url);
-
-        // Step 4: Navigate through submodel to find the Policy element with File property
-        // Structure: Policy submodel -> submodelElements -> Policy (SMC) -> value -> File
-        if (!submodel_data.contains("submodelElements") || !submodel_data["submodelElements"].is_array())
-        {
-            std::cerr << "Policy submodel missing submodelElements array" << std::endl;
-            return std::nullopt;
-        }
-
-        for (const auto &element : submodel_data["submodelElements"])
-        {
-            if (!element.contains("idShort"))
-                continue;
-
-            std::string id_short = element["idShort"].get<std::string>();
-            std::string model_type = element.value("modelType", "");
-
-            // Check for File type element (AAS File element with modelType: "File")
-            // The File element can have any idShort (commonly "Policy" or "File")
-            if (model_type == "File" && element.contains("value"))
-            {
-                std::string bt_url = element["value"].get<std::string>();
-                std::cout << "Found BT description URL in File element '" << id_short << "': " << bt_url << std::endl;
-                return bt_url;
-            }
-
-            // Also check for SubmodelElementCollection containing a File element
-            if (model_type == "SubmodelElementCollection" &&
-                element.contains("value") && element["value"].is_array())
-            {
-                for (const auto &nested_elem : element["value"])
-                {
-                    std::string nested_model_type = nested_elem.value("modelType", "");
-                    if (nested_model_type == "File" && nested_elem.contains("value"))
-                    {
-                        std::string bt_url = nested_elem["value"].get<std::string>();
-                        std::cout << "Found BT description URL in nested File element: " << bt_url << std::endl;
-                        return bt_url;
-                    }
-                }
-            }
-        }
-
-        std::cerr << "Could not find File property in Policy submodel" << std::endl;
-        return std::nullopt;
-    }
-    catch (const std::exception &e)
+    const auto shell = makeGetRequest("/shells/" + bt_utils::base64urlEncode(process_aas_id));
+    std::optional<nlohmann::json> policy;
+    for (const auto &reference : shell.value("submodels", nlohmann::json::array()))
     {
-        std::cerr << "Error fetching Policy BT URL: " << e.what() << std::endl;
-        return std::nullopt;
+        const auto &keys = reference.value("keys", nlohmann::json::array());
+        if (keys.empty())
+            continue;
+        auto submodel = makeGetRequest("/submodels/" + bt_utils::base64urlEncode(keys[0].value("value", "")));
+        if (semanticId(submodel) == POLICY || submodel.value("idShort", "") == "Policy")
+        {
+            policy = std::move(submodel);
+            break;
+        }
     }
+    if (!policy)
+        throw std::runtime_error(process_aas_id + " has no Policy submodel");
+
+    // The element whose semanticId says it is a behaviour tree; else the first Blob or File.
+    struct Found
+    {
+        const nlohmann::json *element = nullptr;
+        std::string path;
+    } tree, first;
+    std::function<void(const nlohmann::json &, const std::string &)> search =
+        [&](const nlohmann::json &elements, const std::string &prefix)
+    {
+        for (const auto &element : elements)
+        {
+            const std::string path = prefix.empty() ? element.value("idShort", "") : prefix + "." + element.value("idShort", "");
+            const std::string type = element.value("modelType", "");
+            if ((type == "Blob" || type == "File") && !tree.element)
+            {
+                if (semanticId(element) == TREE)
+                    tree = {&element, path};
+                else if (!first.element)
+                    first = {&element, path};
+            }
+            if (element.contains("value") && element["value"].is_array())
+                search(element["value"], path);
+        }
+    };
+    const auto elements = policy->value("submodelElements", nlohmann::json::array()); // Found points into it
+    search(elements, "");
+    const Found &found = tree.element ? tree : first;
+    if (!found.element)
+        throw std::runtime_error(process_aas_id + "'s Policy holds no behaviour tree (a Blob or File)");
+
+    const auto &element = *found.element;
+    const std::string value = element.value("value", "");
+    if (element.value("modelType", "") == "Blob")
+    {
+        if (value.empty())
+            throw std::runtime_error(process_aas_id + "'s behaviour tree Blob is empty");
+        return bt_utils::base64Decode(value);
+    }
+    // A File: an attachment in the repository, or (as the lab's trees were) a URL.
+    std::string url = value;
+    if (value.rfind("http://", 0) != 0 && value.rfind("https://", 0) != 0)
+        url = aas_server_url_ + "/submodels/" + bt_utils::base64urlEncode(policy->value("id", "")) +
+              "/submodel-elements/" + found.path + "/attachment";
+    const auto response = http::get(url, std::chrono::seconds(30), {});
+    if (!response.ok())
+        throw std::runtime_error("GET " + url + ": " +
+                                 (response.error.empty() ? "HTTP " + std::to_string(response.status) : response.error));
+    return response.body;
 }
 
 nlohmann::json AASClient::makePostRequest(const std::string &endpoint,

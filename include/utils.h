@@ -87,12 +87,6 @@ namespace bt_utils
 
 }
 
-namespace http_utils
-{
-    /// The body of a GET of `url`, or empty on failure.
-    std::string fetchContentFromUrl(const std::string &url);
-}
-
 namespace BT
 {
     // Declare only, don't define
