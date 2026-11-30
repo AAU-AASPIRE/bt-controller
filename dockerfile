@@ -122,6 +122,15 @@ RUN mkdir -p /opt/app_artifacts
 RUN --mount=type=cache,target=/src/bt-controller/build \
     sh -c "make VERBOSE=1 -j$(nproc) && cp /src/bt-controller/build/bt_controller /opt/app_artifacts/"
 
+# The check: builds the controller with its tests and runs them (docker build --target test .)
+FROM app_builder AS test
+
+WORKDIR /src/bt-controller
+COPY ./tests ./tests/
+RUN cmake -S . -B build-tests -DBT_CONTROLLER_BUILD_TESTS=ON && \
+    cmake --build build-tests -j$(nproc) && \
+    ctest --test-dir build-tests --output-on-failure
+
 FROM ubuntu:jammy
 
 ENV DEBIAN_FRONTEND=noninteractive
