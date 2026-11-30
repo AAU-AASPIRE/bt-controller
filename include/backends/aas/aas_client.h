@@ -10,11 +10,9 @@
 #include "bt/execution_refs.h"
 
 // Forward declarations
-class ExecutionModelParser;
 
 class AASClient
 {
-    friend class ExecutionModelParser;
 
 public:
     AASClient(const std::string &aas_server_url,

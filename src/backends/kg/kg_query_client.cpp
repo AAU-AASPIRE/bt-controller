@@ -131,44 +131,6 @@ std::optional<bool> FusekiQueryClient::ask(const std::string &sparql_query) cons
 
 // ── Write methods ───────────────────────────────────────────────────
 
-bool FusekiQueryClient::insertFact(const std::string &predicate,
-                                   const std::vector<std::string> &args)
-{
-    const std::string args_str = joinArgs(args);
-
-    std::ostringstream q;
-    q << "PREFIX apex: <https://w3id.org/2026/apex/>\n"
-      << "INSERT DATA {\n"
-      << "  GRAPH <" << abox_graph_ << "> {\n"
-      << "    [ a apex:PredicateInstance ;\n"
-      << "      apex:predicateName \"" << predicate << "\" ;\n"
-      << "      apex:arguments \"" << args_str << "\" ;\n"
-      << "      apex:truthValue true ] .\n"
-      << "  }\n"
-      << "}";
-
-    return sendUpdate(q.str());
-}
-
-bool FusekiQueryClient::deleteFact(const std::string &predicate,
-                                   const std::vector<std::string> &args)
-{
-    const std::string args_str = joinArgs(args);
-
-    std::ostringstream q;
-    q << "PREFIX apex: <https://w3id.org/2026/apex/>\n"
-      << "DELETE DATA {\n"
-      << "  GRAPH <" << abox_graph_ << "> {\n"
-      << "    [ a apex:PredicateInstance ;\n"
-      << "      apex:predicateName \"" << predicate << "\" ;\n"
-      << "      apex:arguments \"" << args_str << "\" ;\n"
-      << "      apex:truthValue true ] .\n"
-      << "  }\n"
-      << "}";
-
-    return sendUpdate(q.str());
-}
-
 bool FusekiQueryClient::update(const std::string &sparql_update)
 {
     return sendUpdate(sparql_update);

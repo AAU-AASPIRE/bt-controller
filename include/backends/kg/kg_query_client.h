@@ -40,16 +40,6 @@ public:
 
     // ── Write methods (SPARQL UPDATE) ──────────────────────────
 
-    /// Insert a predicate fact with truthValue true.
-    /// @return true on success, false on failure.
-    virtual bool insertFact(const std::string &predicate,
-                            const std::vector<std::string> &args) = 0;
-
-    /// Delete a predicate fact (remove it from the KG).
-    /// @return true on success, false on failure.
-    virtual bool deleteFact(const std::string &predicate,
-                            const std::vector<std::string> &args) = 0;
-
     /// Send a raw SPARQL UPDATE string to the update endpoint.
     /// @return true on success, false on failure.
     virtual bool update(const std::string &sparql_update) = 0;
@@ -82,12 +72,6 @@ public:
     std::optional<bool> ask(const std::string &sparql_query) const override;
 
     bool isConfigured() const override;
-
-    bool insertFact(const std::string &predicate,
-                    const std::vector<std::string> &args) override;
-
-    bool deleteFact(const std::string &predicate,
-                    const std::vector<std::string> &args) override;
 
     bool update(const std::string &sparql_update) override;
 

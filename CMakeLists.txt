@@ -17,8 +17,6 @@ add_library(bt_controller_common STATIC
     src/utils.cpp
     src/controller_config.cpp
     src/backends/aas/aas_client.cpp
-    src/backends/aas/submodel_parsers/skills_parser.cpp
-    src/backends/aas/submodel_parsers/execution_model_parser.cpp
     src/bt/execution_refs.cpp
     src/bt/bt_log.cpp
     src/backends/kg/kg_query_client.cpp

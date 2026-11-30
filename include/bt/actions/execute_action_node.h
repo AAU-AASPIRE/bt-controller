@@ -27,10 +27,8 @@ public:
     void onHalted() override;
 
 private:
-    void applySymbolicEffects();
     IActionBackend *backend_ = nullptr;
     std::unique_ptr<ActionContext> ctx_;
     std::optional<bt_exec_refs::ActionRef> action_ref_;
     bool initialized_ = false;
-    bool effects_applied_ = false;
 };
