@@ -24,6 +24,28 @@ TEST(Base64url, UsesTheUrlAlphabet)
               "aHR0cHM6Ly9zbWFydHByb2R1Y3Rpb25sYWIuYWF1LmRrL2Fhcy9GaWxsaW5nTW9kdWxl");
 }
 
+TEST(Base64, DecodesBothAlphabetsPaddedOrNot)
+{
+    EXPECT_EQ(bt_utils::base64Decode("Zm9vYmFy"), "foobar");
+    EXPECT_EQ(bt_utils::base64Decode("Zm8="), "fo");
+    EXPECT_EQ(bt_utils::base64Decode("Zm8"), "fo");
+    EXPECT_EQ(bt_utils::base64Decode("-_-_"), "\xfb\xff\xbf");
+    EXPECT_EQ(bt_utils::base64Decode("+/+/"), "\xfb\xff\xbf");
+    EXPECT_THROW(bt_utils::base64Decode("not*base64"), std::invalid_argument);
+    const std::string text = "function call(subjects, properties)\n  return {}\nend\n";
+    EXPECT_EQ(bt_utils::base64Decode(bt_utils::base64urlEncode(text)), text);
+}
+
+TEST(Sha256, KnownVectors)
+{
+    EXPECT_EQ(bt_utils::sha256Hex(""), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    EXPECT_EQ(bt_utils::sha256Hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    EXPECT_EQ(bt_utils::sha256Hex("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"),
+              "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1");
+    EXPECT_EQ(bt_utils::sha256Hex(std::string(1000, 'a')),
+              "41edece42d63e8d9bf515a9ba6932e1c20cbc9f5a5d134645adb5db1b9737ea3");
+}
+
 TEST(ExpandEnvVars, SubstitutesSetVariablesAndDefaults)
 {
     ::setenv("BT_TEST_HOST", "basyx", 1);

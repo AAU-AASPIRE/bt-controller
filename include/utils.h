@@ -80,6 +80,10 @@ namespace bt_utils
     std::string generateUuid();
     /// Base64url without padding (RFC 4648, section 5): how the AAS API encodes identifiers in paths.
     std::string base64urlEncode(const std::string &input);
+    /// Base64, standard or URL alphabet, padded or not (an AAS Blob's value); throws std::invalid_argument.
+    std::string base64Decode(const std::string &input);
+    /// SHA-256 of `input` in lowercase hex.
+    std::string sha256Hex(const std::string &input);
 
 }
 
