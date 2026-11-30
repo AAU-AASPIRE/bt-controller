@@ -9,37 +9,14 @@ find_package(Threads REQUIRED)
 find_package(yaml-cpp REQUIRED)
 find_package(fmt REQUIRED)
 find_package(magic_enum REQUIRED)
-find_package(nlohmann_json_schema_validator REQUIRED)
 find_package(behaviortree_cpp REQUIRED)
 pkg_check_modules(UUID REQUIRED uuid)
 find_package(CURL REQUIRED)
-
-# ---------------------------------------------------------------------------
-# jsonata-cpp (rayokota/jsonata-cpp) - JSONata expression evaluator.
-#
-# Pulled in via FetchContent. If the build environment does not have
-# internet access, drop the v0.1.2 release zip into
-# BT_Controller/third_party/jsonata-cpp/v0.1.2.zip and the URL will be
-# read from the local file via the file:// scheme.
-# ---------------------------------------------------------------------------
-include(FetchContent)
-set(JSONATA_LOCAL_ZIP "${CMAKE_CURRENT_SOURCE_DIR}/third_party/jsonata-cpp/v0.1.2.zip")
-if(EXISTS "${JSONATA_LOCAL_ZIP}")
-    set(JSONATA_URL "file://${JSONATA_LOCAL_ZIP}")
-else()
-    set(JSONATA_URL "https://github.com/rayokota/jsonata-cpp/archive/refs/tags/v0.1.2.zip")
-endif()
-FetchContent_Declare(
-    jsonata
-    URL ${JSONATA_URL}
-)
-FetchContent_MakeAvailable(jsonata)
 
 add_library(bt_controller_common STATIC
     src/utils.cpp
     src/controller_config.cpp
     src/backends/aas/aas_client.cpp
-    src/backends/aas/transformation_resolver.cpp
     src/backends/aas/submodel_parsers/skills_parser.cpp
     src/backends/aas/submodel_parsers/execution_model_parser.cpp
     src/bt/execution_refs.cpp
@@ -49,7 +26,6 @@ add_library(bt_controller_common STATIC
     src/backends/aas/action_backend.cpp
     src/backends/aas/condition_backend.cpp
     src/backends/kg/condition_backend.cpp
-    src/backends/aas/binding_resolver.cpp
     src/backends/controller_rest_api.cpp
     src/BehaviorTreeController_PackML.cpp
     src/BehaviorTreeController_equipment.cpp
@@ -70,14 +46,12 @@ target_include_directories(bt_controller_common
 
 target_link_libraries(bt_controller_common
     PUBLIC
-        nlohmann_json_schema_validator::validator
         behaviortree_cpp
         Threads::Threads
         ${YAML_CPP_LIBRARIES}
         fmt::fmt
         magic_enum::magic_enum
         ${UUID_LIBRARIES}
-        jsonata::jsonata
     PRIVATE
         CURL::libcurl
 )
@@ -126,15 +100,4 @@ if(BT_CONTROLLER_BUILD_TESTS)
             GTest::gtest_main
     )
     add_test(NAME test_utils COMMAND test_utils)
-
-    add_executable(test_action_transformation
-        tests/test_action_transformation.cpp
-    )
-    target_link_libraries(test_action_transformation
-        PRIVATE
-            bt_controller_common
-            GTest::gtest
-            GTest::gtest_main
-    )
-    add_test(NAME test_action_transformation COMMAND test_action_transformation)
 endif()

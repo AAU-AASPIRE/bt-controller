@@ -53,16 +53,6 @@ RUN mkdir magic_enum_build && cd magic_enum_build && \
     make install && \
     cd .. && rm -rf magic_enum_build
 
-RUN mkdir json_validator_build && cd json_validator_build && \
-    cmake ../third_party/json-schema-validator \
-          -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX} \
-          -DCMAKE_BUILD_TYPE=Release \
-          -DJSON_VALIDATOR_BUILD_EXAMPLES=OFF \
-          -DJSON_VALIDATOR_BUILD_TESTS=OFF && \
-    make -j$(nproc) && \
-    make install && \
-    cd .. && rm -rf json_validator_build
-
 FROM ubuntu:jammy AS app_builder
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -131,7 +121,6 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=third_party_builder /opt/third_party_install/lib/libbehaviortree_cpp.so* /usr/local/lib/
-COPY --from=third_party_builder /opt/third_party_install/lib/libjson-schema-validator.so* /usr/local/lib/
 RUN ldconfig
 
 # Copy the artifact from the location where it was placed in the layer; config/ beside build/, as in the repository

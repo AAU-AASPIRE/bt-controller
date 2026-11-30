@@ -10,7 +10,6 @@
 #include <vector>
 
 class AASClient;
-class BindingResolver;
 class KgClient;
 struct BtControllerParameters;
 
@@ -65,6 +64,5 @@ private:
 
     // ── Backend-owned infrastructure ───────────────────────────────
     std::unique_ptr<AASClient> aas_client_;
-    std::unique_ptr<BindingResolver> binding_resolver_;
     std::unique_ptr<KgClient> kg_client_;
 };

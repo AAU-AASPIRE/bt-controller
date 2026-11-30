@@ -1,7 +1,6 @@
 #include "backends/backend_registry.h"
 #include "backends/aas/action_backend.h"
 #include "backends/aas/aas_client.h"
-#include "backends/aas/binding_resolver.h"
 #include "backends/kg/condition_backend.h"
 #include "backends/kg/kg_query_client.h"
 
@@ -20,7 +19,6 @@ void BackendRegistry::configure(const BtControllerParameters &params)
     std::lock_guard<std::mutex> lock(mutex_);
     aas_client_ = std::make_unique<AASClient>(params.aasServerUrl,
                                               params.aasRegistryUrl);
-    binding_resolver_ = std::make_unique<BindingResolver>(*aas_client_);
 
     // ── KG infrastructure (optional, URL-driven) ───────────────────
     if (!params.kg_query_url.empty())
@@ -57,7 +55,7 @@ IActionBackend *BackendRegistry::getActionBackend(const std::string &name,
             return it->second.get();
     }
 
-    auto backend = std::make_unique<AasActionBackend>(*binding_resolver_, *aas_client_);
+    auto backend = std::make_unique<AasActionBackend>(*aas_client_);
 
     std::lock_guard<std::mutex> lock(mutex_);
     auto [it, _] = actions_.emplace(cache_key, std::move(backend));

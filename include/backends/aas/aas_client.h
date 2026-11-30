@@ -85,19 +85,6 @@ public:
         const std::string &operation_aas_path,
         const nlohmann::json &input_json);
 
-    // ── JSONata context helpers ──────────────────────────────────
-    /// Pre-fetch Parameters + Variables submodel data for each parameter
-    /// ref and flatten into JSONata-friendly objects.
-    std::vector<nlohmann::json> fetchParamSnapshots(
-        const std::vector<bt_exec_refs::ParameterRef> &parameter_refs,
-        bool include_variables,
-        std::vector<std::optional<nlohmann::json>> *raw_variables = nullptr);
-
-    /// Fetch the Constants SMC sibling of a Transformation path and
-    /// flatten to ``{name: typed_value}``.
-    nlohmann::json fetchSiblingConstants(
-        const std::string &source_aas_id,
-        const std::string &transformation_aas_path);
 
 
 private:

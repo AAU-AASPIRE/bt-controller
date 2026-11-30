@@ -69,11 +69,6 @@ void Skill::initialize()
     ctx_ = std::make_unique<ActionContext>();
     ctx_->source_aas_id = action_ref_->source_aas_id;
     ctx_->action_aas_path = "Skills/" + action_ref_->skill_name;
-    ctx_->transformation_aas_path = "";
-    // Build parameter_refs from AAS IDs: each arg becomes a ParamRef
-    // with the AAS ID as both aas_id and aas_path (for backend compat).
-    for (const auto &aas_id : args_tokens)
-        ctx_->parameter_refs.push_back({"", aas_id, aas_id});
     ctx_->args_tokens = std::move(args_tokens);
 
     initialized_ = true;

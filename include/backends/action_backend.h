@@ -12,19 +12,9 @@
 
 struct ActionContext
 {
-    std::string source_aas_id;           // AAS that owns the action def
-    std::string action_aas_path;         // e.g. "Domain/Actions/Move"
-    std::string transformation_aas_path; // path to JSONata transform (or empty)
-
-    struct ParamRef
-    {
-        std::string name;
-        std::string aas_id;
-        std::string aas_path;
-    };
-    std::vector<ParamRef> parameter_refs;
-
-    std::vector<std::string> args_tokens; // grounded argument values
+    std::string source_aas_id;            // AAS that owns the skill
+    std::string action_aas_path;          // e.g. "Skills/Dispense"
+    std::vector<std::string> args_tokens; // grounded argument values (AAS ids)
 };
 
 // ── Interface ────────────────────────────────────────────────────────
