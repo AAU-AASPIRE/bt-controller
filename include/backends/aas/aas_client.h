@@ -1,12 +1,12 @@
 #pragma once
 
-#include <curl/curl.h>
 #include <nlohmann/json.hpp>
 
 #include <optional>
 #include <string>
 
 /// A client of the AAS API (BaSyx: AAS repository and registry). Identifiers in paths are base64url-encoded.
+/// Safe to call from several threads: every request has an HTTP handle of its own.
 class AASClient
 {
 public:
@@ -36,7 +36,6 @@ public:
 private:
     std::string aas_server_url_;
     std::string registry_url_;
-    CURL *curl_;
 
     nlohmann::json makeGetRequest(const std::string &endpoint, bool use_registry = false);
     nlohmann::json makePostRequest(const std::string &endpoint,

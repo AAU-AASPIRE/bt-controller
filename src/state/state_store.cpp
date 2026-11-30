@@ -1,6 +1,6 @@
 #include "state/state_store.h"
 
-#include <curl/curl.h>
+#include "http.h"
 
 #include <cctype>
 #include <cmath>
@@ -52,18 +52,6 @@ namespace state
         }
 
         bool isNameChar(unsigned char c) { return std::isalnum(c) || c == '_'; }
-
-        size_t writeCallback(void *contents, size_t size, size_t nmemb, void *userp)
-        {
-            static_cast<std::string *>(userp)->append(static_cast<char *>(contents), size * nmemb);
-            return size * nmemb;
-        }
-
-        struct CurlGlobal
-        {
-            CurlGlobal() { curl_global_init(CURL_GLOBAL_DEFAULT); }
-            ~CurlGlobal() { curl_global_cleanup(); }
-        };
 
         nlohmann::json parseResults(const std::string &response)
         {
@@ -249,7 +237,6 @@ namespace state
     SparqlStore::SparqlStore(std::string query_url, std::string update_url, std::chrono::milliseconds timeout)
         : query_url_(std::move(query_url)), update_url_(std::move(update_url)), timeout_(timeout)
     {
-        static CurlGlobal global;
     }
 
     SparqlStore SparqlStore::oxigraph(const std::string &base_url, std::chrono::milliseconds timeout)
@@ -263,33 +250,15 @@ namespace state
     std::string SparqlStore::post(const std::string &url, const std::string &content_type, const std::string &body,
                                   const char *accept)
     {
-        std::unique_ptr<CURL, decltype(&curl_easy_cleanup)> curl(curl_easy_init(), &curl_easy_cleanup);
-        if (!curl)
-            throw StoreError("no HTTP handle");
-        std::string response;
-        curl_slist *headers = curl_slist_append(nullptr, ("Content-Type: " + content_type).c_str());
+        std::vector<std::string> headers = {"Content-Type: " + content_type};
         if (accept)
-            headers = curl_slist_append(headers, accept);
-        std::unique_ptr<curl_slist, decltype(&curl_slist_free_all)> header_list(headers, &curl_slist_free_all);
-
-        curl_easy_setopt(curl.get(), CURLOPT_URL, url.c_str());
-        curl_easy_setopt(curl.get(), CURLOPT_POST, 1L);
-        curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDS, body.c_str());
-        curl_easy_setopt(curl.get(), CURLOPT_POSTFIELDSIZE, static_cast<long>(body.size()));
-        curl_easy_setopt(curl.get(), CURLOPT_HTTPHEADER, header_list.get());
-        curl_easy_setopt(curl.get(), CURLOPT_WRITEFUNCTION, writeCallback);
-        curl_easy_setopt(curl.get(), CURLOPT_WRITEDATA, &response);
-        curl_easy_setopt(curl.get(), CURLOPT_TIMEOUT_MS, static_cast<long>(timeout_.count()));
-        curl_easy_setopt(curl.get(), CURLOPT_NOSIGNAL, 1L);
-
-        const CURLcode res = curl_easy_perform(curl.get());
-        long status = 0;
-        curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &status);
-        if (res != CURLE_OK)
-            throw StoreError(url + ": " + curl_easy_strerror(res));
-        if (status < 200 || status >= 300)
-            throw StoreError(url + ": HTTP " + std::to_string(status) + ": " + response.substr(0, 300));
-        return response;
+            headers.emplace_back(accept);
+        const auto response = http::request("POST", url, body, headers, timeout_);
+        if (!response.error.empty())
+            throw StoreError(url + ": " + response.error);
+        if (!response.ok())
+            throw StoreError(url + ": HTTP " + std::to_string(response.status) + ": " + response.body.substr(0, 300));
+        return response.body;
     }
 
     bool SparqlStore::ask(const std::string &query)

@@ -1,4 +1,5 @@
 #include "backends/aas/aas_client.h"
+#include "http.h"
 #include <stdexcept>
 #include <iostream>
 #include <sstream>
@@ -6,72 +7,24 @@
 #include <regex>
 #include "utils.h"
 
-static size_t WriteCallback(void *contents, size_t size, size_t nmemb, void *userp)
-{
-    ((std::string *)userp)->append((char *)contents, size * nmemb);
-    return size * nmemb;
-}
-
 AASClient::AASClient(const std::string &aas_server_url, const std::string &registry_url)
     : aas_server_url_(aas_server_url),
-      registry_url_(registry_url.empty() ? aas_server_url : registry_url),
-      curl_(nullptr)
+      registry_url_(registry_url.empty() ? aas_server_url : registry_url)
 {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
-    curl_ = curl_easy_init();
 }
 
-AASClient::~AASClient()
-{
-    if (curl_)
-    {
-        curl_easy_cleanup(curl_);
-    }
-    curl_global_cleanup();
-}
+AASClient::~AASClient() = default;
 
 nlohmann::json AASClient::makeGetRequest(const std::string &endpoint, bool use_registry)
 {
-    if (!curl_)
-    {
-        throw std::runtime_error("CURL not initialized");
-    }
-
-    std::string readBuffer;
-    std::string base_url = use_registry ? registry_url_ : aas_server_url_;
-    std::string full_url = base_url + endpoint;
-
-    curl_easy_setopt(curl_, CURLOPT_URL, full_url.c_str());
-    curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, WriteCallback);
-    curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &readBuffer);
-    curl_easy_setopt(curl_, CURLOPT_TIMEOUT, 10L);
-
-    struct curl_slist *headers = nullptr;
-    headers = curl_slist_append(headers, "Accept: application/json");
-    curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, headers);
-
-    CURLcode res = curl_easy_perform(curl_);
-    long response_code;
-    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &response_code);
-
-    curl_slist_free_all(headers);
-
-    if (res != CURLE_OK)
-    {
-        throw std::runtime_error(std::string("CURL error: ") + curl_easy_strerror(res));
-    }
-
-    if (response_code != 200)
-    {
-        std::string error_msg = "HTTP error code: " + std::to_string(response_code) + " for URL: " + full_url;
-        if (!readBuffer.empty())
-        {
-            error_msg += ", Response: " + readBuffer;
-        }
-        throw std::runtime_error(error_msg);
-    }
-
-    return nlohmann::json::parse(readBuffer);
+    const std::string url = (use_registry ? registry_url_ : aas_server_url_) + endpoint;
+    const auto response = http::get(url, std::chrono::seconds(10));
+    if (!response.error.empty())
+        throw std::runtime_error("GET " + url + ": " + response.error);
+    if (!response.ok())
+        throw std::runtime_error("GET " + url + ": HTTP " + std::to_string(response.status) + ": " +
+                                 response.body.substr(0, 300));
+    return nlohmann::json::parse(response.body);
 }
 
 std::optional<nlohmann::json> AASClient::fetchSubmodelData(
@@ -280,62 +233,14 @@ nlohmann::json AASClient::makePostRequest(const std::string &endpoint,
                                           const nlohmann::json &body,
                                           bool use_registry)
 {
-    if (!curl_)
-    {
-        throw std::runtime_error("CURL not initialized");
-    }
-
-    std::string readBuffer;
-    std::string base_url = use_registry ? registry_url_ : aas_server_url_;
-    std::string full_url = base_url + endpoint;
-    std::string body_str = body.dump();
-
-    // Reset CURL handle state from any prior GET configuration that would
-    // otherwise leak into this POST.
-    curl_easy_setopt(curl_, CURLOPT_URL, full_url.c_str());
-    curl_easy_setopt(curl_, CURLOPT_POST, 1L);
-    curl_easy_setopt(curl_, CURLOPT_POSTFIELDS, body_str.c_str());
-    curl_easy_setopt(curl_, CURLOPT_POSTFIELDSIZE, static_cast<long>(body_str.size()));
-    curl_easy_setopt(curl_, CURLOPT_WRITEFUNCTION, WriteCallback);
-    curl_easy_setopt(curl_, CURLOPT_WRITEDATA, &readBuffer);
-    curl_easy_setopt(curl_, CURLOPT_TIMEOUT, 30L);
-
-    struct curl_slist *headers = nullptr;
-    headers = curl_slist_append(headers, "Accept: application/json");
-    headers = curl_slist_append(headers, "Content-Type: application/json");
-    curl_easy_setopt(curl_, CURLOPT_HTTPHEADER, headers);
-
-    CURLcode res = curl_easy_perform(curl_);
-    long response_code = 0;
-    curl_easy_getinfo(curl_, CURLINFO_RESPONSE_CODE, &response_code);
-
-    curl_slist_free_all(headers);
-
-    // Reset POST flag so subsequent makeGetRequest calls behave correctly.
-    curl_easy_setopt(curl_, CURLOPT_POST, 0L);
-    curl_easy_setopt(curl_, CURLOPT_POSTFIELDS, nullptr);
-
-    if (res != CURLE_OK)
-    {
-        throw std::runtime_error(std::string("CURL error: ") + curl_easy_strerror(res));
-    }
-
-    if (response_code < 200 || response_code >= 300)
-    {
-        std::string error_msg = "HTTP error code: " + std::to_string(response_code) +
-                                " for POST URL: " + full_url;
-        if (!readBuffer.empty())
-        {
-            error_msg += ", Response: " + readBuffer;
-        }
-        throw std::runtime_error(error_msg);
-    }
-
-    if (readBuffer.empty())
-    {
-        return nlohmann::json::object();
-    }
-    return nlohmann::json::parse(readBuffer);
+    const std::string url = (use_registry ? registry_url_ : aas_server_url_) + endpoint;
+    const auto response = http::post(url, body.dump(), std::chrono::seconds(30));
+    if (!response.error.empty())
+        throw std::runtime_error("POST " + url + ": " + response.error);
+    if (!response.ok())
+        throw std::runtime_error("POST " + url + ": HTTP " + std::to_string(response.status) + ": " +
+                                 response.body.substr(0, 300));
+    return response.body.empty() ? nlohmann::json() : nlohmann::json::parse(response.body);
 }
 
 namespace

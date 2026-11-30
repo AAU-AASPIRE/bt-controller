@@ -17,6 +17,7 @@ find_package(CURL REQUIRED)
 
 add_library(bt_controller_common STATIC
     src/utils.cpp
+    src/http.cpp
     src/controller_config.cpp
     src/backends/aas/aas_client.cpp
     src/bt/execution_refs.cpp
