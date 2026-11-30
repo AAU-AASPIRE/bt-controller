@@ -1,0 +1,80 @@
+#pragma once
+
+#include <behaviortree_cpp/bt_factory.h>
+
+#include <chrono>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+/// A batch as the controller runs it (plan D31, D35, 4.8): one tree per unit, up to `instances` of them at once,
+/// units admitted until the batch's quantity is reached. The instances share the resources through the stations'
+/// process queues (Occupy, D37), not through the controller.
+namespace bt_run
+{
+    struct BatchOptions
+    {
+        std::size_t quantity = 1;   // units to make
+        std::size_t instances = 1;  // the WIP limit: trees running at once
+        bool replace_failed = false; // admit another unit for each failed one (open question 3)
+    };
+
+    /// One unit of the batch: its IRI, its slot, how its tree ended.
+    struct UnitRecord
+    {
+        std::string unit;
+        std::size_t ordinal = 0; // 1 for the first unit admitted
+        std::size_t slot = 0;
+        BT::NodeStatus status = BT::NodeStatus::RUNNING; // SUCCESS or FAILURE once its tree ended
+        std::chrono::steady_clock::time_point started, ended;
+    };
+
+    class Batch
+    {
+    public:
+        /// Builds one instance's tree on the blackboard it is given.
+        using MakeTree = std::function<BT::Tree(BT::Blackboard::Ptr)>;
+
+        /// Each instance's blackboard holds, before its tree is built: `unit` (urn:uuid:<uuid>, minted here, D35),
+        /// `ordinal` and `ProcessAASId`.
+        Batch(MakeTree make_tree, BatchOptions options, std::string process_aas_id);
+        ~Batch();
+
+        /// Called after an instance's tree is built, and before its tree is destroyed.
+        std::function<void(const UnitRecord &, BT::Tree &)> on_admitted;
+        std::function<void(const UnitRecord &, BT::Tree &)> on_ended;
+
+        /// Admit units into free slots, then tick every running instance once; an instance that ends frees its slot.
+        /// RUNNING while units are running or to come; then SUCCESS if every unit succeeded, else FAILURE.
+        BT::NodeStatus tick();
+
+        /// Halt every running instance (Stop, Abort). Their units stay as they are (reconciliation, plan 4.9).
+        void halt();
+
+        std::size_t running() const;
+        std::size_t admitted() const { return units_.size(); }
+        std::size_t succeeded() const;
+        std::size_t failed() const;
+        bool done() const;
+        const std::vector<UnitRecord> &units() const { return units_; }
+        const BatchOptions &options() const { return options_; }
+
+    private:
+        struct Instance
+        {
+            std::size_t unit; // index into units_
+            BT::Tree tree;
+        };
+        MakeTree make_tree_;
+        BatchOptions options_;
+        std::string process_aas_id_;
+        std::vector<UnitRecord> units_;
+        std::vector<std::unique_ptr<Instance>> slots_;
+
+        std::size_t target() const; // units to admit, counting replacements
+        void admit(std::size_t slot);
+        void end(std::size_t slot, BT::NodeStatus status);
+    };
+}

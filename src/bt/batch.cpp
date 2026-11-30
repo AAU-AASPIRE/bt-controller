@@ -1,0 +1,116 @@
+#include "bt/batch.h"
+
+#include "bt/bt_log.h"
+#include "utils.h"
+
+#include <stdexcept>
+
+namespace bt_run
+{
+    Batch::Batch(MakeTree make_tree, BatchOptions options, std::string process_aas_id)
+        : make_tree_(std::move(make_tree)), options_(options), process_aas_id_(std::move(process_aas_id))
+    {
+        if (options_.instances == 0)
+            throw std::invalid_argument("a batch needs at least one instance");
+        slots_.resize(options_.instances);
+    }
+
+    Batch::~Batch()
+    {
+        halt();
+    }
+
+    std::size_t Batch::target() const
+    {
+        return options_.quantity + (options_.replace_failed ? failed() : 0);
+    }
+
+    void Batch::admit(std::size_t slot)
+    {
+        UnitRecord record;
+        record.unit = "urn:uuid:" + bt_utils::generateUuid();
+        record.ordinal = units_.size() + 1;
+        record.slot = slot;
+        record.started = std::chrono::steady_clock::now();
+
+        auto blackboard = BT::Blackboard::create();
+        blackboard->set("unit", record.unit);
+        blackboard->set("ordinal", static_cast<int>(record.ordinal));
+        blackboard->set("ProcessAASId", process_aas_id_);
+        auto instance = std::make_unique<Instance>(Instance{units_.size(), make_tree_(blackboard)});
+        units_.push_back(record);
+        BT_LOG_INFO("unit " << record.ordinal << "/" << options_.quantity << " admitted in slot " << slot << ": "
+                            << record.unit);
+        if (on_admitted)
+            on_admitted(units_.back(), instance->tree);
+        slots_[slot] = std::move(instance);
+    }
+
+    void Batch::end(std::size_t slot, BT::NodeStatus status)
+    {
+        auto &instance = *slots_[slot];
+        auto &record = units_[instance.unit];
+        record.status = status;
+        record.ended = std::chrono::steady_clock::now();
+        BT_LOG_INFO("unit " << record.ordinal << " " << BT::toStr(status) << ": " << record.unit);
+        if (on_ended)
+            on_ended(record, instance.tree);
+        slots_[slot].reset();
+    }
+
+    BT::NodeStatus Batch::tick()
+    {
+        for (std::size_t slot = 0; slot < slots_.size(); ++slot)
+        {
+            if (!slots_[slot] && units_.size() < target())
+                admit(slot);
+            if (!slots_[slot])
+                continue;
+            const auto status = slots_[slot]->tree.tickOnce();
+            if (BT::isStatusCompleted(status))
+            {
+                end(slot, status);
+                // the slot is free: the next unit starts on the next tick, after the tree it replaces is gone
+            }
+        }
+        if (!done())
+            return BT::NodeStatus::RUNNING;
+        return failed() == 0 ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+    }
+
+    void Batch::halt()
+    {
+        for (auto &instance : slots_)
+            if (instance && instance->tree.rootNode())
+                instance->tree.haltTree();
+    }
+
+    std::size_t Batch::running() const
+    {
+        std::size_t n = 0;
+        for (const auto &instance : slots_)
+            n += instance ? 1 : 0;
+        return n;
+    }
+
+    std::size_t Batch::succeeded() const
+    {
+        std::size_t n = 0;
+        for (const auto &unit : units_)
+            n += unit.status == BT::NodeStatus::SUCCESS ? 1 : 0;
+        return n;
+    }
+
+    std::size_t Batch::failed() const
+    {
+        std::size_t n = 0;
+        for (const auto &unit : units_)
+            n += unit.status == BT::NodeStatus::FAILURE ? 1 : 0;
+        return n;
+    }
+
+    bool Batch::done() const
+    {
+        return running() == 0 && units_.size() >= target();
+    }
+}
