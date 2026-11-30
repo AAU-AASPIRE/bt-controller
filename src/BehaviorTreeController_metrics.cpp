@@ -37,6 +37,8 @@ void BehaviorTreeController::updateStatus()
                            {"running", batch_->running()},
                            {"succeeded", batch_->succeeded()},
                            {"failed", batch_->failed()}};
+    if (!in_question_.empty())
+        status["in_question"] = in_question_;
     std::lock_guard<std::mutex> lock(status_mutex_);
     status_ = std::move(status);
 }

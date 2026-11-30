@@ -14,6 +14,7 @@
 #include "backends/aas/aas_client.h"
 #include "bt/nodes.h"
 #include "exec/capability.h"
+#include "exec/journal.h"
 #include "exec/operation.h"
 #include "state/state_store.h"
 #include "utils.h"
@@ -51,6 +52,8 @@ BehaviorTreeController::BehaviorTreeController(int argc, char *argv[])
     nodes_->store = state_store_.get();
     nodes_->invoker = invoker_.get();
     nodes_->writer = "bt:" + app_params_.controller_id;
+    journal_ = std::make_unique<exec::StoreJournal>(*state_store_);
+    nodes_->journal = journal_.get();
 
     // REST API.
     {

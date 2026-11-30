@@ -9,6 +9,8 @@
 ///  Clear   → ABORTED/STOPPED → CLEARING → STOPPED
 
 #include "BehaviorTreeController.h"
+#include "bt/nodes.h"
+#include "exec/journal.h"
 
 #include "utils.h"
 
@@ -166,11 +168,43 @@ void BehaviorTreeController::Starting()
         return;
     }
 
+    // What the journal holds of earlier runs of this process: units not ended, calls not settled (plan 4.9). They
+    // are reported, not yet reconciled (phase 8): the batch admits new units beside them.
+    in_question_ = nlohmann::json::object();
+    try
+    {
+        const auto units = journal_->unfinishedUnits(pid);
+        const auto calls = journal_->openCalls(pid);
+        if (!units.empty() || !calls.empty())
+        {
+            in_question_["units"] = units;
+            in_question_["calls"] = nlohmann::json::array();
+            for (const auto &call : calls)
+                in_question_["calls"].push_back({{"call", call.invocation}, {"unit", call.unit},
+                                                 {"capability", call.capability}, {"answered", call.answered},
+                                                 {"outcome", call.outcome}, {"error", call.error}});
+            std::cerr << "The journal holds " << units.size() << " unfinished unit(s) and " << calls.size()
+                      << " call(s) in question from earlier runs of " << pid << std::endl;
+        }
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "Cannot read the journal: " << e.what() << std::endl;
+    }
+
     batch_ = std::make_unique<bt_run::Batch>([this](BT::Blackboard::Ptr bb) { return makeInstance(std::move(bb)); },
                                              options, pid);
     metrics_.begin("", pid, app_params_.controller_id, options);
-    batch_->on_admitted = [this](const bt_run::UnitRecord &unit, BT::Tree &tree)
+    batch_->on_admitted = [this, pid](const bt_run::UnitRecord &unit, BT::Tree &tree)
     {
+        try
+        {
+            journal_->unitAdmitted(unit.unit, pid, metrics_.runId(), nodes_->writer);
+        }
+        catch (const std::exception &e)
+        {
+            std::cerr << "The journal did not record unit " << unit.unit << ": " << e.what() << std::endl;
+        }
         metrics_.unitAdmitted(unit, tree);
         if (unit.slot == 0)
         {
@@ -190,6 +224,14 @@ void BehaviorTreeController::Starting()
         if (unit.slot == 0)
             bt_publisher_.reset(); // before its tree goes
         metrics_.unitEnded(unit, tree);
+        try
+        {
+            journal_->unitEnded(unit.unit, BT::toStr(unit.status));
+        }
+        catch (const std::exception &e)
+        {
+            std::cerr << "The journal did not record the end of unit " << unit.unit << ": " << e.what() << std::endl;
+        }
     };
     std::cout << "Batch of " << options.quantity << " unit(s), at most " << options.instances << " at once" << std::endl;
 

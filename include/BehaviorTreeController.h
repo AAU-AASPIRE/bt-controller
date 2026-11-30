@@ -26,6 +26,7 @@ namespace exec
 {
     class AasInvoker;
     class AasCapabilityResolver;
+    class StoreJournal;
 }
 namespace bt_nodes
 {
@@ -75,6 +76,8 @@ private:
     std::unique_ptr<state::SparqlStore> state_store_;
     std::unique_ptr<exec::AasInvoker> invoker_;
     std::unique_ptr<exec::AasCapabilityResolver> capabilities_;
+    std::unique_ptr<exec::StoreJournal> journal_; // plan 4.9: units and calls, in the state store
+    nlohmann::json in_question_ = nlohmann::json::object(); // what the journal held from earlier runs at Start
     std::unique_ptr<bt_nodes::NodeContext> nodes_;
 
     // BT infrastructure owned by controller.
