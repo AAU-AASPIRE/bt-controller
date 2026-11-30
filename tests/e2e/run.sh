@@ -1,0 +1,28 @@
+#!/bin/sh
+# The controller's image end to end: Oxigraph as the state store, a fake AAS repository with a process AAS and a
+# station that queues (tests/e2e/fake_aas.py), and a driver that starts a batch of 4 units with 2 instances and checks
+# what the controller, the store and the station say (drive.py). Run from the repository's root.
+set -eu
+name=bt-e2e-$$
+here=$(cd "$(dirname "$0")" && pwd)
+docker network create "$name" >/dev/null
+cleanup() {
+    status=$?
+    if [ "$status" -ne 0 ]; then echo "--- controller log"; docker logs "$name-controller" 2>&1 | tail -40; fi
+    docker rm -f "$name-controller" "$name-store" "$name-aas" >/dev/null 2>&1 || true
+    docker network rm "$name" >/dev/null 2>&1 || true
+    exit "$status"
+}
+trap cleanup EXIT
+docker build -q -t bt-controller:e2e -f dockerfile . >/dev/null
+docker run -d --name "$name-store" --network "$name" ghcr.io/oxigraph/oxigraph:0.5.13 \
+    serve --location /data --bind 0.0.0.0:7878 >/dev/null
+docker run -d --name "$name-aas" --network "$name" -v "$here:/e2e:ro" python:3.12-alpine \
+    python /e2e/fake_aas.py >/dev/null
+docker run -d --name "$name-controller" --network "$name" \
+    -e AAS_SERVER="$name-aas" -e AAS_PORT=8081 -e AAS_REGISTRY="$name-aas" -e AAS_REGISTRY_PORT=8081 \
+    -e STATE_STORE_URL="http://$name-store:7878" -e BT_METRICS_DIR=/tmp/metrics bt-controller:e2e >/dev/null
+docker run --rm --network "$name" -v "$here:/e2e:ro" python:3.12-alpine \
+    python /e2e/drive.py "http://$name-controller:8090" "http://$name-aas:8081" "http://$name-store:7878"
+echo "--- run metrics"
+docker exec "$name-controller" sh -c 'cat /tmp/metrics/*/bt_controller.json' | head -c 1500; echo
