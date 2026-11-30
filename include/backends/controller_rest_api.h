@@ -3,8 +3,13 @@
 #include <string>
 #include <thread>
 #include <atomic>
+#include <memory>
 
 class BehaviorTreeController;
+namespace httplib
+{
+    class Server;
+}
 
 /// Minimal REST API for the BT_Controller, following the same pattern
 /// as Registration_Service's operation delegation API but in-process.
@@ -41,6 +46,7 @@ public:
 private:
     int port_;
     BehaviorTreeController *controller_;
+    std::unique_ptr<httplib::Server> server_;
     std::thread thread_;
     std::atomic<bool> running_{false};
 };

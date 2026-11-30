@@ -54,6 +54,7 @@ BehaviorTreeController::BehaviorTreeController(int argc, char *argv[])
     bt_factory_ = std::make_unique<BT::BehaviorTreeFactory>();
 
     std::signal(SIGINT, signalHandler);
+    std::signal(SIGTERM, signalHandler); // docker stop
 }
 
 BehaviorTreeController::~BehaviorTreeController()

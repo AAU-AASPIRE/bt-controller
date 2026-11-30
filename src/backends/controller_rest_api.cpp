@@ -25,10 +25,11 @@ void ControllerRestApi::start()
     if (running_)
         return;
     running_ = true;
+    server_ = std::make_unique<Server>();
 
     thread_ = std::thread([this]()
                           {
-        Server svr;
+        Server &svr = *server_;
 
         svr.Post("/operations/Start", [this](const Request &req, Response &res)
         {
@@ -117,6 +118,7 @@ void ControllerRestApi::start()
 
         std::cout << "Controller REST API listening on port " << port_ << std::endl;
         svr.listen("0.0.0.0", port_); });
+    server_->wait_until_ready();
 }
 
 void ControllerRestApi::stop()
@@ -125,8 +127,9 @@ void ControllerRestApi::stop()
         return;
     running_ = false;
 
-    // httplib::Server::stop() is called implicitly when the server
-    // goes out of scope in the thread lambda.  We join the thread.
+    // listen() returns only once the server is stopped.
+    server_->stop();
     if (thread_.joinable())
         thread_.join();
+    server_.reset();
 }
