@@ -1,0 +1,123 @@
+#pragma once
+
+#include "exec/operation.h"
+#include "lua/translation.h"
+#include "state/state_store.h"
+
+#include <nlohmann/json.hpp>
+
+#include <atomic>
+#include <chrono>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <set>
+#include <string>
+#include <thread>
+#include <vector>
+
+/// One call node of the behaviour tree (plan D34): it executes a capability around the call of the skill that
+/// realizes it. What it runs is what the line planner compiled for the node (4.7, call compilation); how the
+/// planner writes that into the Process AAS is phase 6's, so here it is a struct.
+namespace exec
+{
+    /// A subject as the node bound it (D19, D34): its IRI or reference, the value-only form of the element it is
+    /// bound to (null: none), and the query that reads its state.
+    struct SubjectSpec
+    {
+        std::string name;          // its pre-bound variable in the queries and updates: `$name`
+        state::Term id;            // the bound IRI
+        nlohmann::json value;      // null when the subject is bound to no element
+        std::string state_query;   // SELECT ?property ?value; empty: the subject has no state for the scripts
+    };
+
+    /// The effects of one phase: one SPARQL update for the asserted variables (empty: none), and for each effect on
+    /// an observed or derived variable an ASK that holds once the store shows it (D36).
+    struct EffectPhase
+    {
+        std::string update;
+        std::vector<std::string> awaits;
+    };
+
+    struct CallSpec
+    {
+        std::string node;                                 // for messages
+        std::vector<SubjectSpec> subjects;
+        nlohmann::json properties = nlohmann::json::object(); // the capability's properties for the scripts
+        std::string pre;                                  // ASK of the Pre conditions; empty: none
+        EffectPhase start;
+        std::shared_ptr<lua_host::Translation> translation;
+        OperationRef operation;
+        std::map<std::string, EffectPhase> outcomes;      // End effects by Outcome idShort; "" without a OneOf
+        std::set<std::string> errors;                     // the SkillErrors Reply may name
+        std::string post;                                 // ASK of the Post conditions; empty: none
+        std::chrono::milliseconds await_timeout{30000};
+        std::chrono::milliseconds poll_interval{200};
+    };
+
+    enum class CallStatus
+    {
+        Succeeded,          // the outcome's End effects applied, observed ones seen, Post holds
+        PreconditionFailed, // Pre did not hold: nothing was written or called
+        SkillFailed,        // Reply said not ok, naming an error of the skill or none
+        TimedOut,           // an observed or derived effect did not show in time
+        PostconditionFailed,
+        Cancelled,          // halted before the call was sent
+        Failed,             // the host failed: the store, a script, the call, or a Reply naming what is not declared
+    };
+
+    const char *toString(CallStatus status);
+
+    struct CallResult
+    {
+        CallStatus status = CallStatus::Failed;
+        std::optional<std::string> outcome;
+        std::optional<std::string> error;
+        std::string message;
+        bool invoked = false;          // the call was sent (the device may have acted)
+        nlohmann::json inputs;         // what Call returned
+        nlohmann::json outputs;        // what the Operation answered
+        std::vector<std::string> steps; // what was done, in order, for the log (and the journal, phase 8)
+    };
+
+    /// Who runs the call: the store, the invoker, and the host's own bindings: `$invocation` (an IRI minted per
+    /// call), `$writer` (bt:<instance>) and `$time` (xsd:dateTime), for the provenance the updates write (spec 13).
+    struct CallHost
+    {
+        state::StateStore &store;
+        Invoker &invoker;
+        std::string writer;
+    };
+
+    /// Run one call to its end: Pre, Start effects, the subjects' state, Call, invoke, Reply, the End effects of the
+    /// outcome Reply named (or none on a failure), awaiting the observed ones, Post. Blocks.
+    /// `cancelled` is read before the call is sent; once it has been, the cycle goes on to write what the device
+    /// did (Reply and the End effects) and then stops.
+    CallResult runCall(const CallSpec &spec, CallHost host, const std::atomic<bool> *cancelled = nullptr);
+
+    /// runCall on a thread of its own, so the tree keeps ticking while a skill runs. Halting it lets the thread
+    /// finish what runCall does after a halt; its result is then dropped.
+    class AsyncCall
+    {
+    public:
+        AsyncCall(CallSpec spec, CallHost host);
+        ~AsyncCall();
+        AsyncCall(const AsyncCall &) = delete;
+        AsyncCall &operator=(const AsyncCall &) = delete;
+
+        /// The result once the call has ended.
+        std::optional<CallResult> poll();
+        void halt();
+
+    private:
+        struct Shared
+        {
+            std::mutex mutex;
+            std::optional<CallResult> result;
+            std::atomic<bool> cancelled{false};
+        };
+        std::shared_ptr<Shared> shared_;
+        std::thread thread_;
+    };
+}

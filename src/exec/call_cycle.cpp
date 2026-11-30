@@ -1,0 +1,280 @@
+#include "exec/call_cycle.h"
+
+#include "utils.h"
+
+#include <ctime>
+#include <iomanip>
+#include <sstream>
+
+namespace exec
+{
+    namespace
+    {
+        /// Abandons the cycle with a result.
+        struct Stop
+        {
+            CallResult result;
+        };
+
+        std::string utcNow()
+        {
+            const auto now = std::chrono::system_clock::now();
+            const std::time_t t = std::chrono::system_clock::to_time_t(now);
+            std::tm tm{};
+            gmtime_r(&t, &tm);
+            std::ostringstream out;
+            out << std::put_time(&tm, "%Y-%m-%dT%H:%M:%SZ");
+            return out.str();
+        }
+
+        class Cycle
+        {
+        public:
+            Cycle(const CallSpec &spec, CallHost &host, const std::atomic<bool> *cancelled)
+                : spec_(spec), host_(host), cancelled_(cancelled) {}
+
+            CallResult run()
+            {
+                try
+                {
+                    bind();
+                    if (!spec_.pre.empty())
+                    {
+                        if (!ask(spec_.pre))
+                            stop(CallStatus::PreconditionFailed, "Pre does not hold");
+                        step("pre");
+                    }
+                    apply("start", spec_.start);
+                    const nlohmann::json subjects = readSubjects();
+                    call(subjects);
+                    const auto reply = spec_.translation->reply(result_.outputs, subjects, spec_.properties);
+                    step("reply");
+                    if (!reply.ok)
+                    {
+                        if (reply.error && !spec_.errors.count(*reply.error))
+                            stop(CallStatus::Failed, "Reply named the error " + *reply.error + ", which the skill does not declare");
+                        result_.error = reply.error;
+                        stop(CallStatus::SkillFailed, "the skill failed" + (reply.error ? ": " + *reply.error : std::string()));
+                    }
+                    const std::string outcome = reply.outcome.value_or("");
+                    const EffectPhase *end = nullptr;
+                    if (auto found = spec_.outcomes.find(outcome); found != spec_.outcomes.end())
+                        end = &found->second;
+                    else if (!spec_.outcomes.empty() || reply.outcome)
+                        stop(CallStatus::Failed, reply.outcome ? "Reply named the outcome " + outcome + ", which the capability does not declare"
+                                                               : "Reply named no outcome; the capability's End effects hold a OneOf");
+                    if (reply.outcome)
+                        result_.outcome = reply.outcome;
+                    if (end)
+                    {
+                        write("end", *end);
+                        if (isCancelled())
+                            stop(CallStatus::Cancelled, "halted after the call; its End effects written");
+                        await("end", *end);
+                    }
+                    if (!spec_.post.empty())
+                    {
+                        if (!ask(spec_.post))
+                            stop(CallStatus::PostconditionFailed, "Post does not hold");
+                        step("post");
+                    }
+                    result_.status = CallStatus::Succeeded;
+                    return std::move(result_);
+                }
+                catch (Stop &stopped)
+                {
+                    return std::move(stopped.result);
+                }
+                catch (const std::exception &e)
+                {
+                    result_.status = CallStatus::Failed;
+                    result_.message = e.what();
+                    return std::move(result_);
+                }
+            }
+
+        private:
+            const CallSpec &spec_;
+            CallHost &host_;
+            const std::atomic<bool> *cancelled_;
+            state::Bindings bindings_;
+            CallResult result_;
+
+            bool isCancelled() const { return cancelled_ && cancelled_->load(); }
+
+            [[noreturn]] void stop(CallStatus status, const std::string &message)
+            {
+                result_.status = status;
+                result_.message = spec_.node + ": " + message;
+                throw Stop{std::move(result_)};
+            }
+
+            void step(const std::string &what) { result_.steps.push_back(what); }
+
+            void bind()
+            {
+                for (const auto &subject : spec_.subjects)
+                    if (!bindings_.emplace(subject.name, subject.id).second)
+                        stop(CallStatus::Failed, "two subjects are named " + subject.name);
+                for (const auto &[name, term] : std::map<std::string, state::Term>{
+                         {"invocation", state::Term::iri("urn:uuid:" + bt_utils::generateUuid())},
+                         {"writer", state::Term::literal(host_.writer)},
+                         {"time", state::Term{state::Term::Kind::Literal, utcNow(),
+                                              "http://www.w3.org/2001/XMLSchema#dateTime", ""}}})
+                    if (!bindings_.emplace(name, term).second)
+                        stop(CallStatus::Failed, "a subject is named " + name + ", which the host binds");
+            }
+
+            bool ask(const std::string &query) { return host_.store.ask(state::bindQuery(query, bindings_)); }
+
+            void write(const std::string &phase, const EffectPhase &effects)
+            {
+                if (effects.update.empty())
+                    return;
+                host_.store.update(state::bindQuery(effects.update, bindings_));
+                step(phase + " effects");
+            }
+
+            void await(const std::string &phase, const EffectPhase &effects)
+            {
+                const auto deadline = std::chrono::steady_clock::now() + spec_.await_timeout;
+                for (const auto &query : effects.awaits)
+                {
+                    while (!ask(query))
+                    {
+                        if (std::chrono::steady_clock::now() >= deadline)
+                            stop(CallStatus::TimedOut, "an effect of " + phase + " did not show in the store within " +
+                                                           std::to_string(spec_.await_timeout.count()) + " ms");
+                        std::this_thread::sleep_for(spec_.poll_interval);
+                    }
+                }
+                if (!effects.awaits.empty())
+                    step(phase + " observed");
+            }
+
+            void apply(const std::string &phase, const EffectPhase &effects)
+            {
+                write(phase, effects);
+                await(phase, effects);
+            }
+
+            nlohmann::json readSubjects()
+            {
+                nlohmann::json subjects = nlohmann::json::array();
+                for (const auto &spec : spec_.subjects)
+                {
+                    nlohmann::json subject = {{"id", spec.id.value}, {"state", nlohmann::json::object()}};
+                    if (!spec.value.is_null())
+                        subject["value"] = spec.value;
+                    if (!spec.state_query.empty())
+                    {
+                        auto &state = subject["state"];
+                        for (const auto &row : host_.store.select(state::bindQuery(spec.state_query, bindings_)))
+                        {
+                            const auto property = row.find("property");
+                            const auto value = row.find("value");
+                            if (property == row.end() || value == row.end())
+                                continue;
+                            auto &slot = state[property->second.value];
+                            const auto v = value->second.json();
+                            if (slot.is_null())
+                                slot = v;
+                            else
+                            {
+                                if (!slot.is_array())
+                                    slot = nlohmann::json::array({slot}); // set-valued: every member
+                                slot.push_back(v);
+                            }
+                        }
+                    }
+                    subjects.push_back(std::move(subject));
+                }
+                step("subjects");
+                return subjects;
+            }
+
+            void call(const nlohmann::json &subjects)
+            {
+                result_.inputs = spec_.translation->call(subjects, spec_.properties);
+                step("call");
+                if (isCancelled())
+                    stop(CallStatus::Cancelled, "halted before the call was sent");
+                result_.invoked = true;
+                step("invoke");
+                try
+                {
+                    result_.outputs = host_.invoker.invoke(spec_.operation, result_.inputs);
+                }
+                catch (const InvokeError &e)
+                {
+                    stop(CallStatus::Failed, std::string("the call failed: ") + e.what());
+                }
+                step("answer");
+            }
+        };
+    } // namespace
+
+    const char *toString(CallStatus status)
+    {
+        switch (status)
+        {
+        case CallStatus::Succeeded:
+            return "Succeeded";
+        case CallStatus::PreconditionFailed:
+            return "PreconditionFailed";
+        case CallStatus::SkillFailed:
+            return "SkillFailed";
+        case CallStatus::TimedOut:
+            return "TimedOut";
+        case CallStatus::PostconditionFailed:
+            return "PostconditionFailed";
+        case CallStatus::Cancelled:
+            return "Cancelled";
+        case CallStatus::Failed:
+            return "Failed";
+        }
+        return "?";
+    }
+
+    CallResult runCall(const CallSpec &spec, CallHost host, const std::atomic<bool> *cancelled)
+    {
+        if (!spec.translation)
+        {
+            CallResult result;
+            result.message = spec.node + ": no Translation";
+            return result;
+        }
+        return Cycle(spec, host, cancelled).run();
+    }
+
+    AsyncCall::AsyncCall(CallSpec spec, CallHost host) : shared_(std::make_shared<Shared>())
+    {
+        thread_ = std::thread([shared = shared_, spec = std::move(spec), host]() mutable
+                              {
+            auto result = runCall(spec, host, &shared->cancelled);
+            std::lock_guard<std::mutex> lock(shared->mutex);
+            shared->result = std::move(result); });
+    }
+
+    AsyncCall::~AsyncCall()
+    {
+        halt();
+    }
+
+    std::optional<CallResult> AsyncCall::poll()
+    {
+        std::lock_guard<std::mutex> lock(shared_->mutex);
+        if (!shared_->result)
+            return std::nullopt;
+        if (thread_.joinable())
+            thread_.join();
+        return shared_->result;
+    }
+
+    void AsyncCall::halt()
+    {
+        shared_->cancelled = true;
+        if (thread_.joinable())
+            thread_.detach(); // it finishes on its own; the shared state outlives this object
+    }
+}

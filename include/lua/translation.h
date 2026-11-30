@@ -4,6 +4,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <mutex>
 #include <optional>
 #include <string>
 
@@ -32,6 +33,7 @@ namespace lua_host
         Reply reply(const nlohmann::json &outputs, const nlohmann::json &subjects, const nlohmann::json &properties);
 
     private:
+        std::mutex mutex_; // one Lua state: a halted call may still be in it when the next starts
         Sandbox sandbox_;
     };
 }

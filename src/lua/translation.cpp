@@ -11,6 +11,7 @@ namespace lua_host
 
     nlohmann::json Translation::call(const nlohmann::json &subjects, const nlohmann::json &properties)
     {
+        std::lock_guard<std::mutex> lock(mutex_);
         nlohmann::json inputs = sandbox_.call("Call", "call", {subjects, properties});
         if (!inputs.is_object())
             throw LuaError("Call.call must return a table of the Operation's inputs, not " + inputs.dump());
@@ -20,6 +21,7 @@ namespace lua_host
     Reply Translation::reply(const nlohmann::json &outputs, const nlohmann::json &subjects,
                              const nlohmann::json &properties)
     {
+        std::lock_guard<std::mutex> lock(mutex_);
         const nlohmann::json answer = sandbox_.call("Reply", "reply", {outputs, subjects, properties});
         if (!answer.is_object() || !answer.contains("ok") || !answer["ok"].is_boolean())
             throw LuaError("Reply.reply must return {ok = true|false, ...}, not " + answer.dump());
