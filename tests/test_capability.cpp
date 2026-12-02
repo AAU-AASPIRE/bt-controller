@@ -63,9 +63,11 @@ TEST(Capability, ResolvesFillingFromTheModulesAas)
     EXPECT_EQ(resolved.call_hash.size(), 64u);
 
     // the Call evaluates as aas-model's test expects
-    const json subjects = json::array({{{"id", AAS}}, {{"id", "urn:uuid:1"}}, {{"id", "x"}, {"value", 2.0}},
+    const json rim = {{"https://smartproductionlab.aau.dk/semantics/RimHeight", 35.0}};
+    const json subjects = json::array({{{"id", AAS}}, {{"id", "urn:uuid:1"}, {"state", rim}}, {{"id", "x"}, {"value", 2.0}},
                                        {{"id", "y"}, {"value", {{"min", 1.9}, {"max", 2.1}}}}, {{"id", "shuttle"}}});
-    EXPECT_EQ(exec::callInputs(*resolved.call, subjects), (json{{"Volume", 2.0}}));
+    EXPECT_EQ(exec::callInputs(*resolved.call, subjects, {{"NestPosition", 70.0}}),
+              (json{{"Volume", 2.0}, {"NestPosition", 70.0}, {"RimHeight", 35.0}, {"InsertDepth", 5.0}}));
     EXPECT_EQ(exec::callOutcome(*resolved.call, {{"ErrorID", 0}, {"Weight", 2.3}}, subjects), "OutOfTolerance");
 }
 
@@ -89,11 +91,13 @@ TEST(Capability, TheElementsOfAnAasThatAnOperandReferencesAreReadOnce)
     callOf(all)["value"][0]["value"].push_back(input("Seconds", valueReference(weighing)));
     const auto resolved = exec::resolveCapability(source(all), filling());
     ASSERT_TRUE(resolved.call->elements.contains(weighing["keys"].dump())) << resolved.call->elements.dump();
-    const json subjects = json::array({{{"id", AAS}}, {{"id", "u"}}, {{"id", "x"}, {"value", 2.0}}, {{"id", "y"}}, {{"id", "s"}}});
-    const auto inputs = exec::callInputs(*resolved.call, subjects);
+    const json rim = {{"https://smartproductionlab.aau.dk/semantics/RimHeight", 35.0}};
+    const json subjects = json::array({{{"id", AAS}}, {{"id", "u"}, {"state", rim}}, {{"id", "x"}, {"value", 2.0}}, {{"id", "y"}}, {{"id", "s"}}});
+    const auto inputs = exec::callInputs(*resolved.call, subjects, {{"NestPosition", 70.0}});
     EXPECT_EQ(inputs.at("Volume"), 2.0);
     EXPECT_EQ(inputs.at("Seconds"), 1.0) << "Positioning's BottomClearance";
-    EXPECT_EQ(resolved.call->elements.size(), 1u) << "Subjects items and the Operation's variables are not read from the AAS";
+    // Dosing's InsertDepth, the axis's origin (a coordinate, which the plan resolves) and BottomClearance
+    EXPECT_EQ(resolved.call->elements.size(), 3u) << "Subjects items and the Operation's variables are not read from the AAS";
 
     auto broken = loadFixture("filling_module.json");
     callOf(broken)["value"][0]["value"].push_back(

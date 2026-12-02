@@ -238,6 +238,7 @@ namespace bt_nodes
     {
         return {BT::InputPort<std::string>("capability"), BT::InputPort<std::string>("subjects"),
                 BT::InputPort<std::string>("call"),
+                BT::InputPort<std::string>("parameters", "", "the inputs the plan gives, a JSON object by idShort"),
                 BT::OutputPort<std::string>("outcome"), BT::OutputPort<std::string>("error")};
     }
 
@@ -320,6 +321,12 @@ namespace bt_nodes
                                          " ?property ?value } }"});
         }
         spec.call = capability_->call;
+        if (auto given = getInput<std::string>("parameters"); given && !given.value().empty())
+        {
+            spec.parameters = nlohmann::json::parse(given.value(), nullptr, false);
+            if (!spec.parameters.is_object())
+                throw BT::RuntimeError(name() + ": parameters is not a JSON object");
+        }
         spec.operation = capability_->operation;
         if (capability_->outcomes.empty())
             spec.outcomes[""] = {};

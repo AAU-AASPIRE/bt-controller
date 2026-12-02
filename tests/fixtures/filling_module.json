@@ -1,5 +1,5 @@
 {
- "source": "aas-model examples/aas/FillingModuleAAS.json at f5d7eb5: the Filling capability and the Dispensing skill",
+ "source": "aas-model examples/aas/FillingModuleAAS.json at c9e0840: the Filling capability, the Dispensing skill and the module's Variables (its coordinates)",
  "submodels": [
   {
    "description": [
@@ -2938,7 +2938,7 @@
                 ],
                 "type": "ExternalReference"
                },
-               "value": "2 * $0 / $1 + $2 / $3 + $4",
+               "value": "2 * ($0 - $1 - $2 + $3) / $4 + $5 / $6 + $7",
                "valueType": "xs:string"
               },
               {
@@ -2981,7 +2981,7 @@
                  "displayName": [
                   {
                    "language": "en",
-                   "text": "Position"
+                   "text": "AxisOrigin"
                   }
                  ],
                  "first": {
@@ -2998,31 +2998,236 @@
                   "keys": [
                    {
                     "type": "Submodel",
-                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Skills"
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Variables"
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "Dispensing"
+                    "value": "Measurements"
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "Start"
+                    "value": "Coordinates"
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "Steps"
+                    "value": "LinearAxisOrigin"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 },
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 },
+                 "supplementalSemanticIds": [
+                  {
+                   "keys": [
+                    {
+                     "type": "GlobalReference",
+                     "value": "https://smartproductionlab.aau.dk/semantics/AbsoluteZ"
+                    }
+                   ],
+                   "type": "ExternalReference"
+                  }
+                 ]
+                },
+                {
+                 "displayName": [
+                  {
+                   "language": "en",
+                   "text": "Mount"
+                  }
+                 ],
+                 "first": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/CapabilityDescription"
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "Step_0000"
+                    "value": "OfferedCapabilities"
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "Bindings"
+                    "value": "Filling"
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "Binding_0000"
+                    "value": "CapabilityRelations"
+                   },
+                   {
+                    "type": "SubmodelElementList",
+                    "value": "Subjects"
+                   },
+                   {
+                    "type": "ReferenceElement",
+                    "value": "4"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 },
+                 "modelType": "RelationshipElement",
+                 "second": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/types/Shuttle/submodels/Variables"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Measurements"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Coordinates"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Mount"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 },
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 },
+                 "supplementalSemanticIds": [
+                  {
+                   "keys": [
+                    {
+                     "type": "GlobalReference",
+                     "value": "https://smartproductionlab.aau.dk/semantics/AbsoluteZ"
+                    }
+                   ],
+                   "type": "ExternalReference"
+                  }
+                 ]
+                },
+                {
+                 "displayName": [
+                  {
+                   "language": "en",
+                   "text": "RimHeight"
+                  }
+                 ],
+                 "first": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/CapabilityDescription"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "OfferedCapabilities"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Filling"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "CapabilityRelations"
+                   },
+                   {
+                    "type": "SubmodelElementList",
+                    "value": "Subjects"
+                   },
+                   {
+                    "type": "ReferenceElement",
+                    "value": "1"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 },
+                 "modelType": "RelationshipElement",
+                 "second": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/types/LiquidProduct/submodels/Variables"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Knowledge"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "RimHeight"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 },
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 },
+                 "supplementalSemanticIds": [
+                  {
+                   "keys": [
+                    {
+                     "type": "GlobalReference",
+                     "value": "https://smartproductionlab.aau.dk/semantics/RimHeight"
+                    }
+                   ],
+                   "type": "ExternalReference"
+                  }
+                 ]
+                },
+                {
+                 "displayName": [
+                  {
+                   "language": "en",
+                   "text": "InsertDepth"
+                  }
+                 ],
+                 "first": {
+                  "keys": [
+                   {
+                    "type": "AssetAdministrationShell",
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 },
+                 "modelType": "RelationshipElement",
+                 "second": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/CapabilityDescription"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "AuxiliaryCapabilities"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Dosing"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "PropertySet"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "InsertDepth"
                    },
                    {
                     "type": "Property",
@@ -3405,6 +3610,541 @@
                    {
                     "type": "ReferenceElement",
                     "value": "2"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 }
+                }
+               ]
+              },
+              {
+               "modelType": "SubmodelElementCollection",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/execution/Call/Input/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": [
+                {
+                 "idShort": "Variable",
+                 "modelType": "ReferenceElement",
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/execution/Call/Input/Variable/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 },
+                 "value": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Skills"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Dispensing"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Start"
+                   },
+                   {
+                    "type": "Operation",
+                    "value": "Start"
+                   },
+                   {
+                    "type": "Property",
+                    "value": "NestPosition"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 }
+                },
+                {
+                 "idShort": "Formula",
+                 "modelType": "SubmodelElementCollection",
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/execution/Term/Formula/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 },
+                 "value": [
+                  {
+                   "idShort": "Text",
+                   "modelType": "Property",
+                   "semanticId": {
+                    "keys": [
+                     {
+                      "type": "GlobalReference",
+                      "value": "https://smartproductionlab.aau.dk/execution/Term/Formula/Text/1/0"
+                     }
+                    ],
+                    "type": "ExternalReference"
+                   },
+                   "value": "$0 - $1",
+                   "valueType": "xs:string"
+                  },
+                  {
+                   "description": [
+                    {
+                     "language": "en",
+                     "text": "What the formula's $0, $1, ... stand for, in order."
+                    }
+                   ],
+                   "idShort": "Arguments",
+                   "modelType": "SubmodelElementList",
+                   "orderRelevant": true,
+                   "semanticId": {
+                    "keys": [
+                     {
+                      "type": "GlobalReference",
+                      "value": "https://smartproductionlab.aau.dk/execution/Term/Arguments/1/0"
+                     }
+                    ],
+                    "type": "ExternalReference"
+                   },
+                   "semanticIdListElement": {
+                    "keys": [
+                     {
+                      "type": "GlobalReference",
+                      "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                     }
+                    ],
+                    "type": "ExternalReference"
+                   },
+                   "typeValueListElement": "RelationshipElement",
+                   "value": [
+                    {
+                     "displayName": [
+                      {
+                       "language": "en",
+                       "text": "AxisOrigin"
+                      }
+                     ],
+                     "first": {
+                      "keys": [
+                       {
+                        "type": "AssetAdministrationShell",
+                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS"
+                       }
+                      ],
+                      "type": "ModelReference"
+                     },
+                     "modelType": "RelationshipElement",
+                     "second": {
+                      "keys": [
+                       {
+                        "type": "Submodel",
+                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Variables"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Measurements"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Coordinates"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "LinearAxisOrigin"
+                       }
+                      ],
+                      "type": "ModelReference"
+                     },
+                     "semanticId": {
+                      "keys": [
+                       {
+                        "type": "GlobalReference",
+                        "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                       }
+                      ],
+                      "type": "ExternalReference"
+                     },
+                     "supplementalSemanticIds": [
+                      {
+                       "keys": [
+                        {
+                         "type": "GlobalReference",
+                         "value": "https://smartproductionlab.aau.dk/semantics/AbsoluteZ"
+                        }
+                       ],
+                       "type": "ExternalReference"
+                      }
+                     ]
+                    },
+                    {
+                     "displayName": [
+                      {
+                       "language": "en",
+                       "text": "Mount"
+                      }
+                     ],
+                     "first": {
+                      "keys": [
+                       {
+                        "type": "Submodel",
+                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/CapabilityDescription"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "OfferedCapabilities"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Filling"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "CapabilityRelations"
+                       },
+                       {
+                        "type": "SubmodelElementList",
+                        "value": "Subjects"
+                       },
+                       {
+                        "type": "ReferenceElement",
+                        "value": "4"
+                       }
+                      ],
+                      "type": "ModelReference"
+                     },
+                     "modelType": "RelationshipElement",
+                     "second": {
+                      "keys": [
+                       {
+                        "type": "Submodel",
+                        "value": "https://smartproductionlab.aau.dk/aas/types/Shuttle/submodels/Variables"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Measurements"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Coordinates"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Mount"
+                       }
+                      ],
+                      "type": "ModelReference"
+                     },
+                     "semanticId": {
+                      "keys": [
+                       {
+                        "type": "GlobalReference",
+                        "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                       }
+                      ],
+                      "type": "ExternalReference"
+                     },
+                     "supplementalSemanticIds": [
+                      {
+                       "keys": [
+                        {
+                         "type": "GlobalReference",
+                         "value": "https://smartproductionlab.aau.dk/semantics/AbsoluteZ"
+                        }
+                       ],
+                       "type": "ExternalReference"
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "modelType": "SubmodelElementCollection",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/execution/Call/Input/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": [
+                {
+                 "idShort": "Variable",
+                 "modelType": "ReferenceElement",
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/execution/Call/Input/Variable/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 },
+                 "value": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Skills"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Dispensing"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Start"
+                   },
+                   {
+                    "type": "Operation",
+                    "value": "Start"
+                   },
+                   {
+                    "type": "Property",
+                    "value": "RimHeight"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 }
+                },
+                {
+                 "idShort": "Formula",
+                 "modelType": "SubmodelElementCollection",
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/execution/Term/Formula/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 },
+                 "value": [
+                  {
+                   "idShort": "Text",
+                   "modelType": "Property",
+                   "semanticId": {
+                    "keys": [
+                     {
+                      "type": "GlobalReference",
+                      "value": "https://smartproductionlab.aau.dk/execution/Term/Formula/Text/1/0"
+                     }
+                    ],
+                    "type": "ExternalReference"
+                   },
+                   "value": "$0",
+                   "valueType": "xs:string"
+                  },
+                  {
+                   "description": [
+                    {
+                     "language": "en",
+                     "text": "What the formula's $0, $1, ... stand for, in order."
+                    }
+                   ],
+                   "idShort": "Arguments",
+                   "modelType": "SubmodelElementList",
+                   "orderRelevant": true,
+                   "semanticId": {
+                    "keys": [
+                     {
+                      "type": "GlobalReference",
+                      "value": "https://smartproductionlab.aau.dk/execution/Term/Arguments/1/0"
+                     }
+                    ],
+                    "type": "ExternalReference"
+                   },
+                   "semanticIdListElement": {
+                    "keys": [
+                     {
+                      "type": "GlobalReference",
+                      "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                     }
+                    ],
+                    "type": "ExternalReference"
+                   },
+                   "typeValueListElement": "RelationshipElement",
+                   "value": [
+                    {
+                     "displayName": [
+                      {
+                       "language": "en",
+                       "text": "RimHeight"
+                      }
+                     ],
+                     "first": {
+                      "keys": [
+                       {
+                        "type": "Submodel",
+                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/CapabilityDescription"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "OfferedCapabilities"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Filling"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "CapabilityRelations"
+                       },
+                       {
+                        "type": "SubmodelElementList",
+                        "value": "Subjects"
+                       },
+                       {
+                        "type": "ReferenceElement",
+                        "value": "1"
+                       }
+                      ],
+                      "type": "ModelReference"
+                     },
+                     "modelType": "RelationshipElement",
+                     "second": {
+                      "keys": [
+                       {
+                        "type": "Submodel",
+                        "value": "https://smartproductionlab.aau.dk/aas/types/LiquidProduct/submodels/Variables"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Knowledge"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "RimHeight"
+                       }
+                      ],
+                      "type": "ModelReference"
+                     },
+                     "semanticId": {
+                      "keys": [
+                       {
+                        "type": "GlobalReference",
+                        "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                       }
+                      ],
+                      "type": "ExternalReference"
+                     },
+                     "supplementalSemanticIds": [
+                      {
+                       "keys": [
+                        {
+                         "type": "GlobalReference",
+                         "value": "https://smartproductionlab.aau.dk/semantics/RimHeight"
+                        }
+                       ],
+                       "type": "ExternalReference"
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "modelType": "SubmodelElementCollection",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/execution/Call/Input/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": [
+                {
+                 "idShort": "Variable",
+                 "modelType": "ReferenceElement",
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/execution/Call/Input/Variable/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 },
+                 "value": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Skills"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Dispensing"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Start"
+                   },
+                   {
+                    "type": "Operation",
+                    "value": "Start"
+                   },
+                   {
+                    "type": "Property",
+                    "value": "InsertDepth"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 }
+                },
+                {
+                 "idShort": "ValueReference",
+                 "modelType": "ReferenceElement",
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/execution/Term/ValueReference/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 },
+                 "value": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/CapabilityDescription"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "AuxiliaryCapabilities"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Dosing"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "PropertySet"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "InsertDepth"
+                   },
+                   {
+                    "type": "Property",
+                    "value": "Value"
                    }
                   ],
                   "type": "ModelReference"
@@ -9918,6 +10658,108 @@
             "value": "1.0",
             "valueType": "xs:double"
            }
+          },
+          {
+           "value": {
+            "description": [
+             {
+              "language": "en",
+              "text": "Where the face the container stands on is along the axis, mm"
+             }
+            ],
+            "idShort": "NestPosition",
+            "modelType": "Property",
+            "semanticId": {
+             "keys": [
+              {
+               "type": "GlobalReference",
+               "value": "https://smartproductionlab.aau.dk/aas/OperationVariable/Parameter/1/0"
+              }
+             ],
+             "type": "ExternalReference"
+            },
+            "supplementalSemanticIds": [
+             {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/semantics/NestPosition"
+               }
+              ],
+              "type": "ExternalReference"
+             }
+            ],
+            "value": "70.0",
+            "valueType": "xs:double"
+           }
+          },
+          {
+           "value": {
+            "description": [
+             {
+              "language": "en",
+              "text": "Height of the container's rim above that face, mm"
+             }
+            ],
+            "idShort": "RimHeight",
+            "modelType": "Property",
+            "semanticId": {
+             "keys": [
+              {
+               "type": "GlobalReference",
+               "value": "https://smartproductionlab.aau.dk/aas/OperationVariable/Parameter/1/0"
+              }
+             ],
+             "type": "ExternalReference"
+            },
+            "supplementalSemanticIds": [
+             {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/semantics/RimHeight"
+               }
+              ],
+              "type": "ExternalReference"
+             }
+            ],
+            "value": "35.0",
+            "valueType": "xs:double"
+           }
+          },
+          {
+           "value": {
+            "description": [
+             {
+              "language": "en",
+              "text": "How far below the rim the needle goes, mm"
+             }
+            ],
+            "idShort": "InsertDepth",
+            "modelType": "Property",
+            "semanticId": {
+             "keys": [
+              {
+               "type": "GlobalReference",
+               "value": "https://smartproductionlab.aau.dk/aas/OperationVariable/Parameter/1/0"
+              }
+             ],
+             "type": "ExternalReference"
+            },
+            "supplementalSemanticIds": [
+             {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/semantics/InsertDepth"
+               }
+              ],
+              "type": "ExternalReference"
+             }
+            ],
+            "value": "5.0",
+            "valueType": "xs:double"
+           }
           }
          ],
          "modelType": "Operation",
@@ -10192,25 +11034,222 @@
                  "valueType": "xs:string"
                 },
                 {
-                 "description": [
-                  {
-                   "language": "en",
-                   "text": "A constant: what a Binding hands to the input (the value as it runs), or what a Condition compares with."
-                  }
-                 ],
-                 "idShort": "Value",
-                 "modelType": "Property",
+                 "idShort": "Formula",
+                 "modelType": "SubmodelElementCollection",
                  "semanticId": {
                   "keys": [
                    {
                     "type": "GlobalReference",
-                    "value": "https://smartproductionlab.aau.dk/ProductionSequence/Value/1/0"
+                    "value": "https://smartproductionlab.aau.dk/execution/Term/Formula/1/0"
                    }
                   ],
                   "type": "ExternalReference"
                  },
-                 "value": "40.0",
-                 "valueType": "xs:string"
+                 "value": [
+                  {
+                   "idShort": "Text",
+                   "modelType": "Property",
+                   "semanticId": {
+                    "keys": [
+                     {
+                      "type": "GlobalReference",
+                      "value": "https://smartproductionlab.aau.dk/execution/Term/Formula/Text/1/0"
+                     }
+                    ],
+                    "type": "ExternalReference"
+                   },
+                   "value": "$0 - $1 + $2",
+                   "valueType": "xs:string"
+                  },
+                  {
+                   "description": [
+                    {
+                     "language": "en",
+                     "text": "What the formula's $0, $1, ... stand for, in order."
+                    }
+                   ],
+                   "idShort": "Arguments",
+                   "modelType": "SubmodelElementList",
+                   "orderRelevant": true,
+                   "semanticId": {
+                    "keys": [
+                     {
+                      "type": "GlobalReference",
+                      "value": "https://smartproductionlab.aau.dk/execution/Term/Arguments/1/0"
+                     }
+                    ],
+                    "type": "ExternalReference"
+                   },
+                   "semanticIdListElement": {
+                    "keys": [
+                     {
+                      "type": "GlobalReference",
+                      "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                     }
+                    ],
+                    "type": "ExternalReference"
+                   },
+                   "typeValueListElement": "RelationshipElement",
+                   "value": [
+                    {
+                     "displayName": [
+                      {
+                       "language": "en",
+                       "text": "NestPosition"
+                      }
+                     ],
+                     "first": {
+                      "keys": [
+                       {
+                        "type": "AssetAdministrationShell",
+                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS"
+                       }
+                      ],
+                      "type": "ModelReference"
+                     },
+                     "modelType": "RelationshipElement",
+                     "second": {
+                      "keys": [
+                       {
+                        "type": "Submodel",
+                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Skills"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Dispensing"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Start"
+                       },
+                       {
+                        "type": "Operation",
+                        "value": "Start"
+                       },
+                       {
+                        "type": "Property",
+                        "value": "NestPosition"
+                       }
+                      ],
+                      "type": "ModelReference"
+                     },
+                     "semanticId": {
+                      "keys": [
+                       {
+                        "type": "GlobalReference",
+                        "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                       }
+                      ],
+                      "type": "ExternalReference"
+                     }
+                    },
+                    {
+                     "displayName": [
+                      {
+                       "language": "en",
+                       "text": "RimHeight"
+                      }
+                     ],
+                     "first": {
+                      "keys": [
+                       {
+                        "type": "AssetAdministrationShell",
+                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS"
+                       }
+                      ],
+                      "type": "ModelReference"
+                     },
+                     "modelType": "RelationshipElement",
+                     "second": {
+                      "keys": [
+                       {
+                        "type": "Submodel",
+                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Skills"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Dispensing"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Start"
+                       },
+                       {
+                        "type": "Operation",
+                        "value": "Start"
+                       },
+                       {
+                        "type": "Property",
+                        "value": "RimHeight"
+                       }
+                      ],
+                      "type": "ModelReference"
+                     },
+                     "semanticId": {
+                      "keys": [
+                       {
+                        "type": "GlobalReference",
+                        "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                       }
+                      ],
+                      "type": "ExternalReference"
+                     }
+                    },
+                    {
+                     "displayName": [
+                      {
+                       "language": "en",
+                       "text": "InsertDepth"
+                      }
+                     ],
+                     "first": {
+                      "keys": [
+                       {
+                        "type": "AssetAdministrationShell",
+                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS"
+                       }
+                      ],
+                      "type": "ModelReference"
+                     },
+                     "modelType": "RelationshipElement",
+                     "second": {
+                      "keys": [
+                       {
+                        "type": "Submodel",
+                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Skills"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Dispensing"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Start"
+                       },
+                       {
+                        "type": "Operation",
+                        "value": "Start"
+                       },
+                       {
+                        "type": "Property",
+                        "value": "InsertDepth"
+                       }
+                      ],
+                      "type": "ModelReference"
+                     },
+                     "semanticId": {
+                      "keys": [
+                       {
+                        "type": "GlobalReference",
+                        "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                       }
+                      ],
+                      "type": "ExternalReference"
+                     }
+                    }
+                   ]
+                  }
+                 ]
                 }
                ]
               }
@@ -10862,6 +11901,1656 @@
        "modelType": "Property",
        "value": "4",
        "valueType": "xs:integer"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "description": [
+    {
+     "language": "en",
+     "text": "An asset's runtime data: time series of its state, measurements and logs, and its state as the knowledge graph keeps it."
+    }
+   ],
+   "id": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Variables",
+   "idShort": "Variables",
+   "modelType": "Submodel",
+   "semanticId": {
+    "keys": [
+     {
+      "type": "GlobalReference",
+      "value": "https://smartproductionlab.aau.dk/submodels/Variables/1/0"
+     }
+    ],
+    "type": "ExternalReference"
+   },
+   "submodelElements": [
+    {
+     "idShort": "Measurements",
+     "modelType": "SubmodelElementCollection",
+     "semanticId": {
+      "keys": [
+       {
+        "type": "GlobalReference",
+        "value": "https://smartproductionlab.aau.dk/variables/Measurements/1/0"
+       }
+      ],
+      "type": "ExternalReference"
+     },
+     "value": [
+      {
+       "description": [
+        {
+         "language": "en",
+         "text": "Where the asset and its points are: one coordinate each, relative to another by reference."
+        }
+       ],
+       "idShort": "Coordinates",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://smartproductionlab.aau.dk/variables/Coordinates/1/0"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "value": [
+        {
+         "description": [
+          {
+           "language": "en",
+           "text": "A pose relative to the coordinate RelativeTo names: X, Y, Z in mm and Roll, Pitch, Yaw in degrees about the parent's fixed X, then Y, then Z axis."
+          }
+         ],
+         "idShort": "ModuleBase",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/variables/Coordinate/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "supplementalSemanticIds": [
+          {
+           "keys": [
+            {
+             "type": "GlobalReference",
+             "value": "https://smartproductionlab.aau.dk/semantics/ModuleBase"
+            }
+           ],
+           "type": "ExternalReference"
+          }
+         ],
+         "value": [
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The translation along the parent's X axis, in mm."
+            }
+           ],
+           "idShort": "X",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "mm",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/xframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "240.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The translation along the parent's Y axis, in mm."
+            }
+           ],
+           "idShort": "Y",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "mm",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/yframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "720.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The translation along the parent's Z axis, in mm."
+            }
+           ],
+           "idShort": "Z",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "mm",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/zframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "0.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The rotation about the parent's X axis, applied first, in degrees."
+            }
+           ],
+           "idShort": "Roll",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "deg",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/rxframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "0.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The rotation about the parent's Y axis, applied second, in degrees."
+            }
+           ],
+           "idShort": "Pitch",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "deg",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/ryframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "0.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The rotation about the parent's Z axis, applied last, in degrees."
+            }
+           ],
+           "idShort": "Yaw",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "deg",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/rzframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "180.0",
+           "valueType": "xs:double"
+          }
+         ]
+        },
+        {
+         "description": [
+          {
+           "language": "en",
+           "text": "A pose relative to the coordinate RelativeTo names: X, Y, Z in mm and Roll, Pitch, Yaw in degrees about the parent's fixed X, then Y, then Z axis."
+          }
+         ],
+         "displayName": [
+          {
+           "language": "en",
+           "text": "Filling module transfer point"
+          }
+         ],
+         "idShort": "TransferPoint",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/variables/Coordinate/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "supplementalSemanticIds": [
+          {
+           "keys": [
+            {
+             "type": "GlobalReference",
+             "value": "https://smartproductionlab.aau.dk/semantics/TransferPoint"
+            }
+           ],
+           "type": "ExternalReference"
+          }
+         ],
+         "value": [
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The coordinate this one is relative to (a ModelReference to its SMC, in this AAS or another)."
+            }
+           ],
+           "idShort": "RelativeTo",
+           "modelType": "ReferenceElement",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/variables/Coordinate/RelativeTo/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": {
+            "keys": [
+             {
+              "type": "Submodel",
+              "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Variables"
+             },
+             {
+              "type": "SubmodelElementCollection",
+              "value": "Measurements"
+             },
+             {
+              "type": "SubmodelElementCollection",
+              "value": "Coordinates"
+             },
+             {
+              "type": "SubmodelElementCollection",
+              "value": "ModuleBase"
+             }
+            ],
+            "type": "ModelReference"
+           }
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The translation along the parent's X axis, in mm."
+            }
+           ],
+           "idShort": "X",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "mm",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/xframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "0.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The translation along the parent's Y axis, in mm."
+            }
+           ],
+           "idShort": "Y",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "mm",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/yframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "60.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The translation along the parent's Z axis, in mm."
+            }
+           ],
+           "idShort": "Z",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "mm",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/zframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "0.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The rotation about the parent's X axis, applied first, in degrees."
+            }
+           ],
+           "idShort": "Roll",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "deg",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/rxframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "0.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The rotation about the parent's Y axis, applied second, in degrees."
+            }
+           ],
+           "idShort": "Pitch",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "deg",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/ryframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "0.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The rotation about the parent's Z axis, applied last, in degrees."
+            }
+           ],
+           "idShort": "Yaw",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "deg",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/rzframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "0.0",
+           "valueType": "xs:double"
+          }
+         ]
+        },
+        {
+         "description": [
+          {
+           "language": "en",
+           "text": "A pose relative to the coordinate RelativeTo names: X, Y, Z in mm and Roll, Pitch, Yaw in degrees about the parent's fixed X, then Y, then Z axis."
+          }
+         ],
+         "displayName": [
+          {
+           "language": "en",
+           "text": "Needle axis origin"
+          }
+         ],
+         "idShort": "LinearAxisOrigin",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/variables/Coordinate/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "supplementalSemanticIds": [
+          {
+           "keys": [
+            {
+             "type": "GlobalReference",
+             "value": "https://smartproductionlab.aau.dk/semantics/AxisOrigin"
+            }
+           ],
+           "type": "ExternalReference"
+          }
+         ],
+         "value": [
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The coordinate this one is relative to (a ModelReference to its SMC, in this AAS or another)."
+            }
+           ],
+           "idShort": "RelativeTo",
+           "modelType": "ReferenceElement",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/variables/Coordinate/RelativeTo/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": {
+            "keys": [
+             {
+              "type": "Submodel",
+              "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Variables"
+             },
+             {
+              "type": "SubmodelElementCollection",
+              "value": "Measurements"
+             },
+             {
+              "type": "SubmodelElementCollection",
+              "value": "Coordinates"
+             },
+             {
+              "type": "SubmodelElementCollection",
+              "value": "TransferPoint"
+             }
+            ],
+            "type": "ModelReference"
+           }
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The translation along the parent's X axis, in mm."
+            }
+           ],
+           "idShort": "X",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "mm",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/xframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "0.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The translation along the parent's Y axis, in mm."
+            }
+           ],
+           "idShort": "Y",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "mm",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/yframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "0.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The translation along the parent's Z axis, in mm."
+            }
+           ],
+           "idShort": "Z",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "mm",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/zframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "70.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The rotation about the parent's X axis, applied first, in degrees."
+            }
+           ],
+           "idShort": "Roll",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "deg",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/rxframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "0.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The rotation about the parent's Y axis, applied second, in degrees."
+            }
+           ],
+           "idShort": "Pitch",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "deg",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/ryframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "0.0",
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The rotation about the parent's Z axis, applied last, in degrees."
+            }
+           ],
+           "idShort": "Yaw",
+           "modelType": "Property",
+           "qualifiers": [
+            {
+             "kind": "ConceptQualifier",
+             "type": "Unit",
+             "value": "deg",
+             "valueType": "xs:string"
+            }
+           ],
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/cds/rzframe/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "0.0",
+           "valueType": "xs:double"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "idShort": "LinearAxis",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://smartproductionlab.aau.dk/variables/TimeSeries/1/0"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "supplementalSemanticIds": [
+        {
+         "keys": [
+          {
+           "type": "GlobalReference",
+           "value": "https://admin-shell.io/idta/TimeSeries/1/1"
+          }
+         ],
+         "type": "ExternalReference"
+        }
+       ],
+       "value": [
+        {
+         "idShort": "Metadata",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Metadata/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "Name",
+           "modelType": "MultiLanguageProperty",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Metadata/Name/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "language": "en",
+             "text": "Needle position"
+            }
+           ]
+          },
+          {
+           "idShort": "Record",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Record/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "idShort": "Time",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/TimeSeries/UtcTime/1/1"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "valueType": "xs:dateTime"
+            },
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "mm down from the limit switch"
+              }
+             ],
+             "idShort": "Position",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "supplementalSemanticIds": [
+              {
+               "keys": [
+                {
+                 "type": "GlobalReference",
+                 "value": "https://smartproductionlab.aau.dk/semantics/Position"
+                }
+               ],
+               "type": "ExternalReference"
+              }
+             ],
+             "valueType": "xs:double"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "idShort": "Segments",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Segments/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "Live",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Segments/LinkedSegment/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "idShort": "State",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/TimeSeries/Segment/State/1/1"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "InProgress",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Endpoint",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/TimeSeries/Endpoint/1/1"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "http://influxdb:8086/api/v2/query?org=ap2030",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Query",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/TimeSeries/Query/1/1"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "from(bucket: \"ap2030\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == \"filling_axis\")\n  |> filter(fn: (r) => r[\"asset\"] == \"FillingModuleAAS\")\n  |> filter(fn: (r) => r[\"_field\"] == \"{{y-value}}\")",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "InfluxDb2Target",
+             "modelType": "SubmodelElementCollection",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": [
+              {
+               "idShort": "Bucket",
+               "modelType": "Property",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Bucket/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": "ap2030",
+               "valueType": "xs:string"
+              },
+              {
+               "idShort": "Measurement",
+               "modelType": "Property",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Measurement/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": "filling_axis",
+               "valueType": "xs:string"
+              },
+              {
+               "idShort": "Tags",
+               "modelType": "SubmodelElementCollection",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tags/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": [
+                {
+                 "idShort": "asset",
+                 "modelType": "Property",
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tag/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 },
+                 "value": "FillingModuleAAS",
+                 "valueType": "xs:string"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "idShort": "Scale",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://smartproductionlab.aau.dk/variables/TimeSeries/1/0"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "supplementalSemanticIds": [
+        {
+         "keys": [
+          {
+           "type": "GlobalReference",
+           "value": "https://admin-shell.io/idta/TimeSeries/1/1"
+          }
+         ],
+         "type": "ExternalReference"
+        }
+       ],
+       "value": [
+        {
+         "idShort": "Metadata",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Metadata/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "Name",
+           "modelType": "MultiLanguageProperty",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Metadata/Name/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "language": "en",
+             "text": "Weight"
+            }
+           ]
+          },
+          {
+           "idShort": "Record",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Record/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "idShort": "Time",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/TimeSeries/UtcTime/1/1"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "valueType": "xs:dateTime"
+            },
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "g"
+              }
+             ],
+             "idShort": "Weight",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "supplementalSemanticIds": [
+              {
+               "keys": [
+                {
+                 "type": "GlobalReference",
+                 "value": "https://smartproductionlab.aau.dk/semantics/Weight"
+                }
+               ],
+               "type": "ExternalReference"
+              }
+             ],
+             "valueType": "xs:double"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "idShort": "Segments",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Segments/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "Live",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Segments/LinkedSegment/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "idShort": "State",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/TimeSeries/Segment/State/1/1"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "InProgress",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Endpoint",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/TimeSeries/Endpoint/1/1"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "http://influxdb:8086/api/v2/query?org=ap2030",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Query",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/TimeSeries/Query/1/1"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "from(bucket: \"ap2030\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == \"filling_weight\")\n  |> filter(fn: (r) => r[\"asset\"] == \"FillingModuleAAS\")\n  |> filter(fn: (r) => r[\"_field\"] == \"{{y-value}}\")",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "InfluxDb2Target",
+             "modelType": "SubmodelElementCollection",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": [
+              {
+               "idShort": "Bucket",
+               "modelType": "Property",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Bucket/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": "ap2030",
+               "valueType": "xs:string"
+              },
+              {
+               "idShort": "Measurement",
+               "modelType": "Property",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Measurement/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": "filling_weight",
+               "valueType": "xs:string"
+              },
+              {
+               "idShort": "Tags",
+               "modelType": "SubmodelElementCollection",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tags/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": [
+                {
+                 "idShort": "asset",
+                 "modelType": "Property",
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tag/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 },
+                 "value": "FillingModuleAAS",
+                 "valueType": "xs:string"
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "description": [
+      {
+       "language": "en",
+       "text": "The state kept about this asset in the knowledge graph: its variables, and the store they are kept in."
+      }
+     ],
+     "idShort": "Knowledge",
+     "modelType": "SubmodelElementCollection",
+     "semanticId": {
+      "keys": [
+       {
+        "type": "GlobalReference",
+        "value": "https://smartproductionlab.aau.dk/variables/Knowledge/1/0"
+       }
+      ],
+      "type": "ExternalReference"
+     },
+     "value": [
+      {
+       "idShort": "OccupiedBy",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://smartproductionlab.aau.dk/state/StateVariable/1/0"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "supplementalSemanticIds": [
+        {
+         "keys": [
+          {
+           "type": "GlobalReference",
+           "value": "https://smartproductionlab.aau.dk/semantics/OccupiedBy"
+          }
+         ],
+         "type": "ExternalReference"
+        }
+       ],
+       "value": [
+        {
+         "description": [
+          {
+           "language": "en",
+           "text": "Who the variable is about: the resource's own AAS, or an element of it (a place). A product type's variables are about each of its units and have none."
+          }
+         ],
+         "idShort": "Subject",
+         "modelType": "ReferenceElement",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/state/StateVariable/Subject/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": {
+          "keys": [
+           {
+            "type": "AssetAdministrationShell",
+            "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS"
+           }
+          ],
+          "type": "ModelReference"
+         }
+        },
+        {
+         "idShort": "ValueType",
+         "modelType": "Property",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/state/StateVariable/ValueType/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": "reference",
+         "valueType": "xs:string"
+        },
+        {
+         "idShort": "Cardinality",
+         "modelType": "Property",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/state/StateVariable/Cardinality/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": "single",
+         "valueType": "xs:string"
+        }
+       ]
+      },
+      {
+       "idShort": "TransferPointX",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://smartproductionlab.aau.dk/state/StateVariable/1/0"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "supplementalSemanticIds": [
+        {
+         "keys": [
+          {
+           "type": "GlobalReference",
+           "value": "https://smartproductionlab.aau.dk/semantics/AbsoluteX"
+          }
+         ],
+         "type": "ExternalReference"
+        }
+       ],
+       "value": [
+        {
+         "description": [
+          {
+           "language": "en",
+           "text": "Who the variable is about: the resource's own AAS, or an element of it (a place). A product type's variables are about each of its units and have none."
+          }
+         ],
+         "idShort": "Subject",
+         "modelType": "ReferenceElement",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/state/StateVariable/Subject/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": {
+          "keys": [
+           {
+            "type": "Submodel",
+            "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Variables"
+           },
+           {
+            "type": "SubmodelElementCollection",
+            "value": "Measurements"
+           },
+           {
+            "type": "SubmodelElementCollection",
+            "value": "Coordinates"
+           },
+           {
+            "type": "SubmodelElementCollection",
+            "value": "TransferPoint"
+           }
+          ],
+          "type": "ModelReference"
+         }
+        },
+        {
+         "idShort": "ValueType",
+         "modelType": "Property",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/state/StateVariable/ValueType/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": "number",
+         "valueType": "xs:string"
+        },
+        {
+         "idShort": "Cardinality",
+         "modelType": "Property",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/state/StateVariable/Cardinality/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": "single",
+         "valueType": "xs:string"
+        }
+       ]
+      },
+      {
+       "idShort": "TransferPointY",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://smartproductionlab.aau.dk/state/StateVariable/1/0"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "supplementalSemanticIds": [
+        {
+         "keys": [
+          {
+           "type": "GlobalReference",
+           "value": "https://smartproductionlab.aau.dk/semantics/AbsoluteY"
+          }
+         ],
+         "type": "ExternalReference"
+        }
+       ],
+       "value": [
+        {
+         "description": [
+          {
+           "language": "en",
+           "text": "Who the variable is about: the resource's own AAS, or an element of it (a place). A product type's variables are about each of its units and have none."
+          }
+         ],
+         "idShort": "Subject",
+         "modelType": "ReferenceElement",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/state/StateVariable/Subject/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": {
+          "keys": [
+           {
+            "type": "Submodel",
+            "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Variables"
+           },
+           {
+            "type": "SubmodelElementCollection",
+            "value": "Measurements"
+           },
+           {
+            "type": "SubmodelElementCollection",
+            "value": "Coordinates"
+           },
+           {
+            "type": "SubmodelElementCollection",
+            "value": "TransferPoint"
+           }
+          ],
+          "type": "ModelReference"
+         }
+        },
+        {
+         "idShort": "ValueType",
+         "modelType": "Property",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/state/StateVariable/ValueType/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": "number",
+         "valueType": "xs:string"
+        },
+        {
+         "idShort": "Cardinality",
+         "modelType": "Property",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/state/StateVariable/Cardinality/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": "single",
+         "valueType": "xs:string"
+        }
+       ]
+      },
+      {
+       "idShort": "Target",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://smartproductionlab.aau.dk/state/SparqlTarget/1/0"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "value": [
+        {
+         "idShort": "Endpoint",
+         "modelType": "Property",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/state/SparqlTarget/Endpoint/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": "http://state-store:7878",
+         "valueType": "xs:string"
+        },
+        {
+         "idShort": "Graph",
+         "modelType": "Property",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/state/SparqlTarget/Graph/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": "https://smartproductionlab.aau.dk/state",
+         "valueType": "xs:string"
+        }
+       ]
       }
      ]
     }

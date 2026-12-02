@@ -50,6 +50,7 @@ namespace exec
         std::string pre;                                  // ASK of the Pre conditions; empty: none
         EffectPhase start;
         std::shared_ptr<const CallModel> call;            // its Call (D40): what to send, how to read the answer
+        nlohmann::json parameters = nlohmann::json::object(); // inputs the plan gives (by idShort), sent as given
         OperationRef operation;
         std::map<std::string, EffectPhase> outcomes;      // End effects by Outcome idShort; "" without a OneOf
         std::string post;                                 // ASK of the Post conditions; empty: none

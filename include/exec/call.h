@@ -38,8 +38,11 @@ namespace exec
 
     /// The inputs to send, by the Operation's idShorts. `subjects` as the cycle reads them, in the order of the
     /// capability's Subjects: [{"id": IRI, "value": the bound element's value (absent: none), "state": {meaning: value}}].
+    /// `planned`: the values the plan gives inputs by idShort, sent as given in place of their operands (what the planner
+    /// resolved and the tree cannot, as a coordinate's absolute position; an output handed on through the blackboard).
     /// Throws UnknownOperand (a Fluent the state does not give) or std::runtime_error (a malformed Call).
-    nlohmann::json callInputs(const CallModel &model, const nlohmann::json &subjects);
+    nlohmann::json callInputs(const CallModel &model, const nlohmann::json &subjects,
+                              const nlohmann::json &planned = nlohmann::json::object());
 
     /// Whether the call succeeded: ErrorCode (nonzero fails, with the SkillError of that code if there is one), then
     /// Success (the output must equal its Value); with neither the call succeeded when the Operation completed.

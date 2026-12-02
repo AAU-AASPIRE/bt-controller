@@ -61,6 +61,9 @@ Queries name their subjects as pre-bound variables, `$name`, so each is valid SP
 A `Skill`'s `subjects` is a JSON array in the order of the capability's Subjects: `{"id": IRI}` or
 `{"key": blackboard key}`, with `"value"` (a constant from planning) or `"element"` (ModelReference keys, read once from
 the AAS) for what the subject is bound to. Each subject's state comes from the state graph by one standard SELECT.
+`parameters` (optional) is a JSON object of the inputs the plan gives, by the Operation's idShorts, sent as given in place
+of their operands (D40): what the planner resolved and the tree cannot (Filling's `NestPosition`, an absolute Z through the
+frame chain), or an output of an earlier call handed on through the blackboard (`parameters="{handed}"`).
 The Call says what to send and how to read the answer (below); an outcome the model does not declare fails the node. One call node in the tree:
 
 ```xml
@@ -69,7 +72,7 @@ The Call says what to send and how to read the answer (below); an outcome the mo
   <Update update="…Start effects…" bindings="unit={unit}"/>
   <Skill capability='[{"type":"Submodel","value":"…/CapabilityDescription"},…]'
          subjects='[{"id":"…FillingModuleAAS"},{"key":"unit"},{"id":"…FillVolume","value":2.0},…]'
-         call="<sha256>" outcome="{outcome}" error="{error}"/>
+         call="<sha256>" parameters='{"NestPosition":70.0}' outcome="{outcome}" error="{error}"/>
   <Switch2 variable="{outcome}" case_1="InTolerance" case_2="OutOfTolerance">
     <Update update="…End effects…"/>  <Update update="…"/>  <AlwaysFailure/>
   </Switch2>

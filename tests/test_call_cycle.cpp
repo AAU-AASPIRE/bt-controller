@@ -25,7 +25,13 @@ namespace
     {
         std::vector<std::string> log;
         std::function<bool(const std::string &)> answer = [](const std::string &) { return true; };
-        std::function<std::vector<Row>(const std::string &)> rows = [](const std::string &) { return std::vector<Row>{}; };
+        /// The unit's state: its vial's rim (what Filling's needle depth follows from); no other subject has any.
+        std::function<std::vector<Row>(const std::string &)> rows = [](const std::string &q)
+        {
+            if (q.find(UNIT) == std::string::npos)
+                return std::vector<Row>{};
+            return std::vector<Row>{{{"property", Term::iri(LAB + "RimHeight")}, {"value", Term::literal(35.0)}}};
+        };
 
         bool ask(const std::string &q) override
         {
@@ -76,13 +82,14 @@ namespace
         CallSpec spec;
         spec.node = "Fill";
         spec.subjects = {{"module", Term::iri(MODULE), nullptr, ""},
-                         {"unit", Term::iri(UNIT), nullptr, ""},
+                         {"unit", Term::iri(UNIT), nullptr, "SELECT ?property ?value WHERE { $unit ?property ?value }"},
                          {"volume", Term::iri(LAB + "FillVolume"), 2.0, ""},
                          {"weight", Term::iri(LAB + "FillWeight"), json{{"min", 1.9}, {"max", 2.1}}, ""},
                          {"shuttle", Term::iri(MODULE + "/Shuttle"), nullptr, ""}};
         spec.pre = "ASK { $unit <" + LAB + "Empty> true }";
         spec.start = {"INSERT DATA { $module <" + LAB + "Filling> $unit }", {}};
         spec.call = std::move(call);
+        spec.parameters = {{"NestPosition", 70.0}}; // resolved by the planner: the axis's zero less the shuttle's Mount
         spec.operation = {MODULE + "/submodels/Skills", "Dispensing/Start/Start"};
         spec.outcomes["InTolerance"] = {"INSERT DATA { $unit <" + LAB + "FillResult> \"InTolerance\" . $unit <urn:p#source> $invocation }",
                                         {"ASK { $module <" + LAB + "Idle> true }"}};
@@ -107,15 +114,16 @@ TEST(CallCycle, RunsThePhasesInOrderAndAppliesTheOutcomeNamed)
     EXPECT_EQ(result.steps, (std::vector<std::string>{"pre", "start effects", "subjects", "call", "invoke", "answer",
                                                       "reply", "end effects", "end observed", "post"}));
     ASSERT_EQ(invoker.calls.size(), 1u);
-    EXPECT_EQ(invoker.calls[0], (json{{"Volume", 2.0}}));
+    EXPECT_EQ(invoker.calls[0], (json{{"Volume", 2.0}, {"NestPosition", 70.0}, {"RimHeight", 35.0}, {"InsertDepth", 5.0}}));
 
-    ASSERT_EQ(store.log.size(), 5u);
+    ASSERT_EQ(store.log.size(), 6u);
     EXPECT_EQ(store.log[0], "ask ASK { <" + UNIT + "> <" + LAB + "Empty> true }");
     EXPECT_EQ(store.log[1], "update INSERT DATA { <" + MODULE + "> <" + LAB + "Filling> <" + UNIT + "> }");
-    EXPECT_TRUE(contains(store.log[2], "FillResult> \"InTolerance\"")) << store.log[2];
-    EXPECT_TRUE(contains(store.log[2], "<urn:p#source> <urn:uuid:")) << "the invocation is bound: " << store.log[2];
-    EXPECT_EQ(store.log[3], "ask ASK { <" + MODULE + "> <" + LAB + "Idle> true }");
-    EXPECT_EQ(store.log[4], "ask ASK { <" + UNIT + "> <" + LAB + "Filled> true }");
+    EXPECT_TRUE(contains(store.log[2], "select SELECT") && contains(store.log[2], UNIT)) << "the unit's state: " << store.log[2];
+    EXPECT_TRUE(contains(store.log[3], "FillResult> \"InTolerance\"")) << store.log[3];
+    EXPECT_TRUE(contains(store.log[3], "<urn:p#source> <urn:uuid:")) << "the invocation is bound: " << store.log[3];
+    EXPECT_EQ(store.log[4], "ask ASK { <" + MODULE + "> <" + LAB + "Idle> true }");
+    EXPECT_EQ(store.log[5], "ask ASK { <" + UNIT + "> <" + LAB + "Filled> true }");
 }
 
 TEST(CallCycle, AnotherOutcomeWritesOnlyItsOwnEffects)
@@ -246,6 +254,7 @@ TEST(CallCycle, TheCallSeesTheSubjectsStateFromTheStore)
                                                 ch::input("Unit", ch::valueReference(ch::subject(1)))}));
     auto spec = filling(model);
     spec.subjects[0].state_query = "SELECT ?property ?value WHERE { $module ?property ?value }";
+    spec.subjects[1].state_query.clear();
     spec.outcomes = {{"", {}}};
     const auto result = runCall(spec, {store, invoker, "bt:1"});
     EXPECT_EQ(result.status, CallStatus::Succeeded) << result.message;
@@ -348,7 +357,7 @@ TEST(CallCycle, TheJournalRecordsACallBeforeItIsMadeAndItsAnswerAfter)
     EXPECT_EQ(journal.log, (std::vector<std::string>{"sent", "answered"}));
     EXPECT_EQ(journal.last_sent.unit, UNIT);
     EXPECT_EQ(journal.last_sent.invocation, result.invocation);
-    EXPECT_EQ(journal.last_sent.inputs, (json{{"Volume", 2.0}}));
+    EXPECT_EQ(journal.last_sent.inputs, (json{{"Volume", 2.0}, {"NestPosition", 70.0}, {"RimHeight", 35.0}, {"InsertDepth", 5.0}}));
     EXPECT_EQ(journal.last_sent.subjects.size(), 5u);
     EXPECT_EQ(journal.last_answer.status, "Succeeded");
     EXPECT_EQ(journal.last_answer.outcome, "InTolerance");

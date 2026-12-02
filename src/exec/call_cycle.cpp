@@ -206,7 +206,7 @@ namespace exec
             {
                 try
                 {
-                    result_.inputs = callInputs(*spec_.call, subjects);
+                    result_.inputs = callInputs(*spec_.call, subjects, spec_.parameters);
                 }
                 catch (const std::exception &e)
                 {

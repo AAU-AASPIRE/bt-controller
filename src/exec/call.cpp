@@ -278,7 +278,7 @@ namespace exec
                     state_.push_back(subject.value("state", json::object()));
             }
 
-            json inputs()
+            json inputs(const json &planned)
             {
                 json sent = json::object();
                 const auto *inputs = child(model_.call, "Inputs");
@@ -289,8 +289,13 @@ namespace exec
                     const auto *variable = child(item, "Variable");
                     if (!variable)
                         throw std::runtime_error("an Input of the Call has no Variable");
-                    json value = operand(item, {"Value", "ValueReference", "Formula", "Fluent"});
                     const auto name = lastKey(referenceOf(*variable));
+                    if (planned.is_object() && planned.contains(name))
+                    {
+                        sent[name] = planned.at(name); // the planner resolved it (an operand the tree cannot evaluate)
+                        continue;
+                    }
+                    json value = operand(item, {"Value", "ValueReference", "Formula", "Fluent"});
                     if (hasSupplementalId(item, UUID_INPUT))
                     {
                         if (!value.is_string() || value.get<std::string>().rfind(URN_UUID, 0) != 0 ||
@@ -642,11 +647,11 @@ namespace exec
         return FormulaParser(text, arguments).parse();
     }
 
-    json callInputs(const CallModel &model, const json &subjects)
+    json callInputs(const CallModel &model, const json &subjects, const json &planned)
     {
         if (model.call.is_null())
             throw std::runtime_error("the capability has no Call");
-        return Evaluation(model, subjects, json::object()).inputs();
+        return Evaluation(model, subjects, json::object()).inputs(planned);
     }
 
     CallReply callReply(const CallModel &model, const json &outputs)
