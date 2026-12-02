@@ -1,8 +1,8 @@
 # How bt-controller is built
 
 What the code does today. Where it is going is the execution plan's section 4.8 and phase 7
-(`aaspire-internal/docs/execution-plan.md`): the controller executes capabilities through their Translations
-(D34) in an embedded Lua 5.2 (D38), checks conditions and writes effects with the queries and updates the line planner
+(`aaspire-internal/docs/execution-plan.md`): the controller executes capabilities through their Calls
+(D34, D40: declarative, no script), checks conditions and writes effects with the queries and updates the line planner
 compiled (D16), and reads its tree from the Process AAS (D28).
 
 ## Run
@@ -37,10 +37,10 @@ The controller needs one thing from it: the tree, in the Policy submodel's eleme
 Everything else the tree says itself, as the planner generates it:
 
 - conditions (Pre, Post, branch points), lookups and effects are SPARQL nodes with the query in the XML;
-- each `Skill` names its capability by a ModelReference; the controller reads that capability's Translation, the
+- each `Skill` names its capability by a ModelReference; the controller reads that capability's Call, the
   Operation of the skill it is realized by, its outcomes and its skill's errors from the resource's AAS when the tree
-  is built; the `translation` attribute, the SHA-256 of Call, a NUL byte and Reply, pins the Translation the planner
-  checked.
+  is built; the `call` attribute, the SHA-256 of the Call element's JSON (nlohmann's dump: keys sorted, compact), pins the Call the
+  planner checked.
 
 The state store is `STATE_STORE_URL`.
 
@@ -56,12 +56,12 @@ Queries name their subjects as pre-bound variables, `$name`, so each is valid SP
 | `Bind query bindings` | The first row of a SELECT onto the blackboard, by column; FAILURE without a row |
 | `Update update bindings` | One update: an effect phase, a unit's admission |
 | `AwaitQuery query bindings timeout_ms poll_ms` | RUNNING until the ASK holds (SUCCESS) or the timeout (FAILURE): an effect on an observed or derived variable (D36) |
-| `Skill capability subjects translation outcome error` | Runs the capability: its subjects bound, its state read, `call` (Lua), the Operation invoked, `reply` (Lua), on a thread of its own; the outcome on `outcome`, a skill's error on `error` |
+| `Skill capability subjects call outcome error` | Runs the capability: its subjects bound, its state read, the Call's inputs evaluated, the Operation invoked, the answer read by the Call, on a thread of its own; the outcome on `outcome`, a skill's error on `error` |
 
 A `Skill`'s `subjects` is a JSON array in the order of the capability's Subjects: `{"id": IRI}` or
 `{"key": blackboard key}`, with `"value"` (a constant from planning) or `"element"` (ModelReference keys, read once from
 the AAS) for what the subject is bound to. Each subject's state comes from the state graph by one standard SELECT.
-A Reply naming an outcome or error the model does not declare fails the node. One call node in the tree:
+The Call says what to send and how to read the answer (below); an outcome the model does not declare fails the node. One call node in the tree:
 
 ```xml
 <Sequence>
@@ -69,7 +69,7 @@ A Reply naming an outcome or error the model does not declare fails the node. On
   <Update update="…Start effects…" bindings="unit={unit}"/>
   <Skill capability='[{"type":"Submodel","value":"…/CapabilityDescription"},…]'
          subjects='[{"id":"…FillingModuleAAS"},{"key":"unit"},{"id":"…FillVolume","value":2.0},…]'
-         translation="<sha256>" outcome="{outcome}" error="{error}"/>
+         call="<sha256>" outcome="{outcome}" error="{error}"/>
   <Switch2 variable="{outcome}" case_1="InTolerance" case_2="OutOfTolerance">
     <Update update="…End effects…"/>  <Update update="…"/>  <AlwaysFailure/>
   </Switch2>
@@ -106,10 +106,10 @@ unit not ended, is in question. At Start the controller lists the process's unfi
 | `backends/aas/aas_client` | AAS API: the process AAS's behaviour tree, a submodel element by path |
 | `state/state_store` | The state store: SPARQL 1.1 Protocol (ASK, SELECT, UPDATE) against Oxigraph; `bindQuery` binds a compiled query's `$variables` |
 | `exec/journal` | The journal of units and calls (above) |
-| `exec/capability` | A capability resolved from its resource's AAS: Translation, Operation, outcomes, errors, Subjects |
+| `exec/capability` | A capability resolved from its resource's AAS: Call (with the End terms and the AAS elements its operands reference), Operation, outcomes, errors (code to idShort), Subjects |
 | `exec/operation` | Invoking an Operation as declared: typed input and in-out variables, references where `AcceptsReference` (D27), outputs read by type |
 | `http` | One HTTP request per handle, safe from any thread |
-| `lua/sandbox`, `lua/translation` | The Translations' host (D38): PUC Lua 5.2.4 through sol2, each script in an environment of the DMP's whitelist (no `json`: D38 gives it to the DMP's mappings only), 2 s of wall time per call checked every 10000 instructions and not catchable by `pcall`, a memory cap; arguments and results cross as JSON. `Translation` runs a capability's `call` and `reply` and checks their shapes |
+| `exec/call` | The Call (D40; aas-model's `docs/execution-model.md` section 9, reference evaluator `tests/call_reference.py`): `callInputs` (an Input's `Value`, `ValueReference`, `Formula` or `Fluent`; the `Uuid` supplemental id sends the uuid of a `urn:uuid:` IRI), `callReply` (`ErrorCode` before `Success`; a nonzero code names the SkillError with that code), `callOutcome` (the state after the action: the subjects' state with the End effects that assign overlaid; the one Outcome whose `Condition` holds; `eq`, `neq`, `lt`, `leq`, `gt`, `geq`, `in`, `notin`, `And`, `Or`, `Not`), and a recursive-descent formula evaluator (numbers, `pi`, `+ - * /`, parentheses, `min`, `max`). A Fluent the state does not give fails the call before it is made |
 
 ## Build and test
 

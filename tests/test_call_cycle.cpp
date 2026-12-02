@@ -1,17 +1,19 @@
 // One call node's cycle (plan D34, D36): Pre, Start effects, the subjects' state, Call, invoke, Reply, the End
-// effects of the outcome named, awaiting what the store must show, Post; against a store and an Operation of the test's.
+// effects of the outcome the Call selects, awaiting what the store must show, Post; against a store and an Operation of the test's.
 
 #include <gtest/gtest.h>
 
 #include <cstdlib>
 #include <functional>
 
+#include "call_helpers.h"
 #include "exec/call_cycle.h"
 
 using namespace exec;
 using nlohmann::json;
 using state::Row;
 using state::Term;
+namespace ch = call_helpers;
 
 namespace
 {
@@ -58,35 +60,33 @@ namespace
         }
     };
 
-    const std::string FILLING_CALL = "function call(subjects, properties)\n  return { Volume = subjects[3].value }\nend\n";
-    const std::string FILLING_REPLY = R"(local ERRORS = { [1] = "NoContainer", [2] = "AxisFault", [3] = "PumpFault", [4] = "ScaleUnstable" }
-function reply(outputs, subjects, properties)
-  if outputs.ErrorID ~= 0 then return { ok = false, error = ERRORS[outputs.ErrorID] } end
-  local required = subjects[4].value
-  if outputs.Weight >= required.min and outputs.Weight <= required.max then
-    return { ok = true, outcome = "InTolerance" }
-  end
-  return { ok = true, outcome = "OutOfTolerance" }
-end
-)";
+    /// Filling as aas-model has it (tests/fixtures/filling_module.json): its Call and End effects, read from the AAS.
+    std::shared_ptr<const CallModel> fillingCall()
+    {
+        return resolveCapability(ch::fixture("filling_module.json"),
+                                 json::array({{{"type", "Submodel"}, {"value", "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/CapabilityDescription"}},
+                                              {{"type", "SubmodelElementCollection"}, {"value", "OfferedCapabilities"}},
+                                              {{"type", "SubmodelElementCollection"}, {"value", "Filling"}}}))
+            .call;
+    }
 
-    /// Filling as the planner would compile it: the module, the unit, the product's FillVolume and FillWeight.
-    CallSpec filling(std::string call = FILLING_CALL, std::string reply = FILLING_REPLY)
+    /// Filling as the planner would compile it: the module, the unit, the product's FillVolume and FillWeight, a shuttle.
+    CallSpec filling(std::shared_ptr<const CallModel> call = fillingCall())
     {
         CallSpec spec;
         spec.node = "Fill";
         spec.subjects = {{"module", Term::iri(MODULE), nullptr, ""},
                          {"unit", Term::iri(UNIT), nullptr, ""},
                          {"volume", Term::iri(LAB + "FillVolume"), 2.0, ""},
-                         {"weight", Term::iri(LAB + "FillWeight"), json{{"min", 1.9}, {"max", 2.1}}, ""}};
+                         {"weight", Term::iri(LAB + "FillWeight"), json{{"min", 1.9}, {"max", 2.1}}, ""},
+                         {"shuttle", Term::iri(MODULE + "/Shuttle"), nullptr, ""}};
         spec.pre = "ASK { $unit <" + LAB + "Empty> true }";
         spec.start = {"INSERT DATA { $module <" + LAB + "Filling> $unit }", {}};
-        spec.translation = std::make_shared<lua_host::Translation>(call, reply);
+        spec.call = std::move(call);
         spec.operation = {MODULE + "/submodels/Skills", "Dispensing/Start/Start"};
         spec.outcomes["InTolerance"] = {"INSERT DATA { $unit <" + LAB + "FillResult> \"InTolerance\" . $unit <urn:p#source> $invocation }",
                                         {"ASK { $module <" + LAB + "Idle> true }"}};
         spec.outcomes["OutOfTolerance"] = {"INSERT DATA { $unit <" + LAB + "FillResult> \"OutOfTolerance\" }", {}};
-        spec.errors = {"NoContainer", "AxisFault", "PumpFault", "ScaleUnstable"};
         spec.post = "ASK { $unit <" + LAB + "Filled> true }";
         spec.await_timeout = std::chrono::milliseconds(200);
         spec.poll_interval = std::chrono::milliseconds(10);
@@ -154,28 +154,44 @@ TEST(CallCycle, ASkillErrorFailsTheNodeWithoutEndEffects)
     EXPECT_EQ(store.updates().size(), 1u) << "only the Start effects";
 }
 
-TEST(CallCycle, ARepliedNameTheModelDoesNotDeclareIsTheHostsFailure)
+TEST(CallCycle, AnAnswerTheCallCannotDecideOnOrAnOutcomeTheCapabilityDoesNotDeclareIsTheHostsFailure)
 {
     FakeStore store;
     FakeInvoker invoker;
-    auto outcome = runCall(filling(FILLING_CALL, "function reply() return { ok = true, outcome = 'Spilled' } end"),
-                           {store, invoker, "bt:1"});
-    EXPECT_EQ(outcome.status, CallStatus::Failed);
-    EXPECT_TRUE(contains(outcome.message, "Spilled")) << outcome.message;
+    invoker.answer = [](const json &) { return json{{"ErrorID", 0}}; }; // no Weight: no Outcome's Condition can be decided
+    const auto undecided = runCall(filling(), {store, invoker, "bt:1"});
+    EXPECT_EQ(undecided.status, CallStatus::Failed);
+    EXPECT_TRUE(undecided.invoked);
+    EXPECT_TRUE(contains(undecided.message, "Weight")) << undecided.message;
+    EXPECT_EQ(store.updates().size(), 1u) << "only the Start effects";
 
-    auto error = runCall(filling(FILLING_CALL, "function reply() return { ok = false, error = 'Gremlins' } end"),
-                         {store, invoker, "bt:1"});
-    EXPECT_EQ(error.status, CallStatus::Failed);
+    // the capability's End effects hold outcomes the node was not given effects for
+    auto spec = filling();
+    spec.outcomes.erase("OutOfTolerance");
+    invoker.answer = [](const json &) { return json{{"ErrorID", 0}, {"Weight", 2.5}}; };
+    const auto undeclared = runCall(spec, {store, invoker, "bt:1"});
+    EXPECT_EQ(undeclared.status, CallStatus::Failed);
+    EXPECT_TRUE(contains(undeclared.message, "OutOfTolerance")) << undeclared.message;
+}
 
-    auto none = runCall(filling(FILLING_CALL, "function reply() return { ok = true } end"), {store, invoker, "bt:1"});
-    EXPECT_EQ(none.status, CallStatus::Failed) << "the End effects hold a OneOf";
+TEST(CallCycle, AnErrorCodeTheSkillDoesNotDeclareFailsTheNodeWithoutAnError)
+{
+    FakeStore store;
+    FakeInvoker invoker;
+    invoker.answer = [](const json &) { return json{{"ErrorID", 42}, {"Weight", 0.0}}; };
+    const auto result = runCall(filling(), {store, invoker, "bt:1"});
+    EXPECT_EQ(result.status, CallStatus::SkillFailed);
+    EXPECT_FALSE(result.error);
+    EXPECT_FALSE(result.outcome);
 }
 
 TEST(CallCycle, ACapabilityWithoutOneOfTakesItsOnlyEndEffects)
 {
     FakeStore store;
     FakeInvoker invoker;
-    auto spec = filling(FILLING_CALL, "function reply() return { ok = true } end");
+    auto bare = std::make_shared<CallModel>(*fillingCall());
+    bare->end = nullptr;
+    auto spec = filling(bare);
     spec.outcomes = {{"", {"INSERT DATA { $unit <urn:p#done> true }", {}}}};
     const auto result = runCall(spec, {store, invoker, "bt:1"});
     EXPECT_EQ(result.status, CallStatus::Succeeded) << result.message;
@@ -215,26 +231,38 @@ TEST(CallCycle, PostThatDoesNotHoldFailsTheNodeAfterTheEffects)
     EXPECT_EQ(store.updates().size(), 2u);
 }
 
-TEST(CallCycle, TheScriptsSeeTheSubjectsStateFromTheStore)
+TEST(CallCycle, TheCallSeesTheSubjectsStateFromTheStore)
 {
     FakeStore store;
     store.rows = [](const std::string &q)
     {
         EXPECT_TRUE(contains(q, "<" + MODULE + ">")) << q;
         return std::vector<Row>{{{"property", Term::iri(LAB + "OccupiedBy")}, {"value", Term::iri(UNIT)}},
-                                {{"property", Term::iri(LAB + "Holding")}, {"value", Term::iri("urn:a")}},
-                                {{"property", Term::iri(LAB + "Holding")}, {"value", Term::iri("urn:b")}},
                                 {{"property", Term::iri(LAB + "AbsoluteX")}, {"value", Term::literal(240.0)}}};
     };
     FakeInvoker invoker;
-    auto spec = filling("local LAB = '" + LAB + "'\nfunction call(subjects, properties)\n"
-                        "  local s = subjects[1].state\n"
-                        "  return { Who = s[LAB .. 'OccupiedBy'], Held = #s[LAB .. 'Holding'], X = s[LAB .. 'AbsoluteX'],"
-                        " Unit = subjects[2].id }\nend\n");
+    const auto model = ch::model(ch::call({ch::input("Who", ch::fluent(0, LAB + "OccupiedBy", "Fluent")),
+                                                ch::input("X", ch::fluent(0, LAB + "AbsoluteX", "Fluent")),
+                                                ch::input("Unit", ch::valueReference(ch::subject(1)))}));
+    auto spec = filling(model);
     spec.subjects[0].state_query = "SELECT ?property ?value WHERE { $module ?property ?value }";
+    spec.outcomes = {{"", {}}};
     const auto result = runCall(spec, {store, invoker, "bt:1"});
     EXPECT_EQ(result.status, CallStatus::Succeeded) << result.message;
-    EXPECT_EQ(result.inputs, (json{{"Who", UNIT}, {"Held", 2}, {"X", 240}, {"Unit", UNIT}}));
+    EXPECT_EQ(result.inputs, (json{{"Who", UNIT}, {"X", 240}, {"Unit", UNIT}}));
+}
+
+TEST(CallCycle, AFluentTheStateDoesNotGiveStopsTheCallBeforeItIsMade)
+{
+    FakeStore store;
+    FakeInvoker invoker;
+    auto spec = filling(ch::model(ch::call({ch::input("Who", ch::fluent(0, LAB + "OccupiedBy", "Fluent"))})));
+    spec.outcomes = {{"", {}}};
+    const auto result = runCall(spec, {store, invoker, "bt:1"});
+    EXPECT_EQ(result.status, CallStatus::Failed);
+    EXPECT_FALSE(result.invoked);
+    EXPECT_TRUE(invoker.calls.empty());
+    EXPECT_TRUE(contains(result.message, LAB + "OccupiedBy")) << "the message names the meaning: " << result.message;
 }
 
 TEST(CallCycle, HaltedBeforeTheCallSendsNothing)
@@ -321,7 +349,7 @@ TEST(CallCycle, TheJournalRecordsACallBeforeItIsMadeAndItsAnswerAfter)
     EXPECT_EQ(journal.last_sent.unit, UNIT);
     EXPECT_EQ(journal.last_sent.invocation, result.invocation);
     EXPECT_EQ(journal.last_sent.inputs, (json{{"Volume", 2.0}}));
-    EXPECT_EQ(journal.last_sent.subjects.size(), 4u);
+    EXPECT_EQ(journal.last_sent.subjects.size(), 5u);
     EXPECT_EQ(journal.last_answer.status, "Succeeded");
     EXPECT_EQ(journal.last_answer.outcome, "InTolerance");
 }

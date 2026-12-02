@@ -8,6 +8,7 @@
 #include <thread>
 
 #include "bt/nodes.h"
+#include "call_helpers.h"
 #include "exec/journal.h"
 
 using namespace bt_nodes;
@@ -43,6 +44,21 @@ namespace
         }
     };
 
+    /// The Call of the capability as the module's AAS holds it: the unit's IRI, the volume the third subject is bound to, a
+    /// state variable of the station; the weight answered classifies the fill (assigned to the unit, decided by its Conditions).
+    std::shared_ptr<const exec::CallModel> fillCall()
+    {
+        namespace ch = call_helpers;
+        const std::string weight = "urn:p#Weight";
+        auto call = ch::call({ch::input("Unit", ch::valueReference(ch::subject(1))),
+                              ch::input("Volume", ch::valueReference(ch::subject(2))),
+                              ch::input("Free", ch::fluent(0, "urn:p#free", "Fluent"))});
+        auto end = ch::end({ch::assign(1, weight, ch::valueReference(ch::variable("Weight"))),
+                            ch::oneOf({ch::outcome("InTolerance", {ch::relation(ch::OM + "relation1#leq", ch::fluent(1, weight), ch::value("2.1"))}),
+                                       ch::outcome("OutOfTolerance", {ch::relation(ch::OM + "relation1#gt", ch::fluent(1, weight), ch::value("2.1"))})})});
+        return ch::model(call, end, nlohmann::json::object(), {{3, "PumpFault"}});
+    }
+
     /// The capability the tree runs, as the resolver would read it from the module's AAS.
     struct FakeResolver : exec::CapabilityResolver
     {
@@ -54,14 +70,11 @@ namespace
                 throw std::runtime_error("no capability " + keys.dump());
             auto c = std::make_shared<exec::ResolvedCapability>();
             c->container = "urn:cd/Fill";
-            c->call_script = "function call(s) return { Unit = s[2].id, Volume = s[3].value, Free = s[1].state['urn:p#free'] } end";
-            c->reply_script = "function reply(o) if o.Weight > 2.1 then return { ok = true, outcome = 'OutOfTolerance' } end "
-                              "return { ok = true, outcome = 'InTolerance' } end";
-            c->translation_hash = exec::translationHash(c->call_script, c->reply_script);
-            c->translation = std::make_shared<lua_host::Translation>(c->call_script, c->reply_script);
+            c->call = fillCall();
+            c->call_hash = exec::callHash(c->call->call);
             c->operation = {"urn:skills", "Dispensing/Start/Start"};
             c->outcomes = {"InTolerance", "OutOfTolerance"};
-            c->errors = {"PumpFault"};
+            c->errors = {{3, "PumpFault"}};
             c->subjects = {json::object(), json::object(), json::object()};
             return c;
         }
@@ -227,10 +240,10 @@ TEST_F(Fixture, ASkillThatDoesNotFitItsCapabilityStopsTheTreeWhenItIsBuilt)
     fails("capability='[{\"type\":\"Submodel\",\"value\":\"urn:cd\"},{\"type\":\"SubmodelElementCollection\",\"value\":\"Cap\"}]' subjects='[]'");
     fails("capability='" + CAPABILITY + "' subjects='[{\"key\":\"unit\"}]'");
     fails("capability='" + CAPABILITY + "' subjects='[{\"key\":\"a\"},{\"key\":\"b\"},{\"key\":\"c\",\"id\":\"urn:x\"}]'");
-    fails(SKILL + " translation=\"0000\"");
+    fails(SKILL + " call=\"0000\"");
 
-    const auto hash = resolver.capability(json::parse(CAPABILITY))->translation_hash;
-    auto pinned = factory.createTreeFromText(tree(SKILL + " translation=\"" + hash + "\""));
+    const auto hash = resolver.capability(json::parse(CAPABILITY))->call_hash;
+    auto pinned = factory.createTreeFromText(tree(SKILL + " call=\"" + hash + "\""));
     EXPECT_NO_THROW(prepare(pinned));
 }
 

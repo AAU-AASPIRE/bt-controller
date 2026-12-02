@@ -29,7 +29,7 @@ namespace bt_nodes
         exec::CapabilityResolver *capabilities = nullptr;
         exec::Journal *journal = nullptr; // when given: calls recorded, writes settle the unit's calls (plan 4.9)
         std::string writer; // bt:<instance>
-        /// The graph of the current state (spec 13): where a subject's state is read for the scripts.
+        /// The graph of the current state (spec 13): where a subject's state is read for the Call.
         std::string state_graph = "https://smartproductionlab.aau.dk/state";
     };
 
@@ -105,12 +105,12 @@ namespace bt_nodes
         BT::NodeStatus poll();
     };
 
-    /// <Skill capability='[ModelReference keys]' subjects='[...]' translation="<sha256>" outcome="{outcome}"
+    /// <Skill capability='[ModelReference keys]' subjects='[...]' call="<sha256>" outcome="{outcome}"
     ///        error="{error}"/>
-    /// Runs the capability (D34): its subjects bound, its Translation's call, the Operation of the skill it is realized
-    /// by, its reply. Conditions and effects are the tree's own nodes around it. The capability, its Translation and
-    /// Operation are read from the resource's AAS when the tree is built (prepare); `translation`, when given, must
-    /// be the hash of the Translation the planner checked. `subjects` lists the capability's Subjects in order, each
+    /// Runs the capability (D34): its subjects bound, its Call's inputs, the Operation of the skill it is realized
+    /// by, the Call's reading of the answer (D40). Conditions and effects are the tree's own nodes around it. The capability, its Call and
+    /// Operation are read from the resource's AAS when the tree is built (prepare); `call`, when given, must
+    /// be the hash of the Call the planner checked (callHash). `subjects` lists the capability's Subjects in order, each
     /// {"id": IRI} or {"key": blackboard key}, with "value" (a constant) or "element" (ModelReference keys, read once
     /// from the AAS) for what the subject is bound to. The call runs on a thread of its own; SUCCESS with the outcome
     /// on `outcome`, FAILURE otherwise, a skill's error on `error`.

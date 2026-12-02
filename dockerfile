@@ -70,7 +70,6 @@ RUN apt-get update && apt-get install -y \
     libzmq5 \
     libcurl4 \
     libcurl4-openssl-dev \
-    liblua5.2-dev \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=third_party_builder /opt/third_party_install /usr/local
@@ -84,7 +83,6 @@ COPY ./src ./src/
 COPY ./include ./include/
 # Header-only, included from the source tree (CMakeLists: third_party/cpp-httplib)
 COPY ./third_party/cpp-httplib ./third_party/cpp-httplib/
-COPY ./third_party/sol2/include ./third_party/sol2/include/
 
 RUN mkdir -p build
 # The WORKDIR for cmake and make should be the build directory
@@ -119,7 +117,6 @@ RUN apt-get update && apt-get install -y \
     libfmt8 \
     libzmq5 \
     libsqlite3-0 \
-    liblua5.2-0 \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 

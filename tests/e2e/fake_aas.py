@@ -1,6 +1,6 @@
 """An AAS repository for the end-to-end test: a process AAS whose Policy holds the tree as a Blob, and a station
 whose CapabilityDescription and Skills are laid out as aas-model publishes them (Occupying, Dispensing, Releasing,
-with aas-model's Translations). Invoking a skill behaves like a station with a process queue: Occupy answers once the
+with aas-model's Calls, D40). Invoking a skill behaves like a station with a process queue: Occupy answers once the
 unit is at the head, a command for another unit is refused, Release takes the head out. GET /stats tells what the
 station saw. Standard library only."""
 
@@ -19,16 +19,45 @@ PROCESS = f"{BASE}/TestProcess"
 POLICY = f"{PROCESS}/submodels/Policy"
 STATE = "https://smartproductionlab.aau.dk/state"
 
-UNIT_UUID = """local function unit_uuid(subject)
-  local uuid = string.match(subject.id, "^urn:uuid:(.+)$")
-  if uuid == nil then error("not a unit IRI: " .. tostring(subject.id)) end
-  return uuid
-end
-"""
-CALL = UNIT_UUID + "function call(subjects, properties)\n  return { Uuid = unit_uuid(subjects[2]) }\nend\n"
-REPLY = 'function reply(outputs, subjects, properties)\n  return { ok = outputs.State == "SUCCESS" }\nend\n'
-HASH = hashlib.sha256((CALL + "\0" + REPLY).encode()).hexdigest()
+LAB = "https://smartproductionlab.aau.dk/"
+
+
+def ext(iri):
+    return {"type": "ExternalReference", "keys": [{"type": "GlobalReference", "value": iri}]}
+
+
+def sid(iri):
+    return {"semanticId": ext(iri)}
+
+
+def call(name):
+    """The Call (D40): the unit's uuid is sent as Uuid, and the command succeeded where State is SUCCESS."""
+    subject = ref(("Submodel", CD), ("SubmodelElementCollection", "OfferedCapabilities"),
+                  ("SubmodelElementCollection", name), ("SubmodelElementCollection", "CapabilityRelations"),
+                  ("SubmodelElementList", "Subjects"), ("ReferenceElement", "1"))
+    variable = ref(("Submodel", SKILLS), ("SubmodelElementCollection", COMMANDS[name]),
+                   ("SubmodelElementCollection", "Start"), ("Operation", "Start"))
+    operation_variable = lambda v: {**variable, "keys": variable["keys"] + [{"type": "Property", "value": v}]}
+    return {"idShort": "Call", "modelType": "SubmodelElementCollection", **sid(LAB + "execution/Call/1/0"), "value": [
+        {"idShort": "Inputs", "modelType": "SubmodelElementList", "orderRelevant": True,
+         "typeValueListElement": "SubmodelElementCollection", **sid(LAB + "execution/Call/Inputs/1/0"), "value": [
+             {"modelType": "SubmodelElementCollection", **sid(LAB + "execution/Call/Input/1/0"),
+              "supplementalSemanticIds": [ext(LAB + "execution/Call/Uuid/1/0")], "value": [
+                  {"idShort": "Variable", "modelType": "ReferenceElement", "value": operation_variable("Uuid")},
+                  {"idShort": "ValueReference", "modelType": "ReferenceElement",
+                   **sid(LAB + "execution/Term/ValueReference/1/0"), "value": subject}]}]},
+        {"idShort": "Success", "modelType": "SubmodelElementCollection", **sid(LAB + "execution/Call/Success/1/0"), "value": [
+            {"idShort": "Output", "modelType": "ReferenceElement", "value": operation_variable("State")},
+            {"idShort": "Value", "modelType": "Property", "valueType": "xs:string", "value": "SUCCESS"}]}]}
+
+
 COMMANDS = {"Occupying": "Occupy", "Dispensing": "Dispense", "Releasing": "Release"}
+
+
+def call_hash(name):
+    """What the controller hashes: sha256 of the Call's JSON, compact, keys sorted."""
+    text = json.dumps(call(name), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(text.encode()).hexdigest()
 
 
 def b64(text):
@@ -52,9 +81,7 @@ def capability(name):
                 {"modelType": "ReferenceElement",
                  "value": {"type": "ExternalReference", "keys": [{"type": "GlobalReference",
                                                                    "value": "https://smartproductionlab.aau.dk/Product"}]}}]},
-            {"idShort": "Translation", "modelType": "SubmodelElementCollection", "value": [
-                {"idShort": "Call", "modelType": "Blob", "contentType": "text/x-lua", "value": b64(CALL)},
-                {"idShort": "Reply", "modelType": "Blob", "contentType": "text/x-lua", "value": b64(REPLY)}]}]}]}
+            call(name)]}]}
 
 
 def operation(command):
@@ -69,7 +96,7 @@ def skill(name):
     keys = json.dumps([{"type": "Submodel", "value": CD}, {"type": "SubmodelElementCollection", "value": "OfferedCapabilities"},
                        {"type": "SubmodelElementCollection", "value": name}])
     subjects = json.dumps([{"id": STATION}, {"key": "unit"}])
-    return f"<Skill name=\"{name}\" capability='{keys}' subjects='{subjects}' translation=\"{HASH}\"/>"
+    return f"<Skill name=\"{name}\" capability='{keys}' subjects='{subjects}' call=\"{call_hash(name)}\"/>"
 
 
 def update(triple):

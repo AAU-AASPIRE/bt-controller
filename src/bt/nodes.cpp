@@ -237,7 +237,7 @@ namespace bt_nodes
     BT::PortsList Skill::providedPorts()
     {
         return {BT::InputPort<std::string>("capability"), BT::InputPort<std::string>("subjects"),
-                BT::InputPort<std::string>("translation"),
+                BT::InputPort<std::string>("call"),
                 BT::OutputPort<std::string>("outcome"), BT::OutputPort<std::string>("error")};
     }
 
@@ -257,10 +257,9 @@ namespace bt_nodes
         {
             throw BT::RuntimeError(name() + ": " + e.what());
         }
-        if (auto hash = getInput<std::string>("translation"); hash && !hash.value().empty() &&
-                                                              hash.value() != resolved->translation_hash)
-            throw BT::RuntimeError(name() + ": the Translation of " + resolved->container +
-                                   " is not the one the plan was made with (" + resolved->translation_hash + ")");
+        if (auto hash = getInput<std::string>("call"); hash && !hash.value().empty() && hash.value() != resolved->call_hash)
+            throw BT::RuntimeError(name() + ": the Call of " + resolved->container +
+                                   " is not the one the plan was made with (" + resolved->call_hash + ")");
 
         const auto list = nlohmann::json::parse(required(*this, "subjects"), nullptr, false);
         if (!list.is_array())
@@ -320,13 +319,12 @@ namespace bt_nodes
                                      "SELECT ?property ?value WHERE { GRAPH <" + context_.state_graph + "> { $" + var +
                                          " ?property ?value } }"});
         }
-        spec.translation = capability_->translation;
+        spec.call = capability_->call;
         spec.operation = capability_->operation;
         if (capability_->outcomes.empty())
             spec.outcomes[""] = {};
         for (const auto &outcome : capability_->outcomes)
             spec.outcomes[outcome] = {};
-        spec.errors = capability_->errors;
 
         setOutput("outcome", std::string());
         setOutput("error", std::string());

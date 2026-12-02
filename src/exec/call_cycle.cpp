@@ -47,24 +47,33 @@ namespace exec
                     apply("start", spec_.start);
                     const nlohmann::json subjects = readSubjects();
                     call(subjects);
-                    const auto reply = spec_.translation->reply(result_.outputs, subjects, spec_.properties);
+                    CallReply reply;
+                    std::optional<std::string> selected;
+                    try
+                    {
+                        reply = callReply(*spec_.call, result_.outputs);
+                        if (reply.ok)
+                            selected = callOutcome(*spec_.call, result_.outputs, subjects);
+                    }
+                    catch (const std::exception &e)
+                    {
+                        stop(CallStatus::Failed, std::string("the Call cannot read the answer: ") + e.what());
+                    }
                     step("reply");
                     if (!reply.ok)
                     {
-                        if (reply.error && !spec_.errors.count(*reply.error))
-                            stop(CallStatus::Failed, "Reply named the error " + *reply.error + ", which the skill does not declare");
                         result_.error = reply.error;
                         stop(CallStatus::SkillFailed, "the skill failed" + (reply.error ? ": " + *reply.error : std::string()));
                     }
-                    const std::string outcome = reply.outcome.value_or("");
+                    const std::string outcome = selected.value_or("");
                     const EffectPhase *end = nullptr;
                     if (auto found = spec_.outcomes.find(outcome); found != spec_.outcomes.end())
                         end = &found->second;
-                    else if (!spec_.outcomes.empty() || reply.outcome)
-                        stop(CallStatus::Failed, reply.outcome ? "Reply named the outcome " + outcome + ", which the capability does not declare"
-                                                               : "Reply named no outcome; the capability's End effects hold a OneOf");
-                    if (reply.outcome)
-                        result_.outcome = reply.outcome;
+                    else if (!spec_.outcomes.empty() || selected)
+                        stop(CallStatus::Failed, selected ? "the Call selected the outcome " + outcome + ", which the capability does not declare"
+                                                          : "the Call selected no outcome; the capability's End effects hold a OneOf");
+                    if (selected)
+                        result_.outcome = selected;
                     if (end)
                     {
                         write("end", *end);
@@ -195,7 +204,14 @@ namespace exec
 
             void call(const nlohmann::json &subjects)
             {
-                result_.inputs = spec_.translation->call(subjects, spec_.properties);
+                try
+                {
+                    result_.inputs = callInputs(*spec_.call, subjects);
+                }
+                catch (const std::exception &e)
+                {
+                    stop(CallStatus::Failed, std::string("the Call cannot be made: ") + e.what());
+                }
                 step("call");
                 if (isCancelled())
                     stop(CallStatus::Cancelled, "halted before the call was sent");
@@ -256,10 +272,10 @@ namespace exec
 
     CallResult runCall(const CallSpec &spec, CallHost host, const std::atomic<bool> *cancelled)
     {
-        if (!spec.translation)
+        if (!spec.call)
         {
             CallResult result;
-            result.message = spec.node + ": no Translation";
+            result.message = spec.node + ": no Call";
             return result;
         }
         auto result = Cycle(spec, host, cancelled).run();

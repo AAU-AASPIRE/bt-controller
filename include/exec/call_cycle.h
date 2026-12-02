@@ -2,7 +2,7 @@
 
 #include "exec/journal.h"
 #include "exec/operation.h"
-#include "lua/translation.h"
+#include "exec/call.h"
 #include "state/state_store.h"
 
 #include <nlohmann/json.hpp>
@@ -30,7 +30,7 @@ namespace exec
         std::string name;          // its pre-bound variable in the queries and updates: `$name`
         state::Term id;            // the bound IRI
         nlohmann::json value;      // null when the subject is bound to no element
-        std::string state_query;   // SELECT ?property ?value; empty: the subject has no state for the scripts
+        std::string state_query;   // SELECT ?property ?value; empty: the subject has no state for the Call
     };
 
     /// The effects of one phase: one SPARQL update for the asserted variables (empty: none), and for each effect on
@@ -47,13 +47,11 @@ namespace exec
         std::string unit;                                 // the unit the call is for (the journal's); empty: none
         std::string capability;                           // what it runs, for the journal
         std::vector<SubjectSpec> subjects;
-        nlohmann::json properties = nlohmann::json::object(); // the capability's properties for the scripts
         std::string pre;                                  // ASK of the Pre conditions; empty: none
         EffectPhase start;
-        std::shared_ptr<lua_host::Translation> translation;
+        std::shared_ptr<const CallModel> call;            // its Call (D40): what to send, how to read the answer
         OperationRef operation;
         std::map<std::string, EffectPhase> outcomes;      // End effects by Outcome idShort; "" without a OneOf
-        std::set<std::string> errors;                     // the SkillErrors Reply may name
         std::string post;                                 // ASK of the Post conditions; empty: none
         std::chrono::milliseconds await_timeout{30000};
         std::chrono::milliseconds poll_interval{200};
@@ -63,11 +61,11 @@ namespace exec
     {
         Succeeded,          // the outcome's End effects applied, observed ones seen, Post holds
         PreconditionFailed, // Pre did not hold: nothing was written or called
-        SkillFailed,        // Reply said not ok, naming an error of the skill or none
+        SkillFailed,        // the Call read the answer as a failure, naming an error of the skill or none
         TimedOut,           // an observed or derived effect did not show in time
         PostconditionFailed,
         Cancelled,          // halted before the call was sent
-        Failed,             // the host failed: the store, a script, the call, or a Reply naming what is not declared
+        Failed,             // the host failed: the store, the Call's evaluation, the call, or an outcome the capability does not declare
     };
 
     const char *toString(CallStatus status);
@@ -80,7 +78,7 @@ namespace exec
         std::string message;
         bool invoked = false;          // the call was sent (the device may have acted)
         std::string invocation;        // the call's IRI ($invocation)
-        nlohmann::json inputs;         // what Call returned
+        nlohmann::json inputs;         // what the Call sent
         nlohmann::json outputs;        // what the Operation answered
         std::vector<std::string> steps; // what was done, in order, for the log (and the journal, phase 8)
     };
@@ -96,10 +94,10 @@ namespace exec
         Journal *journal = nullptr;
     };
 
-    /// Run one call to its end: Pre, Start effects, the subjects' state, Call, invoke, Reply, the End effects of the
-    /// outcome Reply named (or none on a failure), awaiting the observed ones, Post. Blocks.
+    /// Run one call to its end: Pre, Start effects, the subjects' state, the Call's inputs, invoke, the Call's reading of
+    /// the answer, the End effects of the outcome its Condition selects (or none on a failure), awaiting the observed ones, Post. Blocks.
     /// `cancelled` is read before the call is sent; once it has been, the cycle goes on to write what the device
-    /// did (Reply and the End effects) and then stops.
+    /// did (its reading and the End effects) and then stops.
     CallResult runCall(const CallSpec &spec, CallHost host, const std::atomic<bool> *cancelled = nullptr);
 
     /// runCall on a thread of its own, so the tree keeps ticking while a skill runs. Halting it lets the thread

@@ -12,7 +12,8 @@ namespace exec
     {
         const std::string LAB = "https://smartproductionlab.aau.dk/";
         const std::string ONE_OF = LAB + "execution/OneOf/1/0";
-        const std::string TRANSLATION = LAB + "execution/Translation/1/0";
+        const std::string CALL = LAB + "execution/Call/1/0";
+        const std::string EFFECT_END = LAB + "execution/EffectSet/End/1/0";
         const std::string REALIZED_BY = "https://admin-shell.io/idta/CapabilityDescription/CapabilityRealizedBy/1/0";
 
         std::string semanticId(const nlohmann::json &element)
@@ -59,11 +60,45 @@ namespace exec
             throw std::runtime_error("not a reference: " + reference.dump());
         }
 
-        std::string blobText(const nlohmann::json &blob)
+        bool isSubjectReference(const nlohmann::json &keys)
         {
-            if (blob.value("modelType", "") != "Blob" || !blob.contains("value"))
-                throw std::runtime_error(blob.value("idShort", "?") + " is not a Blob with a value");
-            return bt_utils::base64Decode(blob["value"].get<std::string>());
+            return keys.size() >= 2 && keys[keys.size() - 2].value("value", "") == "Subjects";
+        }
+
+        /// Collect the ModelReferences of `element` that name an element of an AAS and are read as operands (not a
+        /// Subjects item, not an Operation's variable, not an IRI): a ValueReference, the second of an Argument.
+        void operandReferences(const nlohmann::json &element, std::vector<nlohmann::json> &out)
+        {
+            static const std::set<std::string> NOT_OPERANDS{"Variable", "Output", "ErrorCode", "Subject", "Rate"};
+            auto take = [&](const nlohmann::json &reference)
+            {
+                if (!reference.is_object() || reference.value("type", "") == "ExternalReference" || !reference.contains("keys"))
+                    return;
+                const auto &keys = reference["keys"];
+                if (keys.empty() || isSubjectReference(keys))
+                    return;
+                if (keys.size() >= 2 && keys[keys.size() - 2].value("type", "") == "Operation")
+                    return;
+                out.push_back(keys);
+            };
+            for (const auto &c : children(element))
+            {
+                const std::string type = c.value("modelType", "");
+                if (type == "ReferenceElement")
+                {
+                    if (!NOT_OPERANDS.count(c.value("idShort", "")))
+                        take(c.value("value", nlohmann::json()));
+                }
+                else if (type == "RelationshipElement")
+                {
+                    // an Argument whose first is a subject takes the subject's state, not its second
+                    const auto &first = c.value("first", nlohmann::json::object());
+                    if (!(first.contains("keys") && isSubjectReference(first["keys"])))
+                        take(c.value("second", nlohmann::json()));
+                }
+                else
+                    operandReferences(c, out);
+            }
         }
 
         /// The first Operation under `element` (breadth first) and its idShort path below it.
@@ -104,15 +139,17 @@ namespace exec
                 return text == "true" || text == "1";
             if (type == "xs:double" || type == "xs:float" || type == "xs:decimal")
                 return std::stod(text);
-            if (type.find("nt") != std::string::npos || type == "xs:long" || type == "xs:short" || type == "xs:byte")
-                return std::stoll(text);
+            // Every XSD integer type: xs:int, xs:integer, xs:long, xs:short, xs:byte and their (non)negative/unsigned kin.
+            for (const char *integral : {"nt", "ong", "hort", "yte"})
+                if (type.find(integral) != std::string::npos)
+                    return std::stoll(text);
             return text;
         }
     } // namespace
 
-    std::string translationHash(const std::string &call_script, const std::string &reply_script)
+    std::string callHash(const nlohmann::json &call)
     {
-        return bt_utils::sha256Hex(call_script + std::string(1, '\0') + reply_script);
+        return bt_utils::sha256Hex(call.dump());
     }
 
     nlohmann::json resolveElement(const SubmodelSource &submodels, const nlohmann::json &reference)
@@ -181,7 +218,8 @@ namespace exec
             throw std::runtime_error(out.container + " has no CapabilityRelations");
 
         const nlohmann::json *realized_by = nullptr;
-        const nlohmann::json *translation = nullptr;
+        const nlohmann::json *call = nullptr;
+        const nlohmann::json *effects = nullptr;
         for (const auto &c : children(*relations))
         {
             if (semanticId(c) == REALIZED_BY || c.value("idShort", "").rfind("RealizedBy", 0) == 0)
@@ -190,25 +228,28 @@ namespace exec
                     throw std::runtime_error(out.container + " is realized by more than one skill");
                 realized_by = &c;
             }
-            if (semanticId(c) == TRANSLATION || c.value("idShort", "") == "Translation")
-                translation = &c;
+            if (semanticId(c) == CALL || c.value("idShort", "") == "Call")
+                call = &c;
             if (c.value("idShort", "") == "Subjects")
                 for (const auto &subject : children(c))
                     out.subjects.push_back(subject.value("value", nlohmann::json()));
             if (c.value("idShort", "") == "EffectSet")
+            {
                 findOutcomes(c, out.outcomes);
+                effects = &c;
+            }
         }
         if (!realized_by)
             throw std::runtime_error(out.container + " is realized by no skill (RealizedBy)");
-        if (!translation)
-            throw std::runtime_error(out.container + " has no Translation");
-        const auto *call = child(*translation, "Call");
-        const auto *reply = child(*translation, "Reply");
-        if (!call || !reply)
-            throw std::runtime_error(out.container + "'s Translation lacks Call or Reply");
-        out.call_script = blobText(*call);
-        out.reply_script = blobText(*reply);
-        out.translation_hash = translationHash(out.call_script, out.reply_script);
+        if (!call)
+            throw std::runtime_error(out.container + " has no Call");
+        auto model = std::make_shared<CallModel>();
+        model->call = *call;
+        out.call_hash = callHash(*call);
+        if (effects)
+            for (const auto &section : children(*effects))
+                if (semanticId(section) == EFFECT_END || section.value("idShort", "") == "End")
+                    model->end = section;
 
         const auto skill_keys = keysOf(realized_by->at("second"));
         const auto skill = resolveElement(submodels, skill_keys);
@@ -223,9 +264,43 @@ namespace exec
         const auto skills = submodels(skills_submodel); // child() points into it: keep it alive
         if (const auto *errors = child(skills, "Errors"))
             for (const auto &error : children(*errors))
-                out.errors.insert(error.value("idShort", ""));
+            {
+                const auto code = valueOnly(error);
+                if (code.is_number_integer())
+                    out.errors.emplace(code.get<long long>(), error.value("idShort", ""));
+            }
+        model->errors = out.errors;
 
-        out.translation = std::make_shared<lua_host::Translation>(out.call_script, out.reply_script);
+        // the AAS elements the operands reference, resolved once: the Call's must resolve, the End terms' may not
+        std::vector<nlohmann::json> references;
+        operandReferences(*call, references);
+        for (const auto &keys : references)
+        {
+            try
+            {
+                model->elements[keys.dump()] = valueOnly(resolveElement(submodels, keys));
+            }
+            catch (const std::exception &e)
+            {
+                throw std::runtime_error(out.container + "'s Call references " + keysText(keys) + ": " + e.what());
+            }
+        }
+        references.clear();
+        operandReferences(model->end, references);
+        for (const auto &keys : references)
+        {
+            if (model->elements.contains(keys.dump()))
+                continue;
+            try
+            {
+                model->elements[keys.dump()] = valueOnly(resolveElement(submodels, keys));
+            }
+            catch (const std::exception &)
+            {
+                // an operand of an End effect that is not read: the evaluator takes it as unknown
+            }
+        }
+        out.call = std::move(model);
         return out;
     }
 
