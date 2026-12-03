@@ -220,7 +220,7 @@ namespace exec
                 {
                     // write-ahead: a call the journal cannot record is not made
                     JournalSent sent{result_.invocation, spec_.unit, host_.writer, spec_.capability,
-                                     spec_.operation.submodel_id + "#" + spec_.operation.id_short_path, {}, result_.inputs};
+                                     spec_.operation.submodel_id + "#" + idShortPath(spec_.operation.id_short_path), {}, result_.inputs};
                     for (const auto &subject : spec_.subjects)
                         sent.subjects.push_back(subject.id.value);
                     try

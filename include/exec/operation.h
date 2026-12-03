@@ -19,6 +19,12 @@ namespace exec
         std::string id_short_path;
     };
 
+    /// An idShort path as the AAS API writes it (IDTA-01002 `IdShortPath`, `PathItem`): idShorts joined by "." and an
+    /// item of a SubmodelElementList as "[n]". From "/" or "." separated parts, a part of digits being a list item:
+    /// "Steps/0/Value" -> "Steps[0].Value". This is also the path of an element's identity, <submodel id>#<idShortPath>,
+    /// as the state store and the journal name it (aas-model's execution model, section 13).
+    std::string idShortPath(const std::string &path);
+
     /// The call did not reach the Operation, was refused, or answered what cannot be read.
     class InvokeError : public std::runtime_error
     {

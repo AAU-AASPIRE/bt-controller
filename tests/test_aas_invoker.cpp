@@ -26,6 +26,15 @@ namespace
             {"value":{"idShort":"Weight","modelType":"Property","valueType":"xs:double"}}]})");
 }
 
+TEST(IdShortPath, AsTheAasApiWritesIt)
+{
+    EXPECT_EQ(exec::idShortPath("Dispensing/Start/Start"), "Dispensing.Start.Start");
+    EXPECT_EQ(exec::idShortPath("Steps/0/Value"), "Steps[0].Value");
+    EXPECT_EQ(exec::idShortPath("Steps[0].Value"), "Steps[0].Value");
+    EXPECT_EQ(exec::idShortPath("Matrix/1/2"), "Matrix[1][2]");
+    EXPECT_EQ(exec::idShortPath("/Nameplate/"), "Nameplate");
+}
+
 TEST(Invocation, EachInputIsItsVariableTypedAsDeclared)
 {
     const auto request = exec::buildInvocation(DISPENSING, {{"Volume", 2.0}, {"Count", 3}, {"Uuid", "7f3a"}},

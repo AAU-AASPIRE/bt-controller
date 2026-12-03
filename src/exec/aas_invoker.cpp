@@ -147,6 +147,30 @@ namespace exec
         return outputs;
     }
 
+    std::string idShortPath(const std::string &path)
+    {
+        std::string out, part;
+        const auto flush = [&]
+        {
+            if (part.empty())
+                return;
+            const bool index = part.find_first_not_of("0123456789") == std::string::npos;
+            out += index ? "[" + part + "]" : (out.empty() ? part : "." + part);
+            part.clear();
+        };
+        for (const char c : path)
+        {
+            if (c == '/' || c == '.')
+                flush();
+            else if (c == '[' || c == ']')
+                flush(); // an index already bracketed: its digits are a part of their own
+            else
+                part += c;
+        }
+        flush();
+        return out;
+    }
+
     AasInvoker::AasInvoker(std::string aas_server_url, std::chrono::seconds call_timeout)
         : base_url_(std::move(aas_server_url)), call_timeout_(call_timeout)
     {
@@ -156,9 +180,8 @@ namespace exec
 
     std::string AasInvoker::elementUrl(const OperationRef &operation) const
     {
-        std::string path = operation.id_short_path;
-        std::replace(path.begin(), path.end(), '/', '.');
-        return base_url_ + "/submodels/" + bt_utils::base64urlEncode(operation.submodel_id) + "/submodel-elements/" + path;
+        return base_url_ + "/submodels/" + bt_utils::base64urlEncode(operation.submodel_id) + "/submodel-elements/" +
+               idShortPath(operation.id_short_path);
     }
 
     nlohmann::json AasInvoker::declaration(const OperationRef &operation)
