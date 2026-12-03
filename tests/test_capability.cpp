@@ -61,6 +61,8 @@ TEST(Capability, ResolvesFillingFromTheModulesAas)
     EXPECT_EQ(resolved.call->errors, resolved.errors);
     EXPECT_EQ(resolved.call_hash, exec::callHash(resolved.call->call));
     EXPECT_EQ(resolved.call_hash.size(), 64u);
+    // what the planner pins in the tree (pddl-planner's execution.skill.call_hash, the same dump of the Call)
+    EXPECT_EQ(resolved.call_hash, "041502ba4149202d93eb69c944cec6633749d08ff002efd8ecd6785c9fc4d75a");
 
     // the Call evaluates as aas-model's test expects
     const json rim = {{"https://smartproductionlab.aau.dk/semantics/RimHeight", 35.0}};
