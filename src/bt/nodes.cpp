@@ -3,6 +3,10 @@
 #include "bt/bt_log.h"
 #include "utils.h"
 
+#include <ctime>
+#include <iomanip>
+#include <sstream>
+
 namespace bt_nodes
 {
     namespace
@@ -29,6 +33,28 @@ namespace bt_nodes
         {
             auto text = node.getInput<std::string>("bindings");
             return resolveBindings(text ? text.value() : "", *node.config().blackboard);
+        }
+
+        std::string utcNow()
+        {
+            const std::time_t t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+            std::tm tm{};
+            gmtime_r(&t, &tm);
+            std::ostringstream out;
+            out << std::put_time(&tm, "%Y-%m-%dT%H:%M:%SZ");
+            return out.str();
+        }
+
+        void putJson(BT::Blackboard &blackboard, const std::string &key, const nlohmann::json &value)
+        {
+            if (value.is_boolean())
+                blackboard.set(key, value.get<bool>());
+            else if (value.is_number())
+                blackboard.set(key, value.get<double>());
+            else if (value.is_string())
+                blackboard.set(key, value.get<std::string>());
+            else
+                blackboard.set(key, value.dump());
         }
 
         void putOnBlackboard(BT::Blackboard &blackboard, const std::string &key, const state::Term &term)
@@ -59,16 +85,22 @@ namespace bt_nodes
                 throw BT::RuntimeError("a binding without '=': " + pair);
             const std::string name = trim(pair.substr(0, eq));
             const std::string value = trim(pair.substr(eq + 1));
-            std::string iri = value;
+            state::Term term = state::Term::iri(value);
             if (value.size() > 2 && value.front() == '{' && value.back() == '}')
             {
                 const std::string key = value.substr(1, value.size() - 2);
                 auto entry = blackboard.getAnyLocked(key);
                 if (!entry || entry->empty())
                     throw BT::RuntimeError("the blackboard has no " + key + " for $" + name);
-                iri = entry->cast<std::string>();
+                // a number or a boolean (a call's output) binds as a literal; text as an IRI (a unit, a subject)
+                if (entry->isType<bool>())
+                    term = state::Term::literal(entry->cast<bool>());
+                else if (entry->isNumber())
+                    term = state::Term::literal(entry->cast<double>());
+                else
+                    term = state::Term::iri(entry->cast<std::string>());
             }
-            if (!bindings.emplace(name, state::Term::iri(iri)).second)
+            if (!bindings.emplace(name, term).second)
                 throw BT::RuntimeError("$" + name + " is bound twice");
         }
         return bindings;
@@ -162,7 +194,12 @@ namespace bt_nodes
     {
         try
         {
-            std::string update = state::bindQuery(required(*this, "update"), bindingsOf(*this));
+            auto bindings = bindingsOf(*this);
+            // the provenance an effect set writes with its values (spec 13): who wrote it, and when
+            bindings.emplace("writer", state::Term::literal(context_.writer));
+            bindings.emplace("time", state::Term{state::Term::Kind::Literal, utcNow(),
+                                                 "http://www.w3.org/2001/XMLSchema#dateTime", ""});
+            std::string update = state::bindQuery(required(*this, "update"), bindings);
             // the unit's answered calls are settled by its next write, in the same request (one transaction)
             if (context_.journal)
                 if (auto unit = config().blackboard->getAnyLocked("unit"); unit && !unit->empty())
@@ -239,6 +276,7 @@ namespace bt_nodes
         return {BT::InputPort<std::string>("capability"), BT::InputPort<std::string>("subjects"),
                 BT::InputPort<std::string>("call"),
                 BT::InputPort<std::string>("parameters", "", "the inputs the plan gives, a JSON object by idShort"),
+                BT::InputPort<std::string>("results", "", "a prefix: the answer's outputs and the invocation onto the blackboard"),
                 BT::OutputPort<std::string>("outcome"), BT::OutputPort<std::string>("error")};
     }
 
@@ -348,6 +386,14 @@ namespace bt_nodes
             return BT::NodeStatus::RUNNING;
         call_.reset();
         last_ = std::move(result);
+        if (auto prefix = getInput<std::string>("results"); prefix && !prefix.value().empty() && last_->invoked)
+        {
+            auto &blackboard = *config().blackboard;
+            if (last_->outputs.is_object())
+                for (const auto &[variable, value] : last_->outputs.items())
+                    putJson(blackboard, prefix.value() + variable, value);
+            blackboard.set(prefix.value() + "invocation", last_->invocation);
+        }
         setOutput("outcome", last_->outcome.value_or(""));
         setOutput("error", last_->error.value_or(""));
         if (last_->status == exec::CallStatus::Succeeded)

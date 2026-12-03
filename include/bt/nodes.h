@@ -17,8 +17,8 @@
 /// state store, calls as the cycle of D34, units minted by the instance (D35).
 ///
 /// Bindings (provisional, open question 5): a node's `bindings` port lists `name=value` pairs separated by `;`,
-/// each binding the query's `$name`. A value `{key}` is the IRI on the blackboard under `key`; any other value
-/// is an IRI as written. (Not JSON: BehaviorTree.CPP reads an attribute in braces as a blackboard pointer.)
+/// each binding the query's `$name`. A value `{key}` is what the blackboard holds under `key`: text as an IRI,
+/// a number or a boolean (a call's output) as a literal; any other value is an IRI as written. (Not JSON: BehaviorTree.CPP reads an attribute in braces as a blackboard pointer.)
 namespace bt_nodes
 {
     /// What the nodes run against; it outlives the trees built with it.
@@ -74,7 +74,9 @@ namespace bt_nodes
         NodeContext &context_;
     };
 
-    /// <Update update="..." bindings="..."/>: one compiled update outside a call (a unit's admission, D35).
+    /// <Update update="..." bindings="..."/>: one compiled update outside a call (a unit's admission, D35, an effect
+    /// set). Besides its bindings it binds `$writer` (bt:<instance>) and `$time` (now, xsd:dateTime) for the
+    /// provenance record the update writes, unless its bindings name them.
     class Update : public BT::SyncActionNode
     {
     public:
@@ -113,7 +115,9 @@ namespace bt_nodes
     /// be the hash of the Call the planner checked (callHash). `subjects` lists the capability's Subjects in order, each
     /// {"id": IRI} or {"key": blackboard key}, with "value" (a constant) or "element" (ModelReference keys, read once
     /// from the AAS) for what the subject is bound to. The call runs on a thread of its own; SUCCESS with the outcome
-    /// on `outcome`, FAILURE otherwise, a skill's error on `error`.
+    /// on `outcome`, FAILURE otherwise, a skill's error on `error`. With `results="<prefix>"`, once the call was made,
+    /// each output of the answer is put on the blackboard as `<prefix><idShort>` and the call's IRI as
+    /// `<prefix>invocation`, for the effects the tree writes after it (`FillWeight := Weight`) and their provenance.
     class Skill : public BT::StatefulActionNode
     {
     public:

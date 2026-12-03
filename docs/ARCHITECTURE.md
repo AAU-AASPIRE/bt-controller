@@ -47,16 +47,17 @@ The state store is `STATE_STORE_URL`.
 ## Nodes (`include/bt/nodes.h`)
 
 Queries name their subjects as pre-bound variables, `$name`, so each is valid SPARQL alone; a node's `bindings` lists
-`name=value` pairs separated by `;`, `{key}` an IRI on the blackboard, anything else an IRI.
+`name=value` pairs separated by `;`, `{key}` what the blackboard holds (text as an IRI, a number or a boolean as a literal),
+anything else an IRI.
 
 | Node | What it does |
 | --- | --- |
 | `MintUnit unit="{unit}"` | Mints the instance's unit, `urn:uuid:<uuid>` (D35) |
 | `Predicate query bindings` | SUCCESS when the ASK holds; FAILURE when not, or when the store cannot answer |
 | `Bind query bindings` | The first row of a SELECT onto the blackboard, by column; FAILURE without a row |
-| `Update update bindings` | One update: an effect phase, a unit's admission |
+| `Update update bindings` | One update: an effect phase, a unit's admission; it also binds `$writer` and `$time` for the provenance record |
 | `AwaitQuery query bindings timeout_ms poll_ms` | RUNNING until the ASK holds (SUCCESS) or the timeout (FAILURE): an effect on an observed or derived variable (D36) |
-| `Skill capability subjects call outcome error` | Runs the capability: its subjects bound, its state read, the Call's inputs evaluated, the Operation invoked, the answer read by the Call, on a thread of its own; the outcome on `outcome`, a skill's error on `error` |
+| `Skill capability subjects call outcome error` | Runs the capability: its subjects bound, its state read, the Call's inputs evaluated, the Operation invoked, the answer read by the Call, on a thread of its own; the outcome on `outcome`, a skill's error on `error`; with `results="<prefix>"` each output of the answer on `<prefix><idShort>` and the call's IRI on `<prefix>invocation` |
 
 A `Skill`'s `subjects` is a JSON array in the order of the capability's Subjects: `{"id": IRI}` or
 `{"key": blackboard key}`, with `"value"` (a constant from planning) or `"element"` (ModelReference keys, read once from

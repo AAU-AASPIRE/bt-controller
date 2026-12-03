@@ -158,6 +158,37 @@ TEST(Bindings, ResolveFromTheBlackboardOrAsWritten)
     EXPECT_THROW(resolveBindings("a=urn:x;a=urn:y", *blackboard), BT::RuntimeError);
 }
 
+TEST(Bindings, ANumberOrABooleanOnTheBlackboardIsALiteral)
+{
+    auto blackboard = BT::Blackboard::create();
+    blackboard->set("weight", 2.02);
+    blackboard->set("ok", true);
+    const auto bindings = resolveBindings("w={weight};ok={ok}", *blackboard);
+    EXPECT_EQ(bindings.at("w"), Term::literal(2.02));
+    EXPECT_EQ(bindings.at("ok"), Term::literal(true));
+}
+
+TEST_F(Fixture, TheAnswerIsOnTheBlackboardForTheEffectsAndTheirProvenance)
+{
+    const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
+        <MintUnit unit="{unit}"/>
+        <Bind query="SELECT ?station WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
+        <Skill )" + SKILL + R"( outcome="{outcome}" error="{error}" results="fill_"/>
+        <Update update="INSERT DATA { $unit &lt;urn:p#weight&gt; $weight . &lt;urn:r&gt; &lt;urn:p#source&gt; $invocation ; &lt;urn:p#writer&gt; $writer ; &lt;urn:p#time&gt; $time }"
+                bindings="unit={unit};weight={fill_Weight};invocation={fill_invocation}"/>
+    </Sequence></BehaviorTree></root>)";
+    auto t = factory.createTreeFromText(xml);
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(t.rootBlackboard()->get<double>("fill_Weight"), 2.0);
+    const auto invocation = t.rootBlackboard()->get<std::string>("fill_invocation");
+    EXPECT_EQ(invocation.rfind("urn:uuid:", 0), 0u);
+    const auto &update = store.log.back();
+    EXPECT_NE(update.find("<urn:p#weight> \"2\"^^<http://www.w3.org/2001/XMLSchema#double>"), std::string::npos) << update;
+    EXPECT_NE(update.find("<urn:p#source> <" + invocation + ">"), std::string::npos) << update;
+    EXPECT_NE(update.find("<urn:p#writer> \"bt:test\"^^"), std::string::npos) << update;
+    EXPECT_NE(update.find("^^<http://www.w3.org/2001/XMLSchema#dateTime>"), std::string::npos) << update;
+}
+
 TEST_F(Fixture, AUnitIsMintedAdmittedAndCarriedThroughACall)
 {
     auto t = factory.createTreeFromText(TREE);
