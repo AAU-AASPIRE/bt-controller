@@ -359,9 +359,11 @@ namespace bt_nodes
                                          " ?property ?value } }"});
         }
         spec.call = capability_->call;
-        if (auto given = getInput<std::string>("parameters"); given && !given.value().empty())
+        // The plan's inputs as written: getInput would read the object's braces as the name of a blackboard entry
+        const auto &ports = config().input_ports;
+        if (const auto given = ports.find("parameters"); given != ports.end() && !given->second.empty())
         {
-            spec.parameters = nlohmann::json::parse(given.value(), nullptr, false);
+            spec.parameters = nlohmann::json::parse(given->second, nullptr, false);
             if (!spec.parameters.is_object())
                 throw BT::RuntimeError(name() + ": parameters is not a JSON object");
         }

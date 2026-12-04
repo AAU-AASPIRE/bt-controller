@@ -211,6 +211,16 @@ TEST_F(Fixture, AUnitIsMintedAdmittedAndCarriedThroughACall)
     EXPECT_EQ(resolver.reads, 1);
 }
 
+TEST_F(Fixture, TheInputsThePlanGivesAreSentAsGiven)
+{
+    // A JSON object as a port's value: BT.CPP would read {...} as a blackboard entry's name, the Skill reads it as written
+    auto t = factory.createTreeFromText(tree(SKILL + R"( parameters='{"Volume":3.0}')"));
+    prepare(t);
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    ASSERT_EQ(calls.size(), 1u);
+    EXPECT_EQ(calls[0].at("Volume"), 3.0);
+}
+
 TEST_F(Fixture, TheTreeBranchesOnTheOutcome)
 {
     invoker.answer = [](const json &) { return json{{"Weight", 2.5}}; };
