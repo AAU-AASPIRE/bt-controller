@@ -379,6 +379,23 @@ TEST(CallOutcome, InAndNotInTakeARangeOrASet)
     EXPECT_EQ(in_set("urn:a", "urn:a"), "Member") << "a single value is a set of one";
 }
 
+TEST(CallOutcome, LtAndGtTakeARangeAsBelowItsMinAndAboveItsMax)
+{
+    const auto classify = [](double v)
+    {
+        const auto in = [](const std::string &op, const std::string &name)
+        { return outcome(name, {relation(OM + op, fluent(0, MEANING), valueReference(subject(1)))}); };
+        const auto m = model(call({}), end({oneOf({in("set1#in", "InTolerance"), in("relation1#lt", "Underfilled"),
+                                                   in("relation1#gt", "OutOfTolerance")})}));
+        const json subjects = json::array({subjectState("a", {{MEANING, v}}), subjectState("r", {}, json{{"min", 1.9}, {"max", 2.1}})});
+        return decide(*m, json::object(), subjects);
+    };
+    EXPECT_EQ(classify(1.8), "Underfilled");
+    EXPECT_EQ(classify(1.9), "InTolerance");
+    EXPECT_EQ(classify(2.1), "InTolerance");
+    EXPECT_EQ(classify(2.2), "OutOfTolerance");
+}
+
 TEST(CallOutcome, AssignedValuesAreAFormulaAnIriAnOutputOrAValueAndUnknownOnesAreSkipped)
 {
     const std::string other = SEMANTICS + "Other";

@@ -637,6 +637,12 @@ namespace exec
                         inside = left == right; // a set of one
                     return op == "in" ? inside : !inside;
                 }
+                if ((op == "lt" || op == "gt") && right.is_object() && right.contains("min") && right.contains("max"))
+                {
+                    // Draft 13: below a Range's min (an underfilled unit), above its max.
+                    const double v = number(left, "the left of " + op);
+                    return op == "lt" ? v < number(right["min"], "a Range's min") : v > number(right["max"], "a Range's max");
+                }
                 return compare(op, left, right);
             }
         };
