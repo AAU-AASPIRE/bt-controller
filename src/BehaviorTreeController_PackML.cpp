@@ -118,7 +118,8 @@ void BehaviorTreeController::Suspend() { suspend_command_ = true; }
 void BehaviorTreeController::Unsuspend() { unsuspend_command_ = true; }
 
 void BehaviorTreeController::Start(const std::string &process_id, std::optional<std::size_t> quantity,
-                                   std::optional<std::size_t> instances)
+                                   std::optional<std::size_t> instances, std::optional<std::string> task_kind,
+                                   std::optional<std::string> batch)
 {
     {
         std::lock_guard<std::mutex> lk(process_aas_id_mutex_);
@@ -126,6 +127,8 @@ void BehaviorTreeController::Start(const std::string &process_id, std::optional<
         requested_ = {};
         requested_.quantity = quantity.value_or(1);
         requested_.instances = instances.value_or(app_params_.instances);
+        requested_task_kind_ = task_kind.value_or(app_params_.task_kind);
+        requested_batch_ = batch.value_or("");
     }
     start_command_ = true;
 }
@@ -153,12 +156,14 @@ void BehaviorTreeController::Starting()
     std::cout << "====== Starting ======" << std::endl;
     current_packml_state_ = PackML::State::STARTING;
 
-    std::string pid;
+    std::string pid, task_kind, batch_id;
     bt_run::BatchOptions options;
     {
         std::lock_guard<std::mutex> lk(process_aas_id_mutex_);
         pid = process_aas_id_;
         options = requested_;
+        task_kind = requested_task_kind_.empty() ? app_params_.task_kind : requested_task_kind_;
+        batch_id = requested_batch_;
     }
     stop_command_ = reset_command_ = abort_command_ = false;
     if (pid.empty() || options.instances == 0 || options.quantity == 0 || !setupEquipmentAndNodes(pid) ||
@@ -195,6 +200,8 @@ void BehaviorTreeController::Starting()
     batch_ = std::make_unique<bt_run::Batch>([this](BT::Blackboard::Ptr bb) { return makeInstance(std::move(bb)); },
                                              options, pid);
     metrics_.begin("", pid, app_params_.controller_id, options);
+    task_traces_.clear();
+    tracer_->setRun({pid, metrics_.runId(), task_kind, nodes_->writer, batch_id});
     batch_->on_admitted = [this, pid](const bt_run::UnitRecord &unit, BT::Tree &tree)
     {
         try
@@ -206,6 +213,8 @@ void BehaviorTreeController::Starting()
             std::cerr << "The journal did not record unit " << unit.unit << ": " << e.what() << std::endl;
         }
         metrics_.unitAdmitted(unit, tree);
+        if (auto found = task_traces_.find(unit.unit); found != task_traces_.end())
+            found->second->begin();
         if (unit.slot == 0)
         {
             bt_publisher_.reset();
@@ -224,6 +233,11 @@ void BehaviorTreeController::Starting()
         if (unit.slot == 0)
             bt_publisher_.reset(); // before its tree goes
         metrics_.unitEnded(unit, tree);
+        if (auto found = task_traces_.find(unit.unit); found != task_traces_.end())
+        {
+            found->second->end(unit.status == BT::NodeStatus::SUCCESS ? "succeeded" : "failed");
+            task_traces_.erase(found);
+        }
         try
         {
             journal_->unitEnded(unit.unit, BT::toStr(unit.status));
@@ -307,6 +321,7 @@ void BehaviorTreeController::Stopping()
     current_packml_state_ = PackML::State::STOPPING;
     if (batch_)
         batch_->halt();
+    endTaskTraces("halted");
     current_packml_state_ = PackML::State::STOPPED;
     std::cout << "State: " << PackML::stateToString(PackML::State::STOPPED) << std::endl;
 }
@@ -316,6 +331,7 @@ void BehaviorTreeController::Aborting()
     current_packml_state_ = PackML::State::ABORTING;
     if (batch_)
         batch_->halt();
+    endTaskTraces("halted");
     current_packml_state_ = PackML::State::ABORTED;
     std::cout << "State: " << PackML::stateToString(PackML::State::ABORTED) << std::endl;
 }

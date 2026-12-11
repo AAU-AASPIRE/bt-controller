@@ -72,6 +72,14 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
 
 BT::Tree BehaviorTreeController::makeInstance(BT::Blackboard::Ptr blackboard)
 {
+    // the unit's trace (D48), for the nodes to record into; begun when the unit is admitted
+    if (tracer_ && tracer_->enabled())
+        if (auto unit = blackboard->getAnyLocked("unit"); unit && !unit->empty())
+        {
+            auto task = std::make_shared<trace::TaskTrace>(*tracer_, unit->cast<std::string>());
+            blackboard->set(bt_nodes::TRACE_KEY, task);
+            task_traces_[task->task()] = task;
+        }
     auto tree = bt_factory_->createTreeFromText(tree_xml_, std::move(blackboard));
     // Every Skill checked against its capability (read once per run, then cached).
     tree.applyVisitor([](BT::TreeNode *node)

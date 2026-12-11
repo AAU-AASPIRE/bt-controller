@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <chrono>
+#include <map>
 #include <unordered_map>
 
 #include <behaviortree_cpp/bt_factory.h>
@@ -12,6 +13,7 @@
 #include "bt/batch.h"
 #include "bt/run_metrics.h"
 #include "controller_config.h"
+#include "trace/trace.h"
 
 #include <nlohmann/json.hpp>
 #include "utils.h"
@@ -57,8 +59,11 @@ public:
     void Reset();
     /// Start a batch of the process: `quantity` units, at most `instances` at once (defaults: 1 and the configured
     /// instances, BT_INSTANCES).
+    /// `task_kind` (ISA-95's operation type: production, maintenance, ...) and `batch` (the Batch AAS id) are the
+    /// trace's (D48); the kind defaults to the configured BT_TASK_KIND.
     void Start(const std::string &process_id, std::optional<std::size_t> quantity = std::nullopt,
-               std::optional<std::size_t> instances = std::nullopt);
+               std::optional<std::size_t> instances = std::nullopt, std::optional<std::string> task_kind = std::nullopt,
+               std::optional<std::string> batch = std::nullopt);
     void Hold();
     void Unhold();
     void Suspend();
@@ -79,6 +84,10 @@ private:
     std::unique_ptr<exec::StoreJournal> journal_; // plan 4.9: units and calls, in the state store
     nlohmann::json in_question_ = nlohmann::json::object(); // what the journal held from earlier runs at Start
     std::unique_ptr<bt_nodes::NodeContext> nodes_;
+    // The execution trace (D48): the sink, the run's tags, and each running unit's trace
+    std::unique_ptr<trace::Tracer> tracer_;
+    std::map<std::string, std::shared_ptr<trace::TaskTrace>> task_traces_;
+    void endTaskTraces(const std::string &result); // the units a Stop or Abort halted
 
     // BT infrastructure owned by controller.
     std::unique_ptr<ControllerRestApi> rest_api_;
@@ -95,6 +104,7 @@ private:
     // What Start asked for
     std::string process_aas_id_;
     bt_run::BatchOptions requested_;
+    std::string requested_task_kind_, requested_batch_;
     std::mutex process_aas_id_mutex_;
 
     std::atomic<PackML::State> current_packml_state_; // read by the REST thread

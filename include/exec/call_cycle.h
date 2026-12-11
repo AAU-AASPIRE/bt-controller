@@ -4,11 +4,13 @@
 #include "exec/operation.h"
 #include "exec/call.h"
 #include "state/state_store.h"
+#include "trace/trace.h"
 
 #include <nlohmann/json.hpp>
 
 #include <atomic>
 #include <chrono>
+#include <functional>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -82,6 +84,8 @@ namespace exec
         nlohmann::json inputs;         // what the Call sent
         nlohmann::json outputs;        // what the Operation answered
         std::vector<std::string> steps; // what was done, in order, for the log (and the journal, phase 8)
+        std::vector<trace::PhaseRecord> phases; // the cycle's phases as they ran, for the trace (D48)
+        std::vector<trace::CheckRecord> checks; // its Pre, Post and awaits, a false one with its evidence
     };
 
     /// Who runs the call: the store, the invoker, and the host's own bindings: `$invocation` (an IRI minted per
@@ -93,6 +97,8 @@ namespace exec
         std::string writer;
         /// When given: the call is recorded as sent before it is made (and not made if that fails), and its answer after.
         Journal *journal = nullptr;
+        /// When given: what the store holds of a false check's subjects (trace::collectEvidence), read at once (D48).
+        std::function<nlohmann::json(const state::Bindings &)> evidence;
     };
 
     /// Run one call to its end: Pre, Start effects, the subjects' state, the Call's inputs, invoke, the Call's reading of

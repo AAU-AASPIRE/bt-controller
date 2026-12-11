@@ -27,6 +27,13 @@ void BehaviorTreeController::writeRunMetrics(BT::NodeStatus final_status)
     }
 }
 
+void BehaviorTreeController::endTaskTraces(const std::string &result)
+{
+    for (auto &[unit, task] : task_traces_)
+        task->end(result);
+    task_traces_.clear();
+}
+
 void BehaviorTreeController::updateStatus()
 {
     nlohmann::json status = nlohmann::json::object();
@@ -39,6 +46,8 @@ void BehaviorTreeController::updateStatus()
                            {"failed", batch_->failed()}};
     if (!in_question_.empty())
         status["in_question"] = in_question_;
+    if (tracer_ && tracer_->enabled())
+        status["trace"] = tracer_->status();
     std::lock_guard<std::mutex> lock(status_mutex_);
     status_ = std::move(status);
 }

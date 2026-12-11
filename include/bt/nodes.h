@@ -4,6 +4,7 @@
 #include "exec/capability.h"
 #include "exec/journal.h"
 #include "state/state_store.h"
+#include "trace/trace.h"
 
 #include <behaviortree_cpp/bt_factory.h>
 
@@ -31,12 +32,21 @@ namespace bt_nodes
         std::string writer; // bt:<instance>
         /// The graph of the current state (spec 13): where a subject's state is read for the Call.
         std::string state_graph = "https://smartproductionlab.aau.dk/state";
+        /// When given: the nodes record the trace (D48) of the task whose TaskTrace the blackboard holds under
+        /// TRACE_KEY; checks that are false read their evidence from the store.
+        trace::Tracer *tracer = nullptr;
     };
+
+    /// The blackboard entry holding an instance's std::shared_ptr<trace::TaskTrace>.
+    inline constexpr const char *TRACE_KEY = "trace_task";
+
+    /// The instance's trace, or null when there is none (no tracer, or a tree built without one).
+    std::shared_ptr<trace::TaskTrace> taskTrace(const BT::TreeNode &node);
 
     /// Parse a `bindings` port and resolve it against the blackboard.
     state::Bindings resolveBindings(const std::string &text, const BT::Blackboard &blackboard);
 
-    /// Register MintUnit, Predicate, Bind, Update, AwaitQuery and Skill with the factory.
+    /// Register MintUnit, Predicate, Bind, Update, AwaitQuery, Skill and Step with the factory.
     void registerNodes(BT::BehaviorTreeFactory &factory, NodeContext &context);
 
     /// <MintUnit unit="{unit}"/>: a new unit IRI, urn:uuid:<uuid> (D35).
@@ -48,8 +58,11 @@ namespace bt_nodes
         BT::NodeStatus tick() override;
     };
 
-    /// <Predicate query="ASK ..." bindings="..."/>: SUCCESS when the ASK holds; FAILURE when it does not, or the
-    /// store cannot answer (unknown is not true).
+    /// <Predicate query="ASK ..." bindings="..." check="Pre"/>: SUCCESS when the ASK holds; FAILURE when it does not, or the
+    /// store cannot answer (unknown is not true). Traced as a check of kind `check` (by default the node's name when it
+    /// is Pre, Invariant, Post, Guard or Until, else Condition): the first evaluation of an episode, and every change of
+    /// its result while it is ticked again within a second (an Invariant under a ReactiveSequence), each with the polls
+    /// since the last record.
     class Predicate : public BT::ConditionNode
     {
     public:
@@ -59,6 +72,10 @@ namespace bt_nodes
 
     private:
         NodeContext &context_;
+        std::optional<bool> last_; // the result of this episode's last evaluation
+        long long polls_ = 0;      // evaluations since the last record
+        trace::Clock::time_point last_time_;
+        static constexpr std::chrono::seconds EPISODE_GAP{1};
     };
 
     /// <Bind query="SELECT ..." bindings="..."/>: writes each column of the first row to the blackboard under the
@@ -88,8 +105,10 @@ namespace bt_nodes
         NodeContext &context_;
     };
 
-    /// <AwaitQuery query="ASK ..." bindings="..." timeout_ms="30000" poll_ms="200"/>: RUNNING until the ASK holds
-    /// (SUCCESS) or the timeout passes (FAILURE): an effect on an observed or derived variable the store must show (D36).
+    /// <AwaitQuery query="ASK ..." bindings="..." timeout_ms="30000" poll_ms="200" phase="await" check="Await"/>:
+    /// RUNNING until the ASK holds (SUCCESS) or the timeout passes (FAILURE): an effect on an observed or derived
+    /// variable the store must show (D36), or a condition waited for (an Occupying's wait for its resource: phase
+    /// cond-wait, check Pre). Traced as one phase and one check episode with its polls; a timeout with its evidence.
     class AwaitQuery : public BT::StatefulActionNode
     {
     public:
@@ -97,14 +116,17 @@ namespace bt_nodes
         static BT::PortsList providedPorts();
         BT::NodeStatus onStart() override;
         BT::NodeStatus onRunning() override;
-        void onHalted() override {}
+        void onHalted() override;
 
     private:
         NodeContext &context_;
         std::string query_;
         std::chrono::steady_clock::time_point deadline_, next_poll_;
         std::chrono::milliseconds poll_{200};
+        state::Bindings bindings_;
+        trace::CheckRecord record_;
         BT::NodeStatus poll();
+        void traced(bool result, bool halted = false);
     };
 
     /// <Skill capability='[ModelReference keys]' subjects='[...]' call="<sha256>" outcome="{outcome}"
@@ -143,5 +165,22 @@ namespace bt_nodes
         std::vector<SubjectBinding> subjects_;
         std::unique_ptr<exec::AsyncCall> call_;
         std::optional<exec::CallResult> last_;
+        void traced(const exec::CallResult &result);
+    };
+
+    /// <Step node="Filling_1" capability="Filling" resource="..." role="Filler"> child </Step>: a leaf of the process
+    /// graph (spec 17.1), the part of the tree that runs it: its span in the trace from its first tick to its end
+    /// (succeeded, failed, halted), with the outcome, error and invocation of the Skill under it. Its child's status
+    /// is its own. `node` defaults to the Step's name.
+    class Step : public BT::DecoratorNode
+    {
+    public:
+        Step(const std::string &name, const BT::NodeConfig &config);
+        static BT::PortsList providedPorts();
+        BT::NodeStatus tick() override;
+        void halt() override;
+
+    private:
+        std::shared_ptr<trace::TaskTrace> trace_; // while the step runs
     };
 }

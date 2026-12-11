@@ -40,15 +40,26 @@ namespace exec
                     bind();
                     if (!spec_.pre.empty())
                     {
-                        if (!ask(spec_.pre))
+                        Timed timed(*this, "pre");
+                        if (!check("Pre", spec_.pre))
                             stop(CallStatus::PreconditionFailed, "Pre does not hold");
                         step("pre");
                     }
                     apply("start", spec_.start);
-                    const nlohmann::json subjects = readSubjects();
-                    call(subjects);
+                    nlohmann::json subjects;
+                    {
+                        Timed timed(*this, "call");
+                        subjects = readSubjects();
+                        subjects_ = subjects;
+                        inputs();
+                    }
+                    {
+                        Timed timed(*this, "invoke");
+                        call();
+                    }
                     CallReply reply;
                     std::optional<std::string> selected;
+                    Timed replying(*this, "reply");
                     try
                     {
                         reply = callReply(*spec_.call, result_.outputs);
@@ -60,6 +71,7 @@ namespace exec
                         stop(CallStatus::Failed, std::string("the Call cannot read the answer: ") + e.what());
                     }
                     step("reply");
+                    replying.done();
                     if (!reply.ok)
                     {
                         result_.error = reply.error;
@@ -83,22 +95,23 @@ namespace exec
                     }
                     if (!spec_.post.empty())
                     {
-                        if (!ask(spec_.post))
+                        Timed timed(*this, "post");
+                        if (!check("Post", spec_.post))
                             stop(CallStatus::PostconditionFailed, "Post does not hold");
                         step("post");
                     }
                     result_.status = CallStatus::Succeeded;
-                    return std::move(result_);
+                    return finish(std::move(result_));
                 }
                 catch (Stop &stopped)
                 {
-                    return std::move(stopped.result);
+                    return finish(std::move(stopped.result));
                 }
                 catch (const std::exception &e)
                 {
                     result_.status = CallStatus::Failed;
                     result_.message = e.what();
-                    return std::move(result_);
+                    return finish(std::move(result_));
                 }
             }
 
@@ -108,6 +121,76 @@ namespace exec
             const std::atomic<bool> *cancelled_;
             state::Bindings bindings_;
             CallResult result_;
+            // kept apart from result_, which a stop moves away: the phases end while the stop unwinds
+            std::vector<trace::PhaseRecord> phases_;
+            std::vector<trace::CheckRecord> checks_;
+
+            /// A phase of the cycle, from its construction to done() or its destruction (a stop unwinding).
+            class Timed
+            {
+            public:
+                Timed(Cycle &cycle, std::string phase) : cycle_(cycle), phase_(std::move(phase)), start_(trace::Clock::now()) {}
+                ~Timed() { done(); }
+                void done()
+                {
+                    if (!open_)
+                        return;
+                    open_ = false;
+                    cycle_.phases_.push_back({phase_, start_, trace::Clock::now()});
+                }
+
+            private:
+                Cycle &cycle_;
+                std::string phase_;
+                trace::Clock::time_point start_;
+                bool open_ = true;
+            };
+
+            CallResult finish(CallResult result)
+            {
+                result.phases = std::move(phases_);
+                result.checks = std::move(checks_);
+                return result;
+            }
+
+            nlohmann::json evidence()
+            {
+                if (!host_.evidence)
+                    return nullptr;
+                try
+                {
+                    return host_.evidence(bindings_);
+                }
+                catch (const std::exception &e)
+                {
+                    return nlohmann::json{{"error", e.what()}};
+                }
+            }
+
+            /// One evaluation of a condition, recorded; a false one with its evidence.
+            bool check(const std::string &kind, const std::string &query)
+            {
+                trace::CheckRecord record;
+                record.kind = kind;
+                record.query = state::bindQuery(query, bindings_);
+                record.start = trace::Clock::now();
+                try
+                {
+                    record.result = host_.store.ask(record.query);
+                }
+                catch (const std::exception &e)
+                {
+                    record.end = trace::Clock::now();
+                    record.error = e.what();
+                    checks_.push_back(std::move(record));
+                    throw;
+                }
+                record.end = trace::Clock::now();
+                if (!record.result)
+                    record.evidence = evidence();
+                checks_.push_back(std::move(record));
+                return checks_.back().result;
+            }
 
             bool isCancelled() const { return cancelled_ && cancelled_->load(); }
 
@@ -134,28 +217,57 @@ namespace exec
                         stop(CallStatus::Failed, "a subject is named " + name + ", which the host binds");
             }
 
-            bool ask(const std::string &query) { return host_.store.ask(state::bindQuery(query, bindings_)); }
-
             void write(const std::string &phase, const EffectPhase &effects)
             {
                 if (effects.update.empty())
                     return;
+                Timed timed(*this, phase + "-effects");
                 host_.store.update(state::bindQuery(effects.update, bindings_));
                 step(phase + " effects");
             }
 
             void await(const std::string &phase, const EffectPhase &effects)
             {
+                if (effects.awaits.empty())
+                    return;
+                Timed timed(*this, "await");
                 const auto deadline = std::chrono::steady_clock::now() + spec_.await_timeout;
                 for (const auto &query : effects.awaits)
                 {
-                    while (!ask(query))
+                    // one episode per awaited effect: its polls, and how it ended
+                    trace::CheckRecord record;
+                    record.kind = "Await";
+                    record.query = state::bindQuery(query, bindings_);
+                    record.start = trace::Clock::now();
+                    record.polls = 0;
+                    while (true)
                     {
+                        ++record.polls;
+                        try
+                        {
+                            record.result = host_.store.ask(record.query);
+                        }
+                        catch (const std::exception &e)
+                        {
+                            record.end = trace::Clock::now();
+                            record.error = e.what();
+                            checks_.push_back(std::move(record));
+                            throw;
+                        }
+                        if (record.result)
+                            break;
                         if (std::chrono::steady_clock::now() >= deadline)
+                        {
+                            record.end = trace::Clock::now();
+                            record.evidence = evidence();
+                            checks_.push_back(std::move(record));
                             stop(CallStatus::TimedOut, "an effect of " + phase + " did not show in the store within " +
                                                            std::to_string(spec_.await_timeout.count()) + " ms");
+                        }
                         std::this_thread::sleep_for(spec_.poll_interval);
                     }
+                    record.end = trace::Clock::now();
+                    checks_.push_back(std::move(record));
                 }
                 if (!effects.awaits.empty())
                     step(phase + " observed");
@@ -202,17 +314,23 @@ namespace exec
                 return subjects;
             }
 
-            void call(const nlohmann::json &subjects)
+            nlohmann::json subjects_;
+
+            void inputs()
             {
                 try
                 {
-                    result_.inputs = callInputs(*spec_.call, subjects, spec_.parameters);
+                    result_.inputs = callInputs(*spec_.call, subjects_, spec_.parameters);
                 }
                 catch (const std::exception &e)
                 {
                     stop(CallStatus::Failed, std::string("the Call cannot be made: ") + e.what());
                 }
                 step("call");
+            }
+
+            void call()
+            {
                 if (isCancelled())
                     stop(CallStatus::Cancelled, "halted before the call was sent");
                 result_.invocation = bindings_.at("invocation").value;

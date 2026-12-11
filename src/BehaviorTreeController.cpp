@@ -17,6 +17,7 @@
 #include "exec/journal.h"
 #include "exec/operation.h"
 #include "state/state_store.h"
+#include "trace/trace.h"
 #include "utils.h"
 
 #include <csignal>
@@ -54,6 +55,18 @@ BehaviorTreeController::BehaviorTreeController(int argc, char *argv[])
     nodes_->writer = "bt:" + app_params_.controller_id;
     journal_ = std::make_unique<exec::StoreJournal>(*state_store_);
     nodes_->journal = journal_.get();
+    std::shared_ptr<trace::Sink> sink;
+    if (!app_params_.trace_influx_url.empty())
+    {
+        trace::InfluxOptions options;
+        options.url = app_params_.trace_influx_url;
+        options.org = app_params_.trace_influx_org;
+        options.bucket = app_params_.trace_influx_bucket;
+        options.token = app_params_.trace_influx_token;
+        sink = std::make_shared<trace::InfluxSink>(std::move(options));
+    }
+    tracer_ = std::make_unique<trace::Tracer>(std::move(sink));
+    nodes_->tracer = tracer_.get();
 
     // REST API.
     {
@@ -74,6 +87,8 @@ BehaviorTreeController::~BehaviorTreeController()
     bt_publisher_.reset();
     if (batch_)
         batch_->halt();
+    endTaskTraces("halted");
+    batch_.reset();
 
     g_controller_instance = nullptr;
 }

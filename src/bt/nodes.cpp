@@ -5,6 +5,7 @@
 
 #include <ctime>
 #include <iomanip>
+#include <set>
 #include <sstream>
 
 namespace bt_nodes
@@ -69,6 +70,39 @@ namespace bt_nodes
         }
     } // namespace
 
+    std::shared_ptr<trace::TaskTrace> taskTrace(const BT::TreeNode &node)
+    {
+        auto entry = node.config().blackboard->getAnyLocked(TRACE_KEY);
+        if (!entry || entry->empty())
+            return nullptr;
+        try
+        {
+            return entry->cast<std::shared_ptr<trace::TaskTrace>>();
+        }
+        catch (const std::exception &)
+        {
+            return nullptr;
+        }
+    }
+
+    namespace
+    {
+        nlohmann::json evidenceOf(NodeContext &context, const state::Bindings &bindings)
+        {
+            if (!context.store)
+                return nullptr;
+            return trace::collectEvidence(*context.store, context.state_graph, bindings);
+        }
+
+        std::string checkKind(const BT::TreeNode &node, const char *fallback)
+        {
+            if (auto given = node.getInput<std::string>("check"); given && !given.value().empty())
+                return given.value();
+            static const std::set<std::string> kinds{"Pre", "Invariant", "Post", "Guard", "Until"};
+            return kinds.count(node.name()) ? node.name() : fallback;
+        }
+    }
+
     state::Bindings resolveBindings(const std::string &text, const BT::Blackboard &blackboard)
     {
         state::Bindings bindings;
@@ -127,15 +161,31 @@ namespace bt_nodes
 
     BT::PortsList Predicate::providedPorts()
     {
-        return {BT::InputPort<std::string>("query"), BT::InputPort<std::string>("bindings")};
+        return {BT::InputPort<std::string>("query"), BT::InputPort<std::string>("bindings"),
+                BT::InputPort<std::string>("check", "", "the check's kind in the trace")};
     }
 
     BT::NodeStatus Predicate::tick()
     {
+        // a re-evaluation within a second of the last one belongs to the same episode (a monitor ticked by a
+        // ReactiveSequence); a later one starts a new episode, recorded whatever its result
+        const auto now = trace::Clock::now();
+        if (last_ && now - last_time_ > EPISODE_GAP)
+        {
+            last_.reset();
+            polls_ = 0;
+        }
+        last_time_ = now;
+        auto trace = context_.tracer ? taskTrace(*this) : nullptr;
+        trace::CheckRecord record;
+        record.start = trace::Clock::now();
+        bool holds = false;
+        state::Bindings bindings;
         try
         {
-            const bool holds = context_.store->ask(state::bindQuery(required(*this, "query"), bindingsOf(*this)));
-            return holds ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+            bindings = bindingsOf(*this);
+            record.query = state::bindQuery(required(*this, "query"), bindings);
+            holds = context_.store->ask(record.query);
         }
         catch (const BT::RuntimeError &)
         {
@@ -144,8 +194,22 @@ namespace bt_nodes
         catch (const std::exception &e)
         {
             BT_LOG_WARN(name() << ": " << e.what());
-            return BT::NodeStatus::FAILURE;
+            record.error = e.what();
         }
+        ++polls_;
+        if (trace && (!last_ || *last_ != holds || !record.error.empty()))
+        {
+            record.end = trace::Clock::now();
+            record.kind = checkKind(*this, "Condition");
+            record.result = holds;
+            record.polls = polls_;
+            if (!holds && record.error.empty())
+                record.evidence = evidenceOf(context_, bindings);
+            trace->check(record);
+            polls_ = 0;
+        }
+        last_ = holds;
+        return holds ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
     }
 
     // ── Bind ─────────────────────────────────────────────────────────
@@ -227,12 +291,43 @@ namespace bt_nodes
     {
         return {BT::InputPort<std::string>("query"), BT::InputPort<std::string>("bindings"),
                 BT::InputPort<unsigned>("timeout_ms", 30000, "how long to wait"),
-                BT::InputPort<unsigned>("poll_ms", 200, "how often to ask")};
+                BT::InputPort<unsigned>("poll_ms", 200, "how often to ask"),
+                BT::InputPort<std::string>("phase", "await", "the phase in the trace: await, or cond-wait"),
+                BT::InputPort<std::string>("check", "", "the check's kind in the trace (Await)")};
     }
+
+    void AwaitQuery::traced(bool result, bool halted)
+    {
+        if (!context_.tracer)
+            return;
+        auto trace = taskTrace(*this);
+        if (!trace)
+            return;
+        record_.end = trace::Clock::now();
+        record_.result = result;
+        record_.kind = checkKind(*this, "Await");
+        if (!result && !halted)
+            record_.evidence = evidenceOf(context_, bindings_);
+        std::string phase = "await";
+        if (auto given = getInput<std::string>("phase"); given && !given.value().empty())
+            phase = given.value();
+        std::map<std::string, trace::Field> fields;
+        if (halted)
+            fields["halted"] = true;
+        trace->phase({phase, record_.start, record_.end}, std::move(fields));
+        trace->check(record_);
+    }
+
+    void AwaitQuery::onHalted() { traced(false, true); }
 
     BT::NodeStatus AwaitQuery::onStart()
     {
-        query_ = state::bindQuery(required(*this, "query"), bindingsOf(*this));
+        bindings_ = bindingsOf(*this);
+        query_ = state::bindQuery(required(*this, "query"), bindings_);
+        record_ = {};
+        record_.query = query_;
+        record_.polls = 0;
+        record_.start = trace::Clock::now();
         const auto now = std::chrono::steady_clock::now();
         deadline_ = now + std::chrono::milliseconds(getInput<unsigned>("timeout_ms").value_or(30000));
         poll_ = std::chrono::milliseconds(getInput<unsigned>("poll_ms").value_or(200));
@@ -248,19 +343,27 @@ namespace bt_nodes
         if (now >= next_poll_)
         {
             next_poll_ = now + poll_;
+            ++record_.polls;
             try
             {
                 if (context_.store->ask(query_))
+                {
+                    record_.error.clear();
+                    traced(true);
                     return BT::NodeStatus::SUCCESS;
+                }
+                record_.error.clear();
             }
             catch (const std::exception &e)
             {
                 BT_LOG_WARN(name() << ": " << e.what()); // the store may come back before the deadline
+                record_.error = e.what();
             }
         }
         if (now >= deadline_)
         {
             BT_LOG_WARN(name() << ": the store did not show it in time");
+            traced(false);
             return BT::NodeStatus::FAILURE;
         }
         return BT::NodeStatus::RUNNING;
@@ -376,9 +479,43 @@ namespace bt_nodes
         setOutput("outcome", std::string());
         setOutput("error", std::string());
         last_.reset();
-        call_ = std::make_unique<exec::AsyncCall>(
-            std::move(spec), exec::CallHost{*context_.store, *context_.invoker, context_.writer, context_.journal});
+        exec::CallHost host{*context_.store, *context_.invoker, context_.writer, context_.journal, {}};
+        if (context_.tracer && context_.tracer->enabled())
+            host.evidence = [store = context_.store, graph = context_.state_graph](const state::Bindings &bindings)
+            { return trace::collectEvidence(*store, graph, bindings); };
+        call_ = std::make_unique<exec::AsyncCall>(std::move(spec), std::move(host));
         return BT::NodeStatus::RUNNING;
+    }
+
+    void Skill::traced(const exec::CallResult &result)
+    {
+        if (!context_.tracer)
+            return;
+        auto trace = taskTrace(*this);
+        if (!trace)
+            return;
+        const std::string capability = trace::shortName(capability_ ? capability_->container : "");
+        trace->nodeCapability(capability);
+        if (capability_)
+            trace->nodeField("capability_path", capability_->container);
+        trace->nodeField("call_status", std::string(exec::toString(result.status)));
+        if (result.outcome)
+            trace->nodeField("outcome", *result.outcome);
+        if (result.error)
+            trace->nodeField("error", *result.error);
+        if (!result.invocation.empty())
+            trace->nodeField("invocation", result.invocation);
+        if (result.status != exec::CallStatus::Succeeded && !result.message.empty())
+            trace->nodeField("message", result.message);
+        for (const auto &phase : result.phases)
+        {
+            std::map<std::string, trace::Field> fields;
+            if (phase.phase == "invoke" && !result.invocation.empty())
+                fields["invocation"] = result.invocation;
+            trace->phase(phase, std::move(fields));
+        }
+        for (const auto &check : result.checks)
+            trace->check(check);
     }
 
     BT::NodeStatus Skill::onRunning()
@@ -388,6 +525,7 @@ namespace bt_nodes
             return BT::NodeStatus::RUNNING;
         call_.reset();
         last_ = std::move(result);
+        traced(*last_);
         if (auto prefix = getInput<std::string>("results"); prefix && !prefix.value().empty() && last_->invoked)
         {
             auto &blackboard = *config().blackboard;
@@ -414,8 +552,56 @@ namespace bt_nodes
         call_.reset();
     }
 
+    // ── Step ─────────────────────────────────────────────────────────
+
+    Step::Step(const std::string &name, const BT::NodeConfig &config) : BT::DecoratorNode(name, config) {}
+
+    BT::PortsList Step::providedPorts()
+    {
+        return {BT::InputPort<std::string>("node", "", "the graph node's id (default: the Step's name)"),
+                BT::InputPort<std::string>("capability", "", "the capability's short name"),
+                BT::InputPort<std::string>("resource", "", "the resource it runs on"),
+                BT::InputPort<std::string>("role", "", "the role the resource fills")};
+    }
+
+    BT::NodeStatus Step::tick()
+    {
+        if (status() == BT::NodeStatus::IDLE)
+        {
+            trace_ = taskTrace(*this);
+            if (trace_)
+            {
+                const auto text = [this](const char *port)
+                {
+                    auto value = getInput<std::string>(port);
+                    return value ? value.value() : std::string();
+                };
+                std::string node = text("node");
+                trace_->beginNode({node.empty() ? name() : node, text("capability"), text("resource"), text("role")});
+            }
+        }
+        const auto status = child_node_->executeTick();
+        if (BT::isStatusCompleted(status))
+        {
+            if (trace_)
+                trace_->endNode(status == BT::NodeStatus::SUCCESS ? "succeeded" : "failed");
+            trace_.reset();
+            resetChild();
+        }
+        return status;
+    }
+
+    void Step::halt()
+    {
+        if (trace_)
+            trace_->endNode("halted");
+        trace_.reset();
+        BT::DecoratorNode::halt();
+    }
+
     void registerNodes(BT::BehaviorTreeFactory &factory, NodeContext &context)
     {
+        factory.registerNodeType<Step>("Step");
         factory.registerNodeType<MintUnit>("MintUnit");
         factory.registerNodeType<Predicate>("Predicate", std::ref(context));
         factory.registerNodeType<Bind>("Bind", std::ref(context));

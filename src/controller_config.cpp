@@ -88,8 +88,16 @@ BtControllerParameters loadControllerParameters(int argc, char *argv[])
     params.rest_api_port = std::stoi(envOrDefault("BT_REST_API_PORT", std::to_string(params.rest_api_port)));
     params.state_store_url = envOrDefault("STATE_STORE_URL", params.state_store_url);
     params.instances = std::stoul(envOrDefault("BT_INSTANCES", std::to_string(params.instances)));
+    params.trace_influx_url = envOrDefault("TRACE_INFLUX_URL", params.trace_influx_url);
+    params.trace_influx_org = envOrDefault("TRACE_INFLUX_ORG", params.trace_influx_org);
+    params.trace_influx_bucket = envOrDefault("TRACE_INFLUX_BUCKET", params.trace_influx_bucket);
+    params.trace_influx_token = envOrDefault("TRACE_INFLUX_TOKEN", params.trace_influx_token);
+    params.task_kind = envOrDefault("BT_TASK_KIND", params.task_kind);
 
     std::cout << "  Metrics Dir: " << params.metrics_dir << std::endl
-              << "  State Store: " << params.state_store_url << std::endl;
+              << "  State Store: " << params.state_store_url << std::endl
+              << "  Trace: " << (params.trace_influx_url.empty() ? std::string("off")
+                                                                  : params.trace_influx_url + ", bucket " + params.trace_influx_bucket)
+              << std::endl;
     return params;
 }

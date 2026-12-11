@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <functional>
+#include <set>
 #include <thread>
 
 #include "bt/nodes.h"
@@ -308,4 +309,144 @@ TEST_F(Fixture, WithAJournalAUnitsWritesSettleItsCallsAndItsCallsAreRecorded)
     EXPECT_NE(updates[2].find("\"InTolerance\""), std::string::npos);
     EXPECT_EQ(updates[3].find("INSERT DATA { <" + unit + "> <urn:p#result> 'in' } ;"), 0u) << updates[3];
     EXPECT_NE(updates[3].find("settledAt"), std::string::npos);
+}
+
+// ── The trace (D48) ──────────────────────────────────────────────────
+
+namespace
+{
+    std::vector<trace::Point> of(const std::vector<trace::Point> &points, const std::string &measurement)
+    {
+        std::vector<trace::Point> out;
+        for (const auto &p : points)
+            if (p.measurement == measurement)
+                out.push_back(p);
+        return out;
+    }
+
+    std::string text(const trace::Point &p, const std::string &field)
+    {
+        const auto found = p.fields.find(field);
+        return found == p.fields.end() ? "" : std::get<std::string>(found->second);
+    }
+}
+
+TEST_F(Fixture, StepsPhasesAndChecksAreTracedWithTheEvidenceOfAFalseCheck)
+{
+    auto sink = std::make_shared<trace::MemorySink>();
+    trace::Tracer tracer(sink);
+    context.tracer = &tracer;
+    int asks = 0;
+    store.answer = [&asks](const std::string &q)
+    {
+        // the module is taken for the first three polls of the Occupying's wait
+        if (q.find("urn:p#free") != std::string::npos)
+            return ++asks > 3;
+        return true;
+    };
+    const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
+        <Step node="Occupying_1" resource=")" + MODULE + R"(" capability="Occupying">
+            <AwaitQuery query="ASK { $station &lt;urn:p#free&gt; true }" bindings="station={station}" phase="cond-wait" check="Pre" timeout_ms="1000" poll_ms="2"/>
+        </Step>
+        <Step node="Fill_1" resource=")" + MODULE + R"(" role="Filler">
+            <Sequence>
+                <Predicate name="Pre" query="ASK { $unit &lt;urn:p#empty&gt; true }" bindings="unit={unit}"/>
+                <Skill )" + SKILL + R"( outcome="{outcome}" error="{error}"/>
+            </Sequence>
+        </Step>
+    </Sequence></BehaviorTree></root>)";
+    auto blackboard = BT::Blackboard::create();
+    blackboard->set("unit", std::string("urn:uuid:u1"));
+    blackboard->set("station", MODULE);
+    auto task = std::make_shared<trace::TaskTrace>(tracer, "urn:uuid:u1");
+    blackboard->set(TRACE_KEY, task);
+    auto t = factory.createTreeFromText(xml, blackboard);
+    prepare(t);
+    task->begin();
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    task->end("succeeded");
+
+    const auto points = sink->points();
+    const auto nodes = of(points, "exec_node");
+    ASSERT_EQ(nodes.size(), 4u); // each node at its start and at its end
+    EXPECT_EQ(nodes[0].tags.at("node"), "Occupying_1");
+    EXPECT_EQ(text(nodes[1], "status"), "succeeded");
+    EXPECT_EQ(nodes[3].tags.at("node"), "Fill_1");
+    EXPECT_EQ(nodes[3].tags.at("capability"), "Fill"); // from the Skill's capability
+    EXPECT_EQ(nodes[3].tags.at("role"), "Filler");
+    EXPECT_EQ(text(nodes[3], "status"), "succeeded");
+    EXPECT_EQ(text(nodes[3], "outcome"), "InTolerance");
+    EXPECT_EQ(text(nodes[3], "invocation").rfind("urn:uuid:", 0), 0u);
+
+    const auto checks = of(points, "exec_check");
+    ASSERT_GE(checks.size(), 2u);
+    // the wait: one episode, its polls, ending true
+    EXPECT_EQ(checks[0].tags.at("check"), "Pre");
+    EXPECT_EQ(checks[0].tags.at("node"), "Occupying_1");
+    EXPECT_EQ(std::get<long long>(checks[0].fields.at("polls")), 4);
+    EXPECT_TRUE(std::get<bool>(checks[0].fields.at("result")));
+    EXPECT_EQ(checks[1].tags.at("node"), "Fill_1");
+
+    std::set<std::string> phases;
+    for (const auto &p : of(points, "exec_step"))
+        phases.insert(p.tags.at("phase"));
+    EXPECT_EQ(phases, (std::set<std::string>{"cond-wait", "call", "invoke", "reply"}));
+    for (const auto &p : of(points, "exec_step"))
+        if (p.tags.at("phase") == "invoke")
+            EXPECT_EQ(text(p, "invocation"), text(nodes[3], "invocation"));
+}
+
+TEST_F(Fixture, AFalseCheckCarriesWhatTheStoreHeldOfItsSubjects)
+{
+    auto sink = std::make_shared<trace::MemorySink>();
+    trace::Tracer tracer(sink);
+    context.tracer = &tracer;
+    store.answer = [](const std::string &) { return false; };
+    store.rows = [](const std::string &q)
+    {
+        if (q.find("VALUES ?subject") == std::string::npos)
+            return std::vector<Row>{};
+        return std::vector<Row>{{{"subject", Term::iri(MODULE)}, {"property", Term::iri(LAB + "OccupiedBy")},
+                                 {"value", Term::iri("urn:uuid:other")}, {"source", Term::iri("urn:uuid:call-of-other")}}};
+    };
+    const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit">
+        <Step node="Fill_1"><Predicate name="Pre" query="ASK { $m &lt;urn:p#free&gt; true }" bindings="m=)" + MODULE + R"("/></Step>
+    </BehaviorTree></root>)";
+    auto blackboard = BT::Blackboard::create();
+    auto task = std::make_shared<trace::TaskTrace>(tracer, "urn:uuid:u1");
+    blackboard->set(TRACE_KEY, task);
+    auto t = factory.createTreeFromText(xml, blackboard);
+    EXPECT_EQ(run(t), BT::NodeStatus::FAILURE);
+
+    const auto checks = of(sink->points(), "exec_check");
+    ASSERT_EQ(checks.size(), 1u);
+    EXPECT_FALSE(std::get<bool>(checks[0].fields.at("result")));
+    const auto evidence = json::parse(text(checks[0], "evidence"));
+    ASSERT_EQ(evidence.size(), 1u);
+    EXPECT_EQ(evidence[0]["value"], "urn:uuid:other");
+    EXPECT_EQ(evidence[0]["source"], "urn:uuid:call-of-other");
+    EXPECT_EQ(text(of(sink->points(), "exec_node").back(), "status"), "failed");
+}
+
+TEST_F(Fixture, AMonitoredInvariantIsRecordedWhenItsResultChangesNotAtEveryTick)
+{
+    auto sink = std::make_shared<trace::MemorySink>();
+    trace::Tracer tracer(sink);
+    context.tracer = &tracer;
+    int idle = 0;
+    store.answer = [&idle](const std::string &q) { return q.find("urn:p#idle") == std::string::npos || ++idle > 5; };
+    const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit">
+        <ReactiveSequence>
+            <Predicate name="Invariant" query="ASK { $m &lt;urn:p#held&gt; true }" bindings="m=)" + MODULE + R"("/>
+            <AwaitQuery query="ASK { $m &lt;urn:p#idle&gt; true }" bindings="m=)" + MODULE + R"(" timeout_ms="1000" poll_ms="1"/>
+        </ReactiveSequence>
+    </BehaviorTree></root>)";
+    auto blackboard = BT::Blackboard::create();
+    blackboard->set(TRACE_KEY, std::make_shared<trace::TaskTrace>(tracer, "urn:uuid:u1"));
+    auto t = factory.createTreeFromText(xml, blackboard);
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    std::size_t invariants = 0;
+    for (const auto &c : of(sink->points(), "exec_check"))
+        invariants += c.tags.at("check") == "Invariant" ? 1 : 0;
+    EXPECT_EQ(invariants, 1u);
 }

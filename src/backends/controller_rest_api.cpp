@@ -36,7 +36,8 @@ void ControllerRestApi::start()
         svr.Post("/operations/Start", [this](const Request &req, Response &res)
         {
             // Process (the process AAS id), Quantity (units to make, 1) and Instances (at most at once, the
-            // configured BT_INSTANCES), as query parameters or a JSON body.
+            // configured BT_INSTANCES), as query parameters or a JSON body; TaskKind (ISA-95's operation type,
+            // the configured BT_TASK_KIND) and Batch (the Batch AAS id) for the trace (D48).
             const auto body = nlohmann::json::parse(req.body, nullptr, false);
             const auto text = [&](const char *name) -> std::optional<std::string>
             {
@@ -84,7 +85,7 @@ void ControllerRestApi::start()
             }
 
             std::cout << "REST API: Start received, Process=" << process_id << std::endl;
-            controller_->Start(process_id, quantity, instances);
+            controller_->Start(process_id, quantity, instances, text("TaskKind"), text("Batch"));
             res.set_content(R"({"status":"started"})", "application/json");
         });
 

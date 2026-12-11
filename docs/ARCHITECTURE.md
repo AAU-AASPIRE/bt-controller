@@ -11,11 +11,11 @@ compiled (D16), and reads its tree from the Process AAS (D28).
 
 | Command (REST, `src/backends/controller_rest_api.cpp`) | Transition |
 | --- | --- |
-| `POST /operations/Start {"Process": "<aas id>", "Quantity": n, "Instances": k}` | IDLE → STARTING → EXECUTE |
+| `POST /operations/Start {"Process": "<aas id>", "Quantity": n, "Instances": k, "TaskKind": "production", "Batch": "<aas id>"}` | IDLE → STARTING → EXECUTE (TaskKind and Batch: the trace's, below) |
 | `Stop`, `Abort` (also SIGINT, SIGTERM) | any → STOPPED, ABORTED (every running tree halted) |
 | `Reset`, `Clear` | STOPPED/COMPLETE/ABORTED → IDLE; ABORTED → STOPPED (the controller comes up STOPPED) |
 | `Hold`/`Unhold`, `Suspend`/`Unsuspend` | EXECUTE ⇄ HELD, SUSPENDED: ticking stops, nothing is halted; calls in flight finish, the trees go on where they stopped |
-| `GET /health` | the state and the batch: quantity, instances, admitted, running, succeeded, failed |
+| `GET /health` | the state and the batch: quantity, instances, admitted, running, succeeded, failed; with a trace, what its sink wrote, dropped and has queued |
 
 Starting registers the nodes, reads the tree from the process AAS (its Policy submodel's `BehaviourTree`: a Blob, or
 a File's attachment), builds one instance to check it (every `Skill`'s capability resolved, below), and runs the batch.
@@ -56,7 +56,8 @@ anything else an IRI.
 | `Predicate query bindings` | SUCCESS when the ASK holds; FAILURE when not, or when the store cannot answer |
 | `Bind query bindings` | The first row of a SELECT onto the blackboard, by column; FAILURE without a row |
 | `Update update bindings` | One update: an effect phase, a unit's admission; it also binds `$writer` and `$time` for the provenance record |
-| `AwaitQuery query bindings timeout_ms poll_ms` | RUNNING until the ASK holds (SUCCESS) or the timeout (FAILURE): an effect on an observed or derived variable (D36) |
+| `AwaitQuery query bindings timeout_ms poll_ms phase check` | RUNNING until the ASK holds (SUCCESS) or the timeout (FAILURE): an effect on an observed or derived variable (D36), or a condition waited for (`phase="cond-wait" check="Pre"`: an Occupying waiting for its resource) |
+| `Step node capability resource role` | A decorator: the leaf of the process graph its child runs, one span of the unit's trace (below) |
 | `Skill capability subjects call outcome error` | Runs the capability: its subjects bound, its state read, the Call's inputs evaluated, the Operation invoked, the answer read by the Call, on a thread of its own; the outcome on `outcome`, a skill's error on `error`; with `results="<prefix>"` each output of the answer on `<prefix><idShort>` and the call's IRI on `<prefix>invocation` |
 
 A `Skill`'s `subjects` is a JSON array in the order of the capability's Subjects: `{"id": IRI}` or
@@ -102,14 +103,37 @@ A call sent and not answered (did the device act?) or answered and not settled (
 unit not ended, is in question. At Start the controller lists the process's unfinished units and calls in question
 (`/health`, `in_question`); reconciling them (quarantine, confirmation, rebinding an instance to a unit) is phase 8.
 
+## The trace (`trace/trace`, plan D48, 4.15; aas-model's spec 17.10)
+
+With `TRACE_INFLUX_URL` set, the controller records what it runs in InfluxDB (`TRACE_INFLUX_ORG`, `ap2030`;
+`TRACE_INFLUX_BUCKET`, `execution`; `TRACE_INFLUX_TOKEN`): the symbolic side, which the DMP does not see. Each point is a
+span (`span_id`, `parent_id`, its start as the point's time, `end_ns`, `duration_ms`), written at its start and again at its
+end; every point has the run's tags `process`, `run`, `task_kind` (Start's `TaskKind`, else `BT_TASK_KIND`,
+`production`), `controller` and `batch`, and `task` (the unit).
+
+| Measurement | One per | Tags | Fields |
+| --- | --- | --- | --- |
+| `exec_task` | unit, admitted to ended | | status: running, succeeded, failed, halted |
+| `exec_node` | `Step`, first tick to end | node, capability, resource, role | status: succeeded, failed, halted; the Skill's outcome, error, invocation, call_status, message |
+| `exec_step` | phase of a call | node, phase (`pre`, `start-effects`, `await`, `call`, `invoke`, `reply`, `end-effects`, `post`, `cond-wait`) | invocation on `invoke` |
+| `exec_check` | evaluation episode of a condition (`Predicate`, `AwaitQuery`, the call cycle's Pre, Post, awaits) | node, check (`check` port; else the node's name if Pre, Invariant, Post, Guard, Until; Await; Condition) | result, polls, query; when false, `evidence` |
+
+A false check's `evidence` is JSON: for each IRI the check binds, each state variable the store holds of it, with its
+provenance record's writer, source (the invocation or the DMP's mapping) and time, read at once since the store keeps no
+history. A `Predicate` ticked again within a second (an Invariant under a `ReactiveSequence`) is recorded when its result
+changes, not at every tick. Points go to a queue that a thread of its own writes in batches (500 points or every second),
+each batch retried up to 5 times; the queue holds at most 100 000 points, the oldest dropped first. Recording never delays
+or fails a node: what cannot be written is a gap in history.
+
 ## Parts
 
 | Where | What |
 | --- | --- |
-| `include/controller_config.h` | Parameters: `config/controller_config.yaml` (`${VAR:-default}` expanded), then the environment (`BT_METRICS_DIR`, `BT_REST_API_PORT`, `STATE_STORE_URL`); `-g` writes the node models and exits |
+| `include/controller_config.h` | Parameters: `config/controller_config.yaml` (`${VAR:-default}` expanded), then the environment (`BT_METRICS_DIR`, `BT_REST_API_PORT`, `STATE_STORE_URL`, `TRACE_INFLUX_*`, `BT_TASK_KIND`); `-g` writes the node models and exits |
 | `backends/aas/aas_client` | AAS API: the process AAS's behaviour tree, a submodel element by path |
 | `state/state_store` | The state store: SPARQL 1.1 Protocol (ASK, SELECT, UPDATE) against Oxigraph; `bindQuery` binds a compiled query's `$variables` |
 | `exec/journal` | The journal of units and calls (above) |
+| `trace/trace` | The trace (above): line protocol, the InfluxDB sink, a task's spans, a false check's evidence |
 | `exec/capability` | A capability resolved from its resource's AAS: Call (with the End terms and the AAS elements its operands reference), Operation, outcomes, errors (code to idShort), Subjects |
 | `exec/operation` | Invoking an Operation as declared: typed input and in-out variables, references where `AcceptsReference` (D27), outputs read by type |
 | `http` | One HTTP request per handle, safe from any thread |

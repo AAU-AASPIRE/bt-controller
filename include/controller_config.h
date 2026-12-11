@@ -21,6 +21,13 @@ struct BtControllerParameters
     int rest_api_port = 8090;                      // BT_REST_API_PORT; 0 disables it
 
     std::string state_store_url = "http://state-store:7878"; // STATE_STORE_URL: the state store (Oxigraph)
+
+    // The execution trace (plan D48, 4.15): written to InfluxDB when TRACE_INFLUX_URL is set
+    std::string trace_influx_url;               // TRACE_INFLUX_URL, e.g. http://influxdb:8086; empty: no trace
+    std::string trace_influx_org = "ap2030";    // TRACE_INFLUX_ORG
+    std::string trace_influx_bucket = "execution"; // TRACE_INFLUX_BUCKET
+    std::string trace_influx_token;             // TRACE_INFLUX_TOKEN
+    std::string task_kind = "production";       // BT_TASK_KIND: ISA-95's operation type when Start names none
 };
 
 /// Replace ${VAR} and ${VAR:-default} with the environment's values.
