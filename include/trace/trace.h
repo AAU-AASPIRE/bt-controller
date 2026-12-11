@@ -1,0 +1,213 @@
+#pragma once
+
+#include "state/state_store.h"
+
+#include <nlohmann/json.hpp>
+
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <deque>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <thread>
+#include <variant>
+#include <vector>
+
+/// The execution trace (plan D48, 4.15; spec 17.10): what the controller ran, as spans in the TSDB. A task (a unit,
+/// or a session's job such as a changeover) is the trace; each graph node, each phase of a leaf's call cycle and each
+/// condition check is a span in it, a false check with its evidence. Recording never blocks control: points go to a
+/// queue a thread of its own writes; a write that fails is retried, and what cannot be written is a gap in history.
+namespace trace
+{
+    using Clock = std::chrono::system_clock;
+    using Field = std::variant<std::string, double, long long, bool>;
+
+    /// One InfluxDB point.
+    struct Point
+    {
+        std::string measurement;
+        std::map<std::string, std::string> tags; // an empty value is left out
+        std::map<std::string, Field> fields;
+        Clock::time_point time;
+    };
+
+    /// The point in InfluxDB's line protocol, nanosecond precision, without the newline.
+    std::string lineProtocol(const Point &point);
+
+    class Sink
+    {
+    public:
+        virtual ~Sink() = default;
+        /// Never blocks on the network and never throws.
+        virtual void write(Point point) = 0;
+        /// What the sink did, for /health.
+        virtual nlohmann::json status() const { return nlohmann::json::object(); }
+    };
+
+    /// Keeps the points (tests).
+    class MemorySink : public Sink
+    {
+    public:
+        void write(Point point) override;
+        std::vector<Point> points() const;
+
+    private:
+        mutable std::mutex mutex_;
+        std::vector<Point> points_;
+    };
+
+    struct InfluxOptions
+    {
+        std::string url;    // http://influxdb:8086
+        std::string org;
+        std::string bucket; // execution
+        std::string token;
+        std::chrono::milliseconds flush_interval{1000};
+        std::size_t batch = 500;          // points per request
+        std::size_t max_queue = 100000;   // beyond it the oldest points are dropped
+        int max_attempts = 5;             // per batch, with a growing pause between them
+        std::chrono::milliseconds retry_pause{500};
+        std::chrono::milliseconds timeout{5000};
+    };
+
+    /// Writes to InfluxDB 2 (/api/v2/write) in batches, on a thread of its own.
+    class InfluxSink : public Sink
+    {
+    public:
+        explicit InfluxSink(InfluxOptions options);
+        /// Writes what is queued, waiting at most the timeout of one attempt per batch.
+        ~InfluxSink() override;
+        InfluxSink(const InfluxSink &) = delete;
+        InfluxSink &operator=(const InfluxSink &) = delete;
+
+        void write(Point point) override;
+        nlohmann::json status() const override;
+        /// Block until the queue is empty or the deadline passes; true if it emptied.
+        bool flush(std::chrono::milliseconds deadline);
+
+    private:
+        InfluxOptions options_;
+        mutable std::mutex mutex_;
+        std::condition_variable wake_, drained_;
+        std::deque<Point> queue_;
+        bool stopping_ = false;
+        bool busy_ = false;
+        std::size_t written_ = 0, dropped_ = 0, failed_batches_ = 0;
+        std::string last_error_;
+        std::thread thread_;
+
+        void run();
+        bool send(const std::string &body);
+    };
+
+    /// The tags every point of a run carries.
+    struct RunInfo
+    {
+        std::string process;    // the Process AAS id
+        std::string run;        // the run's id
+        std::string task_kind;  // ISA-95's operation type: production, maintenance, quality, inventory
+        std::string controller; // the writer, bt:<id>
+        std::string batch;      // the Batch AAS id, when the run names one
+    };
+
+    /// What the instances of a run share: the sink and the run's tags.
+    class Tracer
+    {
+    public:
+        explicit Tracer(std::shared_ptr<Sink> sink = nullptr) : sink_(std::move(sink)) {}
+        bool enabled() const { return sink_ != nullptr; }
+        void setRun(RunInfo run);
+        RunInfo run() const;
+        /// A point with the run's tags added; dropped when there is no sink.
+        void write(Point point) const;
+        nlohmann::json status() const { return sink_ ? sink_->status() : nlohmann::json::object(); }
+
+    private:
+        std::shared_ptr<Sink> sink_;
+        mutable std::mutex mutex_;
+        RunInfo run_;
+    };
+
+    /// A phase of a leaf's call cycle as it ran: pre, start-effects, call, invoke, reply, end-effects, await, post,
+    /// cond-wait (spec 17.10).
+    struct PhaseRecord
+    {
+        std::string phase;
+        Clock::time_point start, end;
+    };
+
+    /// One evaluation episode of a condition: its first evaluation to its result, or a wait to its end.
+    struct CheckRecord
+    {
+        std::string kind;  // Pre, Invariant, Post, Guard, Until, Await, Condition
+        std::string query; // as evaluated, its subjects bound
+        bool result = false;
+        long long polls = 1;
+        Clock::time_point start, end;
+        nlohmann::json evidence; // on false: what the store held of the check's subjects, with provenance
+        std::string error;       // the store could not answer
+    };
+
+    /// Evidence for a false check (spec 17.10): every IRI bound in the check, with each state variable the store
+    /// holds of it and the provenance record of that variable (writer, source, time). Read when the check is
+    /// evaluated, since the store keeps no history (D3). Never throws: a store that cannot answer gives {"error"}.
+    nlohmann::json collectEvidence(state::StateStore &store, const std::string &state_graph,
+                                   const state::Bindings &bindings, std::size_t limit = 100);
+
+    /// One task's trace (an instance of the tree): its own span, the graph node it is in, and its phases and checks.
+    /// Used from the thread that ticks the tree.
+    class TaskTrace
+    {
+    public:
+        TaskTrace(const Tracer &tracer, std::string task);
+
+        const std::string &task() const { return task_; }
+        const std::string &spanId() const { return span_id_; }
+
+        void begin(Clock::time_point when = Clock::now());
+        /// result: succeeded, failed, halted (and later quarantined, goal not reached)
+        void end(const std::string &result, Clock::time_point when = Clock::now());
+
+        struct NodeInfo
+        {
+            std::string node;       // the graph node's id (or the tree node's name)
+            std::string capability; // short name, a tag
+            std::string resource;
+            std::string role;
+        };
+        void beginNode(NodeInfo info, Clock::time_point when = Clock::now());
+        /// status: succeeded, failed, halted, skipped
+        void endNode(const std::string &status, Clock::time_point when = Clock::now());
+        bool inNode() const { return node_.has_value(); }
+        /// A field of the current node's span, written at its end (outcome, error, invocation, capability).
+        void nodeField(const std::string &key, Field value);
+        /// The capability's short name as the node's tag, when the Step did not give one.
+        void nodeCapability(const std::string &capability);
+
+        void phase(const PhaseRecord &record, std::map<std::string, Field> fields = {});
+        void check(const CheckRecord &record);
+
+    private:
+        const Tracer &tracer_;
+        std::string task_, span_id_;
+        Clock::time_point start_;
+        struct OpenNode
+        {
+            NodeInfo info;
+            std::string span_id;
+            Clock::time_point start;
+            std::map<std::string, Field> fields;
+        };
+        std::optional<OpenNode> node_;
+
+        std::string parent() const { return node_ ? node_->span_id : span_id_; }
+        std::map<std::string, std::string> nodeTags() const;
+    };
+
+    /// The last segment of an idShort path or IRI: "Filling" of ".../OfferedCapabilities/Filling".
+    std::string shortName(const std::string &path);
+}

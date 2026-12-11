@@ -1,0 +1,395 @@
+#include "trace/trace.h"
+
+#include "http.h"
+#include "utils.h"
+
+#include <cctype>
+#include <cmath>
+#include <iostream>
+#include <sstream>
+
+namespace trace
+{
+    namespace
+    {
+        const char *const RECORD = "https://smartproductionlab.aau.dk/dmp/state#";
+
+        /// Line protocol leaves no room for a newline in a tag or a field: it becomes a space.
+        std::string escape(const std::string &text, const std::string &special)
+        {
+            std::string out;
+            out.reserve(text.size());
+            for (char c : text)
+            {
+                if (c == '\n' || c == '\r')
+                {
+                    out += ' ';
+                    continue;
+                }
+                if (special.find(c) != std::string::npos)
+                    out += '\\';
+                out += c;
+            }
+            return out;
+        }
+
+        long long nanos(Clock::time_point t)
+        {
+            return std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count();
+        }
+
+        double millis(Clock::time_point from, Clock::time_point to)
+        {
+            return std::chrono::duration<double, std::milli>(to - from).count();
+        }
+
+        std::string newId() { return bt_utils::generateUuid(); }
+
+        std::string urlEncode(const std::string &text)
+        {
+            static const char *hex = "0123456789ABCDEF";
+            std::string out;
+            for (unsigned char c : text)
+            {
+                if (std::isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~')
+                    out += static_cast<char>(c);
+                else
+                {
+                    out += '%';
+                    out += hex[c >> 4];
+                    out += hex[c & 15];
+                }
+            }
+            return out;
+        }
+    }
+
+    std::string shortName(const std::string &path)
+    {
+        const auto cut = path.find_last_of("/#.");
+        return cut == std::string::npos ? path : path.substr(cut + 1);
+    }
+
+    std::string lineProtocol(const Point &point)
+    {
+        std::ostringstream out;
+        out << escape(point.measurement, ", ");
+        for (const auto &[key, value] : point.tags)
+            if (!value.empty())
+                out << ',' << escape(key, ",= ") << '=' << escape(value, ",= ");
+        bool first = true;
+        for (const auto &[key, value] : point.fields)
+        {
+            std::string text;
+            if (const auto *s = std::get_if<std::string>(&value))
+                text = '"' + escape(*s, "\"\\") + '"';
+            else if (const auto *d = std::get_if<double>(&value))
+            {
+                if (!std::isfinite(*d))
+                    continue; // line protocol has no NaN or infinity
+                std::ostringstream number;
+                number.precision(17);
+                number << *d;
+                text = number.str();
+            }
+            else if (const auto *i = std::get_if<long long>(&value))
+                text = std::to_string(*i) + 'i';
+            else
+                text = std::get<bool>(value) ? "true" : "false";
+            out << (first ? ' ' : ',') << escape(key, ",= ") << '=' << text;
+            first = false;
+        }
+        if (first)
+            throw std::invalid_argument("a point needs a field: " + point.measurement);
+        out << ' ' << nanos(point.time);
+        return out.str();
+    }
+
+    // ── Sinks ────────────────────────────────────────────────────────
+
+    void MemorySink::write(Point point)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        points_.push_back(std::move(point));
+    }
+
+    std::vector<Point> MemorySink::points() const
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return points_;
+    }
+
+    InfluxSink::InfluxSink(InfluxOptions options) : options_(std::move(options))
+    {
+        thread_ = std::thread([this] { run(); });
+    }
+
+    InfluxSink::~InfluxSink()
+    {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            stopping_ = true;
+        }
+        wake_.notify_all();
+        if (thread_.joinable())
+            thread_.join();
+    }
+
+    void InfluxSink::write(Point point)
+    {
+        {
+            std::lock_guard<std::mutex> lock(mutex_);
+            if (queue_.size() >= options_.max_queue)
+            {
+                queue_.pop_front();
+                ++dropped_;
+            }
+            queue_.push_back(std::move(point));
+            if (queue_.size() < options_.batch)
+                return;
+        }
+        wake_.notify_all();
+    }
+
+    nlohmann::json InfluxSink::status() const
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        nlohmann::json out = {{"bucket", options_.bucket}, {"queued", queue_.size()}, {"written", written_},
+                              {"dropped", dropped_}, {"failed_batches", failed_batches_}};
+        if (!last_error_.empty())
+            out["last_error"] = last_error_;
+        return out;
+    }
+
+    bool InfluxSink::flush(std::chrono::milliseconds deadline)
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        wake_.notify_all();
+        return drained_.wait_for(lock, deadline, [this] { return queue_.empty() && !busy_; });
+    }
+
+    void InfluxSink::run()
+    {
+        std::unique_lock<std::mutex> lock(mutex_);
+        while (true)
+        {
+            wake_.wait_for(lock, options_.flush_interval, [this] { return stopping_ || queue_.size() >= options_.batch; });
+            // after a stop: one more pass over what is queued, each batch tried once
+            const bool last = stopping_;
+            while (!queue_.empty())
+            {
+                std::string body;
+                std::size_t n = 0;
+                for (; n < options_.batch && n < queue_.size(); ++n)
+                {
+                    try
+                    {
+                        body += lineProtocol(queue_[n]) + '\n';
+                    }
+                    catch (const std::exception &e)
+                    {
+                        last_error_ = e.what(); // a point that cannot be written is left out
+                    }
+                }
+                busy_ = true;
+                lock.unlock();
+                bool sent = body.empty() || send(body);
+                for (int attempt = 1; !sent && !last && attempt < options_.max_attempts; ++attempt)
+                {
+                    std::this_thread::sleep_for(options_.retry_pause * attempt);
+                    sent = send(body);
+                }
+                lock.lock();
+                busy_ = false;
+                // the batch goes either way: written, or a gap in history (D25), so the queue cannot jam
+                queue_.erase(queue_.begin(), queue_.begin() + static_cast<long>(std::min(n, queue_.size())));
+                if (sent)
+                    written_ += n;
+                else
+                {
+                    ++failed_batches_;
+                    dropped_ += n;
+                }
+            }
+            drained_.notify_all();
+            if (last)
+                return;
+        }
+    }
+
+    bool InfluxSink::send(const std::string &body)
+    {
+        const std::string url = options_.url + "/api/v2/write?org=" + urlEncode(options_.org) +
+                                "&bucket=" + urlEncode(options_.bucket) + "&precision=ns";
+        const auto response = http::request("POST", url, body,
+                                            {"Authorization: Token " + options_.token,
+                                             "Content-Type: text/plain; charset=utf-8"},
+                                            options_.timeout);
+        if (response.ok())
+            return true;
+        std::lock_guard<std::mutex> lock(mutex_);
+        last_error_ = response.error.empty() ? "HTTP " + std::to_string(response.status) + ": " + response.body.substr(0, 300)
+                                             : response.error;
+        return false;
+    }
+
+    // ── Tracer ───────────────────────────────────────────────────────
+
+    void Tracer::setRun(RunInfo run)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        run_ = std::move(run);
+    }
+
+    RunInfo Tracer::run() const
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return run_;
+    }
+
+    void Tracer::write(Point point) const
+    {
+        if (!sink_)
+            return;
+        const auto r = run();
+        point.tags.emplace("process", r.process);
+        point.tags.emplace("run", r.run);
+        point.tags.emplace("task_kind", r.task_kind);
+        point.tags.emplace("controller", r.controller);
+        point.tags.emplace("batch", r.batch);
+        sink_->write(std::move(point));
+    }
+
+    // ── Evidence ─────────────────────────────────────────────────────
+
+    nlohmann::json collectEvidence(state::StateStore &store, const std::string &state_graph,
+                                   const state::Bindings &bindings, std::size_t limit)
+    {
+        std::string values;
+        for (const auto &[name, term] : bindings)
+            if (term.kind == state::Term::Kind::Iri)
+                values += " " + term.sparql();
+        nlohmann::json out = nlohmann::json::array();
+        if (values.empty())
+            return out;
+        const std::string r = RECORD;
+        const std::string query =
+            "SELECT ?subject ?property ?value ?writer ?source ?time WHERE { VALUES ?subject {" + values + " } "
+            "GRAPH <" + state_graph + "> { ?subject ?property ?value } "
+            "OPTIONAL { GRAPH <" + state_graph + "/provenance> { ?record <" + r + "subject> ?subject ; <" + r + "property> ?property . "
+            "OPTIONAL { ?record <" + r + "writer> ?writer } OPTIONAL { ?record <" + r + "source> ?source } "
+            "OPTIONAL { ?record <" + r + "time> ?time } } } } LIMIT " + std::to_string(limit);
+        try
+        {
+            for (const auto &row : store.select(query))
+            {
+                nlohmann::json item = nlohmann::json::object();
+                for (const auto &[column, term] : row)
+                    item[column] = term.json();
+                out.push_back(std::move(item));
+            }
+            return out;
+        }
+        catch (const std::exception &e)
+        {
+            return nlohmann::json{{"error", e.what()}};
+        }
+    }
+
+    // ── TaskTrace ────────────────────────────────────────────────────
+
+    TaskTrace::TaskTrace(const Tracer &tracer, std::string task) : tracer_(tracer), task_(std::move(task)), span_id_(newId()) {}
+
+    void TaskTrace::begin(Clock::time_point when)
+    {
+        start_ = when;
+        tracer_.write({"exec_task", {{"task", task_}}, {{"span_id", span_id_}, {"status", std::string("running")}}, start_});
+    }
+
+    void TaskTrace::end(const std::string &result, Clock::time_point when)
+    {
+        if (node_)
+            endNode(result == "halted" ? "halted" : "failed", when);
+        tracer_.write({"exec_task", {{"task", task_}},
+                       {{"span_id", span_id_}, {"status", result}, {"end_ns", nanos(when)}, {"duration_ms", millis(start_, when)}},
+                       start_});
+    }
+
+    std::map<std::string, std::string> TaskTrace::nodeTags() const
+    {
+        std::map<std::string, std::string> tags{{"task", task_}};
+        if (node_)
+        {
+            tags["node"] = node_->info.node;
+            tags["capability"] = node_->info.capability;
+            tags["resource"] = node_->info.resource;
+            tags["role"] = node_->info.role;
+        }
+        return tags;
+    }
+
+    void TaskTrace::beginNode(NodeInfo info, Clock::time_point when)
+    {
+        if (node_)
+            endNode("failed", when); // a node left without its end: the tree moved on past it
+        node_ = OpenNode{std::move(info), newId(), when, {}};
+        tracer_.write({"exec_node", nodeTags(),
+                       {{"span_id", node_->span_id}, {"parent_id", span_id_}, {"status", std::string("running")}},
+                       when});
+    }
+
+    void TaskTrace::endNode(const std::string &status, Clock::time_point when)
+    {
+        if (!node_)
+            return;
+        auto fields = node_->fields;
+        fields["span_id"] = node_->span_id;
+        fields["parent_id"] = span_id_;
+        fields["status"] = status;
+        fields["end_ns"] = nanos(when);
+        fields["duration_ms"] = millis(node_->start, when);
+        tracer_.write({"exec_node", nodeTags(), std::move(fields), node_->start});
+        node_.reset();
+    }
+
+    void TaskTrace::nodeField(const std::string &key, Field value)
+    {
+        if (node_)
+            node_->fields[key] = std::move(value);
+    }
+
+    void TaskTrace::nodeCapability(const std::string &capability)
+    {
+        if (node_ && node_->info.capability.empty())
+            node_->info.capability = capability;
+    }
+
+    void TaskTrace::phase(const PhaseRecord &record, std::map<std::string, Field> fields)
+    {
+        auto tags = nodeTags();
+        tags["phase"] = record.phase;
+        fields["span_id"] = newId();
+        fields["parent_id"] = parent();
+        fields["end_ns"] = nanos(record.end);
+        fields["duration_ms"] = millis(record.start, record.end);
+        tracer_.write({"exec_step", std::move(tags), std::move(fields), record.start});
+    }
+
+    void TaskTrace::check(const CheckRecord &record)
+    {
+        auto tags = nodeTags();
+        tags["check"] = record.kind;
+        std::map<std::string, Field> fields{{"span_id", newId()},
+                                            {"parent_id", parent()},
+                                            {"result", record.result},
+                                            {"polls", record.polls},
+                                            {"end_ns", nanos(record.end)},
+                                            {"duration_ms", millis(record.start, record.end)},
+                                            {"query", record.query}};
+        if (!record.evidence.is_null())
+            fields["evidence"] = record.evidence.dump();
+        if (!record.error.empty())
+            fields["error"] = record.error;
+        tracer_.write({"exec_check", std::move(tags), std::move(fields), record.start});
+    }
+}
