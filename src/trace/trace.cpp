@@ -298,21 +298,27 @@ namespace trace
 
     // ── TaskTrace ────────────────────────────────────────────────────
 
-    TaskTrace::TaskTrace(const Tracer &tracer, std::string task) : tracer_(tracer), task_(std::move(task)), span_id_(newId()) {}
+    TaskTrace::TaskTrace(const Tracer &tracer, std::string task, std::string unit)
+        : tracer_(tracer), task_(std::move(task)), unit_(std::move(unit)), span_id_(newId()) {}
 
     void TaskTrace::begin(Clock::time_point when)
     {
         start_ = when;
-        tracer_.write({"exec_task", {{"task", task_}}, {{"span_id", span_id_}, {"status", std::string("running")}}, start_});
+        std::map<std::string, Field> fields{{"span_id", span_id_}, {"status", std::string("running")}};
+        if (!unit_.empty())
+            fields.emplace("unit", unit_);
+        tracer_.write({"exec_task", {{"task", task_}}, fields, start_});
     }
 
     void TaskTrace::end(const std::string &result, Clock::time_point when)
     {
         if (node_)
             endNode(result == "halted" ? "halted" : "failed", when);
-        tracer_.write({"exec_task", {{"task", task_}},
-                       {{"span_id", span_id_}, {"status", result}, {"end_ns", nanos(when)}, {"duration_ms", millis(start_, when)}},
-                       start_});
+        std::map<std::string, Field> fields{
+            {"span_id", span_id_}, {"status", result}, {"end_ns", nanos(when)}, {"duration_ms", millis(start_, when)}};
+        if (!unit_.empty())
+            fields.emplace("unit", unit_);
+        tracer_.write({"exec_task", {{"task", task_}}, fields, start_});
     }
 
     std::map<std::string, std::string> TaskTrace::nodeTags() const

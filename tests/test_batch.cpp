@@ -153,6 +153,29 @@ TEST_F(Fixture, EachInstanceHasItsOwnBlackboard)
     EXPECT_EQ(seen[1], batch.units()[0].unit);
 }
 
+TEST_F(Fixture, EachUnitIsMadeByATaskOfTheProcess)
+{
+    // D50: the task occupies the resources, and its IRI is the Session of every call it makes
+    const std::string process = "https://smartproductionlab.aau.dk/aas/Vial2mLProcessAAS";
+    Batch batch(tree(1), {.quantity = 2, .instances = 2}, process);
+    std::map<std::size_t, std::string> tasks;
+    batch.on_admitted = [&](const bt_run::UnitRecord &unit, BT::Tree &t)
+    {
+        tasks[unit.ordinal] = t.rootBlackboard()->get<std::string>("task");
+        EXPECT_EQ(tasks[unit.ordinal], unit.task);
+    };
+    runToEnd(batch);
+    ASSERT_EQ(tasks.size(), 2u);
+    EXPECT_NE(tasks[1], tasks[2]);
+    for (const auto &[ordinal, task] : tasks)
+    {
+        EXPECT_EQ(task.rfind(process + "/tasks/", 0), 0u) << task;
+        EXPECT_EQ(task.size(), process.size() + 7 + 36) << task;
+    }
+    EXPECT_EQ(bt_run::taskIri(process + "/", "x"), process + "/tasks/x");
+    EXPECT_EQ(bt_run::taskIri("", "x"), "urn:uuid:x");
+}
+
 TEST_F(Fixture, HaltingStopsEveryRunningInstance)
 {
     Batch batch(tree(100), {.quantity = 5, .instances = 3}, "urn:process");

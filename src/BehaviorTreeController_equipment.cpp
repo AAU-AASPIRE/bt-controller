@@ -58,6 +58,7 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
         // One tree built and checked now, so a tree that does not fit stops before any unit is admitted.
         auto bb = BT::Blackboard::create();
         bb->set("unit", std::string("urn:uuid:00000000-0000-0000-0000-000000000000"));
+        bb->set("task", bt_run::taskIri(pid, "00000000-0000-0000-0000-000000000000"));
         bb->set("ProcessAASId", pid);
         makeInstance(bb);
         return true;
@@ -72,11 +73,15 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
 
 BT::Tree BehaviorTreeController::makeInstance(BT::Blackboard::Ptr blackboard)
 {
-    // the unit's trace (D48), for the nodes to record into; begun when the unit is admitted
+    // the task's trace (D48), for the nodes to record into; begun when the unit is admitted. Its id is the task's
+    // IRI (D50), the Session of its calls, so the DMP's log joins it; the unit it makes is a field.
     if (tracer_ && tracer_->enabled())
-        if (auto unit = blackboard->getAnyLocked("unit"); unit && !unit->empty())
+        if (auto task_iri = blackboard->getAnyLocked("task"); task_iri && !task_iri->empty())
         {
-            auto task = std::make_shared<trace::TaskTrace>(*tracer_, unit->cast<std::string>());
+            std::string unit;
+            if (auto found = blackboard->getAnyLocked("unit"); found && !found->empty())
+                unit = found->cast<std::string>();
+            auto task = std::make_shared<trace::TaskTrace>(*tracer_, task_iri->cast<std::string>(), unit);
             blackboard->set(bt_nodes::TRACE_KEY, task);
             task_traces_[task->task()] = task;
         }

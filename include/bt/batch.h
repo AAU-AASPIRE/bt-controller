@@ -21,15 +21,19 @@ namespace bt_run
         bool replace_failed = false; // admit another unit for each failed one (open question 3)
     };
 
-    /// One unit of the batch: its IRI, its slot, how its tree ended.
+    /// One unit of the batch: its IRI, the task that makes it, its slot, how its tree ended.
     struct UnitRecord
     {
         std::string unit;
+        std::string task;        // <process AAS id>/tasks/<uuid> (D50): the occupant, the Session of its calls
         std::size_t ordinal = 0; // 1 for the first unit admitted
         std::size_t slot = 0;
         BT::NodeStatus status = BT::NodeStatus::RUNNING; // SUCCESS or FAILURE once its tree ended
         std::chrono::steady_clock::time_point started, ended;
     };
+
+    /// The IRI of a task of the process (D50): `<process AAS id>/tasks/<uuid>`, a urn:uuid: with no process.
+    std::string taskIri(const std::string &process_aas_id, const std::string &uuid);
 
     class Batch
     {
@@ -38,7 +42,7 @@ namespace bt_run
         using MakeTree = std::function<BT::Tree(BT::Blackboard::Ptr)>;
 
         /// Each instance's blackboard holds, before its tree is built: `unit` (urn:uuid:<uuid>, minted here, D35),
-        /// `ordinal` and `ProcessAASId`.
+        /// `task` (taskIri, D50), `ordinal` and `ProcessAASId`.
         Batch(MakeTree make_tree, BatchOptions options, std::string process_aas_id);
         ~Batch();
 

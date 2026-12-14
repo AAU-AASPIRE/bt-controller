@@ -7,6 +7,13 @@
 
 namespace bt_run
 {
+    std::string taskIri(const std::string &process_aas_id, const std::string &uuid)
+    {
+        if (process_aas_id.empty())
+            return "urn:uuid:" + uuid;
+        return process_aas_id + (process_aas_id.back() == '/' ? "" : "/") + "tasks/" + uuid;
+    }
+
     Batch::Batch(MakeTree make_tree, BatchOptions options, std::string process_aas_id)
         : make_tree_(std::move(make_tree)), options_(options), process_aas_id_(std::move(process_aas_id))
     {
@@ -29,18 +36,20 @@ namespace bt_run
     {
         UnitRecord record;
         record.unit = "urn:uuid:" + bt_utils::generateUuid();
+        record.task = taskIri(process_aas_id_, bt_utils::generateUuid());
         record.ordinal = units_.size() + 1;
         record.slot = slot;
         record.started = std::chrono::steady_clock::now();
 
         auto blackboard = BT::Blackboard::create();
         blackboard->set("unit", record.unit);
+        blackboard->set("task", record.task);
         blackboard->set("ordinal", static_cast<int>(record.ordinal));
         blackboard->set("ProcessAASId", process_aas_id_);
         auto instance = std::make_unique<Instance>(Instance{units_.size(), make_tree_(blackboard)});
         units_.push_back(record);
         BT_LOG_INFO("unit " << record.ordinal << "/" << options_.quantity << " admitted in slot " << slot << ": "
-                            << record.unit);
+                            << record.unit << " (task " << record.task << ")");
         if (on_admitted)
             on_admitted(units_.back(), instance->tree);
         slots_[slot] = std::move(instance);

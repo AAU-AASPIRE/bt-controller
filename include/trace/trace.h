@@ -163,7 +163,8 @@ namespace trace
     class TaskTrace
     {
     public:
-        TaskTrace(const Tracer &tracer, std::string task);
+        /// task: the task's IRI (D50), the trace id; unit: the unit it makes, if any (a field of its span)
+        TaskTrace(const Tracer &tracer, std::string task, std::string unit = {});
 
         const std::string &task() const { return task_; }
         const std::string &spanId() const { return span_id_; }
@@ -193,7 +194,7 @@ namespace trace
 
     private:
         const Tracer &tracer_;
-        std::string task_, span_id_;
+        std::string task_, unit_, span_id_;
         Clock::time_point start_;
         struct OpenNode
         {

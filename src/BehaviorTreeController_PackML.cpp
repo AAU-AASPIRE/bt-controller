@@ -213,7 +213,7 @@ void BehaviorTreeController::Starting()
             std::cerr << "The journal did not record unit " << unit.unit << ": " << e.what() << std::endl;
         }
         metrics_.unitAdmitted(unit, tree);
-        if (auto found = task_traces_.find(unit.unit); found != task_traces_.end())
+        if (auto found = task_traces_.find(unit.task); found != task_traces_.end())
             found->second->begin();
         if (unit.slot == 0)
         {
@@ -233,7 +233,7 @@ void BehaviorTreeController::Starting()
         if (unit.slot == 0)
             bt_publisher_.reset(); // before its tree goes
         metrics_.unitEnded(unit, tree);
-        if (auto found = task_traces_.find(unit.unit); found != task_traces_.end())
+        if (auto found = task_traces_.find(unit.task); found != task_traces_.end())
         {
             found->second->end(unit.status == BT::NodeStatus::SUCCESS ? "succeeded" : "failed");
             task_traces_.erase(found);
