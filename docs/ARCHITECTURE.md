@@ -64,8 +64,8 @@ A `Skill`'s `subjects` is a JSON array in the order of the capability's Subjects
 `{"key": blackboard key}`, with `"value"` (a constant from planning) or `"element"` (ModelReference keys, read once from
 the AAS) for what the subject is bound to. Each subject's state comes from the state graph by one standard SELECT.
 `parameters` (optional) is a JSON object of the inputs the plan gives, by the Operation's idShorts, sent as given in place
-of their operands (D40): what the planner resolved and the tree cannot (Filling's `NestPosition`, an absolute Z through the
-frame chain), or an output of an earlier call handed on through the blackboard (`parameters="{handed}"`).
+of their operands (D40): what the planner resolved and the tree cannot (Filling's `InsertPosition`, from an absolute Z through
+the frame chain), or an output of an earlier call handed on through the blackboard (`parameters="{handed}"`).
 The Call says what to send and how to read the answer (below); an outcome the model does not declare fails the node. One call node in the tree:
 
 ```xml
@@ -74,17 +74,23 @@ The Call says what to send and how to read the answer (below); an outcome the mo
   <Update update="…Start effects…" bindings="unit={unit}"/>
   <Skill capability='[{"type":"Submodel","value":"…/CapabilityDescription"},…]'
          subjects='[{"id":"…FillingModuleAAS"},{"key":"unit"},{"id":"…FillVolume","value":2.0},…]'
-         call="<sha256>" parameters='{"NestPosition":70.0}' outcome="{outcome}" error="{error}"/>
+         call="<sha256>" parameters='{"InsertPosition":40.0}' results="a03_"
+         outcomes='{"InTolerance":{"update":"…End effects…","awaits":["ASK {…observed effect…}"],
+                    "bindings":"unit={unit};out_weight={a03_Weight};invocation={a03_invocation}"},"OutOfTolerance":{…}}'
+         outcome="{outcome}" error="{error}"/>
   <Switch2 variable="{outcome}" case_1="InTolerance" case_2="OutOfTolerance">
-    <Update update="…End effects…"/>  <Update update="…"/>  <AlwaysFailure/>
+    <AlwaysSuccess/>  <AlwaysFailure name="not planned, replan"/>  <AlwaysFailure/>
   </Switch2>
-  <AwaitQuery query="ASK {…observed effect…}" bindings="…"/>
   <Predicate query="ASK {…Post…}" bindings="…"/>
 </Sequence>
 ```
 
-The call engine (`exec/call_cycle`) can also run Pre, the effects and Post itself (`CallSpec`); the Skill node leaves
-them to the tree.
+The call engine (`exec/call_cycle`) can also run Pre, the Start effects and Post itself (`CallSpec`); the Skill node
+leaves those to the tree. The End effects of each outcome (`outcomes`) are the call's (plan 4.14 step 7 (c)): once
+sent, the call reads the answer, journals it, writes the outcome's End effects with the journal's settling in the
+same request, and awaits the observed ones, on its own thread, so a halt after the call is sent loses nothing. A
+binding to the node's `results` (`{a03_Weight}`) is the answer's output of that name; `{a03_invocation}` the call's
+own `$invocation`. A halted call's late answer is traced under its ended node.
 
 ## The journal (`exec/journal`, plan 4.9)
 

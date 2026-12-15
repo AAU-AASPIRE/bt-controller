@@ -52,7 +52,7 @@ TEST(Capability, ResolvesFillingFromTheModulesAas)
     EXPECT_EQ(resolved.operation.id_short_path, "Dispensing/Start/Start");
     EXPECT_EQ(resolved.outcomes, (std::set<std::string>{"InTolerance", "OutOfTolerance"}));
     EXPECT_EQ(resolved.errors, (std::map<long long, std::string>{{1, "NoContainer"}, {2, "AxisFault"}, {3, "PumpFault"}, {4, "ScaleUnstable"}}));
-    ASSERT_EQ(resolved.subjects.size(), 5u);
+    ASSERT_EQ(resolved.subjects.size(), 6u);
     EXPECT_EQ(resolved.subjects[0]["keys"][0]["value"], AAS);
 
     ASSERT_TRUE(resolved.call);
@@ -62,14 +62,14 @@ TEST(Capability, ResolvesFillingFromTheModulesAas)
     EXPECT_EQ(resolved.call_hash, exec::callHash(resolved.call->call));
     EXPECT_EQ(resolved.call_hash.size(), 64u);
     // what the planner pins in the tree (pddl-planner's execution.skill.call_hash, the same dump of the Call)
-    EXPECT_EQ(resolved.call_hash, "041502ba4149202d93eb69c944cec6633749d08ff002efd8ecd6785c9fc4d75a");
+    EXPECT_EQ(resolved.call_hash, "d88a161768142d07247576cd2fa8b9e6e9348b55840ef724fa1a2b9285b97fb1");
 
     // the Call evaluates as aas-model's test expects
     const json rim = {{"https://smartproductionlab.aau.dk/semantics/RimHeight", 35.0}};
     const json subjects = json::array({{{"id", AAS}}, {{"id", "urn:uuid:1"}, {"state", rim}}, {{"id", "x"}, {"value", 2.0}},
                                        {{"id", "y"}, {"value", {{"min", 1.9}, {"max", 2.1}}}}, {{"id", "shuttle"}}});
-    EXPECT_EQ(exec::callInputs(*resolved.call, subjects, {{"NestPosition", 70.0}}),
-              (json{{"Volume", 2.0}, {"NestPosition", 70.0}, {"RimHeight", 35.0}, {"InsertDepth", 5.0}}));
+    EXPECT_EQ(exec::callInputs(*resolved.call, subjects, {{"InsertPosition", 40.0}}),
+              (json{{"Volume", 2.0}, {"InsertPosition", 40.0}}));
     EXPECT_EQ(exec::callOutcome(*resolved.call, {{"ErrorID", 0}, {"Weight", 2.3}}, subjects), "OutOfTolerance");
 }
 
@@ -95,7 +95,7 @@ TEST(Capability, TheElementsOfAnAasThatAnOperandReferencesAreReadOnce)
     ASSERT_TRUE(resolved.call->elements.contains(weighing["keys"].dump())) << resolved.call->elements.dump();
     const json rim = {{"https://smartproductionlab.aau.dk/semantics/RimHeight", 35.0}};
     const json subjects = json::array({{{"id", AAS}}, {{"id", "u"}, {"state", rim}}, {{"id", "x"}, {"value", 2.0}}, {{"id", "y"}}, {{"id", "s"}}});
-    const auto inputs = exec::callInputs(*resolved.call, subjects, {{"NestPosition", 70.0}});
+    const auto inputs = exec::callInputs(*resolved.call, subjects, {{"InsertPosition", 40.0}});
     EXPECT_EQ(inputs.at("Volume"), 2.0);
     EXPECT_EQ(inputs.at("Seconds"), 1.0) << "Positioning's BottomClearance";
     // Dosing's InsertDepth, the axis's origin (a coordinate, which the plan resolves) and BottomClearance

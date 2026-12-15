@@ -43,21 +43,20 @@ namespace
 
 TEST(Call, FillingSendsTheVolumeTheProductRequires)
 {
-    // The vial's FillVolume and what the needle's depth follows from (70 - 35 + 5 = 40 mm): the vial's rim, the
-    // station's insert depth, and where the vial's face is on the axis, which the plan gives (D40: the axis's zero less
-    // the shuttle's Mount, an absolute Z the tree does not compute).
+    // The vial's FillVolume and where the needle goes, which the plan gives (D40: the axis's zero less the shuttle's
+    // Mount, an absolute Z the tree does not compute, less the vial's rim, plus the insert depth: 100 - 30 - 35 + 5).
     const auto filling = fillingModule("OfferedCapabilities", "Filling");
-    EXPECT_EQ(exec::callInputs(*filling, fillingSubjects(), {{"NestPosition", 70.0}}),
-              (json{{"Volume", 2.0}, {"NestPosition", 70.0}, {"RimHeight", 35.0}, {"InsertDepth", 5.0}}));
+    EXPECT_EQ(exec::callInputs(*filling, fillingSubjects(), {{"InsertPosition", 40.0}}),
+              (json{{"Volume", 2.0}, {"InsertPosition", 40.0}}));
     EXPECT_ANY_THROW(exec::callInputs(*filling, fillingSubjects())) << "without the plan's value it cannot be sent";
 }
 
 TEST(CallInputs, AnInputThePlanGivesIsSentAsGiven)
 {
     const auto filling = fillingModule("OfferedCapabilities", "Filling");
-    const auto sent = exec::callInputs(*filling, fillingSubjects(), {{"NestPosition", 68.5}, {"Volume", 1.5}, {"Other", 1.0}});
+    const auto sent = exec::callInputs(*filling, fillingSubjects(), {{"InsertPosition", 38.5}, {"Volume", 1.5}, {"Other", 1.0}});
     EXPECT_EQ(sent["Volume"], 1.5) << "the plan's value wins over the operand";
-    EXPECT_EQ(sent["NestPosition"], 68.5);
+    EXPECT_EQ(sent["InsertPosition"], 38.5);
     EXPECT_FALSE(sent.contains("Other")) << "only the Call's inputs are sent";
 }
 

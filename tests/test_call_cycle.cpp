@@ -89,7 +89,7 @@ namespace
         spec.pre = "ASK { $unit <" + LAB + "Empty> true }";
         spec.start = {"INSERT DATA { $module <" + LAB + "Filling> $unit }", {}};
         spec.call = std::move(call);
-        spec.parameters = {{"NestPosition", 70.0}}; // resolved by the planner: the axis's zero less the shuttle's Mount
+        spec.parameters = {{"InsertPosition", 40.0}}; // resolved by the planner: where the needle goes on its axis
         spec.operation = {MODULE + "/submodels/Skills", "Dispensing/Start/Start"};
         spec.outcomes["InTolerance"] = {"INSERT DATA { $unit <" + LAB + "FillResult> \"InTolerance\" . $unit <urn:p#source> $invocation }",
                                         {"ASK { $module <" + LAB + "Idle> true }"}};
@@ -114,7 +114,7 @@ TEST(CallCycle, RunsThePhasesInOrderAndAppliesTheOutcomeNamed)
     EXPECT_EQ(result.steps, (std::vector<std::string>{"pre", "start effects", "subjects", "call", "invoke", "answer",
                                                       "reply", "end effects", "end observed", "post"}));
     ASSERT_EQ(invoker.calls.size(), 1u);
-    EXPECT_EQ(invoker.calls[0], (json{{"Volume", 2.0}, {"NestPosition", 70.0}, {"RimHeight", 35.0}, {"InsertDepth", 5.0}}));
+    EXPECT_EQ(invoker.calls[0], (json{{"Volume", 2.0}, {"InsertPosition", 40.0}}));
 
     ASSERT_EQ(store.log.size(), 6u);
     EXPECT_EQ(store.log[0], "ask ASK { <" + UNIT + "> <" + LAB + "Empty> true }");
@@ -357,7 +357,7 @@ TEST(CallCycle, TheJournalRecordsACallBeforeItIsMadeAndItsAnswerAfter)
     EXPECT_EQ(journal.log, (std::vector<std::string>{"sent", "answered"}));
     EXPECT_EQ(journal.last_sent.unit, UNIT);
     EXPECT_EQ(journal.last_sent.invocation, result.invocation);
-    EXPECT_EQ(journal.last_sent.inputs, (json{{"Volume", 2.0}, {"NestPosition", 70.0}, {"RimHeight", 35.0}, {"InsertDepth", 5.0}}));
+    EXPECT_EQ(journal.last_sent.inputs, (json{{"Volume", 2.0}, {"InsertPosition", 40.0}}));
     EXPECT_EQ(journal.last_sent.subjects.size(), 5u);
     EXPECT_EQ(journal.last_answer.status, "Succeeded");
     EXPECT_EQ(journal.last_answer.outcome, "InTolerance");

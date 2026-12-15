@@ -1,5 +1,5 @@
 {
- "source": "aas-model examples/aas/FillingModuleAAS.json at c9e0840: the Filling capability, the Dispensing skill and the module's Variables (its coordinates)",
+ "source": "aas-model examples/aas/FillingModuleAAS.json at c1b1af8: the Filling capability, the Dispensing skill and the module's Variables (its coordinates)",
  "submodels": [
   {
    "description": [
@@ -840,6 +840,39 @@
               ],
               "type": "ExternalReference"
              }
+            },
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "The task occupying the resource."
+              }
+             ],
+             "displayName": [
+              {
+               "language": "en",
+               "text": "Task served"
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/semantics/Task"
+               }
+              ],
+              "type": "ExternalReference"
+             }
             }
            ]
           },
@@ -1345,7 +1378,7 @@
                  "displayName": [
                   {
                    "language": "en",
-                   "text": "TransferPoint"
+                   "text": "Fill"
                   }
                  ],
                  "idShort": "Term_01",
@@ -1375,7 +1408,7 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "TransferPoint"
+                    "value": "Fill"
                    }
                   ],
                   "type": "ModelReference"
@@ -1387,7 +1420,7 @@
                "description": [
                 {
                  "language": "en",
-                 "text": "Serves the unit"
+                 "text": "Serves the task"
                 }
                ],
                "displayName": [
@@ -1509,7 +1542,7 @@
                  "displayName": [
                   {
                    "language": "en",
-                   "text": "Unit being filled"
+                   "text": "Task served"
                   }
                  ],
                  "idShort": "Term_01",
@@ -1547,7 +1580,7 @@
                    },
                    {
                     "type": "ReferenceElement",
-                    "value": "1"
+                    "value": "5"
                    }
                   ],
                   "type": "ModelReference"
@@ -3661,7 +3694,7 @@
                    },
                    {
                     "type": "Property",
-                    "value": "NestPosition"
+                    "value": "InsertPosition"
                    }
                   ],
                   "type": "ModelReference"
@@ -3692,7 +3725,7 @@
                     ],
                     "type": "ExternalReference"
                    },
-                   "value": "$0 - $1",
+                   "value": "$0 - $1 - $2 + $3",
                    "valueType": "xs:string"
                   },
                   {
@@ -3862,121 +3895,7 @@
                        "type": "ExternalReference"
                       }
                      ]
-                    }
-                   ]
-                  }
-                 ]
-                }
-               ]
-              },
-              {
-               "modelType": "SubmodelElementCollection",
-               "semanticId": {
-                "keys": [
-                 {
-                  "type": "GlobalReference",
-                  "value": "https://smartproductionlab.aau.dk/execution/Call/Input/1/0"
-                 }
-                ],
-                "type": "ExternalReference"
-               },
-               "value": [
-                {
-                 "idShort": "Variable",
-                 "modelType": "ReferenceElement",
-                 "semanticId": {
-                  "keys": [
-                   {
-                    "type": "GlobalReference",
-                    "value": "https://smartproductionlab.aau.dk/execution/Call/Input/Variable/1/0"
-                   }
-                  ],
-                  "type": "ExternalReference"
-                 },
-                 "value": {
-                  "keys": [
-                   {
-                    "type": "Submodel",
-                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Skills"
-                   },
-                   {
-                    "type": "SubmodelElementCollection",
-                    "value": "Dispensing"
-                   },
-                   {
-                    "type": "SubmodelElementCollection",
-                    "value": "Start"
-                   },
-                   {
-                    "type": "Operation",
-                    "value": "Start"
-                   },
-                   {
-                    "type": "Property",
-                    "value": "RimHeight"
-                   }
-                  ],
-                  "type": "ModelReference"
-                 }
-                },
-                {
-                 "idShort": "Formula",
-                 "modelType": "SubmodelElementCollection",
-                 "semanticId": {
-                  "keys": [
-                   {
-                    "type": "GlobalReference",
-                    "value": "https://smartproductionlab.aau.dk/execution/Term/Formula/1/0"
-                   }
-                  ],
-                  "type": "ExternalReference"
-                 },
-                 "value": [
-                  {
-                   "idShort": "Text",
-                   "modelType": "Property",
-                   "semanticId": {
-                    "keys": [
-                     {
-                      "type": "GlobalReference",
-                      "value": "https://smartproductionlab.aau.dk/execution/Term/Formula/Text/1/0"
-                     }
-                    ],
-                    "type": "ExternalReference"
-                   },
-                   "value": "$0",
-                   "valueType": "xs:string"
-                  },
-                  {
-                   "description": [
-                    {
-                     "language": "en",
-                     "text": "What the formula's $0, $1, ... stand for, in order."
-                    }
-                   ],
-                   "idShort": "Arguments",
-                   "modelType": "SubmodelElementList",
-                   "orderRelevant": true,
-                   "semanticId": {
-                    "keys": [
-                     {
-                      "type": "GlobalReference",
-                      "value": "https://smartproductionlab.aau.dk/execution/Term/Arguments/1/0"
-                     }
-                    ],
-                    "type": "ExternalReference"
-                   },
-                   "semanticIdListElement": {
-                    "keys": [
-                     {
-                      "type": "GlobalReference",
-                      "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
-                     }
-                    ],
-                    "type": "ExternalReference"
-                   },
-                   "typeValueListElement": "RelationshipElement",
-                   "value": [
+                    },
                     {
                      "displayName": [
                       {
@@ -4051,104 +3970,66 @@
                        "type": "ExternalReference"
                       }
                      ]
+                    },
+                    {
+                     "displayName": [
+                      {
+                       "language": "en",
+                       "text": "InsertDepth"
+                      }
+                     ],
+                     "first": {
+                      "keys": [
+                       {
+                        "type": "AssetAdministrationShell",
+                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS"
+                       }
+                      ],
+                      "type": "ModelReference"
+                     },
+                     "modelType": "RelationshipElement",
+                     "second": {
+                      "keys": [
+                       {
+                        "type": "Submodel",
+                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/CapabilityDescription"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "AuxiliaryCapabilities"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "Dosing"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "PropertySet"
+                       },
+                       {
+                        "type": "SubmodelElementCollection",
+                        "value": "InsertDepth"
+                       },
+                       {
+                        "type": "Property",
+                        "value": "Value"
+                       }
+                      ],
+                      "type": "ModelReference"
+                     },
+                     "semanticId": {
+                      "keys": [
+                       {
+                        "type": "GlobalReference",
+                        "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                       }
+                      ],
+                      "type": "ExternalReference"
+                     }
                     }
                    ]
                   }
                  ]
-                }
-               ]
-              },
-              {
-               "modelType": "SubmodelElementCollection",
-               "semanticId": {
-                "keys": [
-                 {
-                  "type": "GlobalReference",
-                  "value": "https://smartproductionlab.aau.dk/execution/Call/Input/1/0"
-                 }
-                ],
-                "type": "ExternalReference"
-               },
-               "value": [
-                {
-                 "idShort": "Variable",
-                 "modelType": "ReferenceElement",
-                 "semanticId": {
-                  "keys": [
-                   {
-                    "type": "GlobalReference",
-                    "value": "https://smartproductionlab.aau.dk/execution/Call/Input/Variable/1/0"
-                   }
-                  ],
-                  "type": "ExternalReference"
-                 },
-                 "value": {
-                  "keys": [
-                   {
-                    "type": "Submodel",
-                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Skills"
-                   },
-                   {
-                    "type": "SubmodelElementCollection",
-                    "value": "Dispensing"
-                   },
-                   {
-                    "type": "SubmodelElementCollection",
-                    "value": "Start"
-                   },
-                   {
-                    "type": "Operation",
-                    "value": "Start"
-                   },
-                   {
-                    "type": "Property",
-                    "value": "InsertDepth"
-                   }
-                  ],
-                  "type": "ModelReference"
-                 }
-                },
-                {
-                 "idShort": "ValueReference",
-                 "modelType": "ReferenceElement",
-                 "semanticId": {
-                  "keys": [
-                   {
-                    "type": "GlobalReference",
-                    "value": "https://smartproductionlab.aau.dk/execution/Term/ValueReference/1/0"
-                   }
-                  ],
-                  "type": "ExternalReference"
-                 },
-                 "value": {
-                  "keys": [
-                   {
-                    "type": "Submodel",
-                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/CapabilityDescription"
-                   },
-                   {
-                    "type": "SubmodelElementCollection",
-                    "value": "AuxiliaryCapabilities"
-                   },
-                   {
-                    "type": "SubmodelElementCollection",
-                    "value": "Dosing"
-                   },
-                   {
-                    "type": "SubmodelElementCollection",
-                    "value": "PropertySet"
-                   },
-                   {
-                    "type": "SubmodelElementCollection",
-                    "value": "InsertDepth"
-                   },
-                   {
-                    "type": "Property",
-                    "value": "Value"
-                   }
-                  ],
-                  "type": "ModelReference"
-                 }
                 }
                ]
               }
@@ -5440,7 +5321,7 @@
                  "displayName": [
                   {
                    "language": "en",
-                   "text": "TransferPoint"
+                   "text": "Fill"
                   }
                  ],
                  "idShort": "Term_01",
@@ -5470,7 +5351,7 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "TransferPoint"
+                    "value": "Fill"
                    }
                   ],
                   "type": "ModelReference"
@@ -6953,7 +6834,7 @@
                  "displayName": [
                   {
                    "language": "en",
-                   "text": "TransferPoint"
+                   "text": "Fill"
                   }
                  ],
                  "idShort": "Term_01",
@@ -6983,7 +6864,7 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "TransferPoint"
+                    "value": "Fill"
                    }
                   ],
                   "type": "ModelReference"
@@ -8485,51 +8366,6 @@
              "description": [
               {
                "language": "en",
-               "text": "A subject of the capability."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Transfer point"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Variables"
-               },
-               {
-                "type": "SubmodelElementCollection",
-                "value": "Measurements"
-               },
-               {
-                "type": "SubmodelElementCollection",
-                "value": "Coordinates"
-               },
-               {
-                "type": "SubmodelElementCollection",
-                "value": "TransferPoint"
-               }
-              ],
-              "type": "ModelReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
                "text": "A carrier."
               }
              ],
@@ -8591,6 +8427,39 @@
               ],
               "type": "ExternalReference"
              }
+            },
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "The task occupying the resource."
+              }
+             ],
+             "displayName": [
+              {
+               "language": "en",
+               "text": "Task served"
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/semantics/Task"
+               }
+              ],
+              "type": "ExternalReference"
+             }
             }
            ]
           },
@@ -8636,178 +8505,6 @@
                "description": [
                 {
                  "language": "en",
-                 "text": "Shuttle at the transfer point"
-                }
-               ],
-               "displayName": [
-                {
-                 "language": "en",
-                 "text": "Equals"
-                }
-               ],
-               "idShort": "Term_00",
-               "modelType": "SubmodelElementCollection",
-               "semanticId": {
-                "keys": [
-                 {
-                  "type": "GlobalReference",
-                  "value": "https://smartproductionlab.aau.dk/execution/Relation/1/0"
-                 }
-                ],
-                "type": "ExternalReference"
-               },
-               "supplementalSemanticIds": [
-                {
-                 "keys": [
-                  {
-                   "type": "GlobalReference",
-                   "value": "http://www.openmath.org/cd/relation1#eq"
-                  }
-                 ],
-                 "type": "ExternalReference"
-                }
-               ],
-               "value": [
-                {
-                 "displayName": [
-                  {
-                   "language": "en",
-                   "text": "Location"
-                  }
-                 ],
-                 "idShort": "Term_00",
-                 "modelType": "SubmodelElementCollection",
-                 "semanticId": {
-                  "keys": [
-                   {
-                    "type": "GlobalReference",
-                    "value": "https://smartproductionlab.aau.dk/execution/Fluent/1/0"
-                   }
-                  ],
-                  "type": "ExternalReference"
-                 },
-                 "supplementalSemanticIds": [
-                  {
-                   "keys": [
-                    {
-                     "type": "GlobalReference",
-                     "value": "https://smartproductionlab.aau.dk/semantics/Location"
-                    }
-                   ],
-                   "type": "ExternalReference"
-                  }
-                 ],
-                 "value": [
-                  {
-                   "description": [
-                    {
-                     "language": "en",
-                     "text": "The subject whose property the Fluent is about: an item of Subjects."
-                    }
-                   ],
-                   "displayName": [
-                    {
-                     "language": "en",
-                     "text": "Delivering shuttle"
-                    }
-                   ],
-                   "idShort": "Subject",
-                   "modelType": "ReferenceElement",
-                   "semanticId": {
-                    "keys": [
-                     {
-                      "type": "GlobalReference",
-                      "value": "https://smartproductionlab.aau.dk/execution/Term/Subject/1/0"
-                     }
-                    ],
-                    "type": "ExternalReference"
-                   },
-                   "value": {
-                    "keys": [
-                     {
-                      "type": "Submodel",
-                      "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/CapabilityDescription"
-                     },
-                     {
-                      "type": "SubmodelElementCollection",
-                      "value": "ModuleControl"
-                     },
-                     {
-                      "type": "SubmodelElementCollection",
-                      "value": "Occupying"
-                     },
-                     {
-                      "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
-                     },
-                     {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "2"
-                     }
-                    ],
-                    "type": "ModelReference"
-                   }
-                  }
-                 ]
-                },
-                {
-                 "displayName": [
-                  {
-                   "language": "en",
-                   "text": "Transfer point"
-                  }
-                 ],
-                 "idShort": "Term_01",
-                 "modelType": "ReferenceElement",
-                 "semanticId": {
-                  "keys": [
-                   {
-                    "type": "GlobalReference",
-                    "value": "https://smartproductionlab.aau.dk/execution/Term/ValueReference/1/0"
-                   }
-                  ],
-                  "type": "ExternalReference"
-                 },
-                 "value": {
-                  "keys": [
-                   {
-                    "type": "Submodel",
-                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/CapabilityDescription"
-                   },
-                   {
-                    "type": "SubmodelElementCollection",
-                    "value": "ModuleControl"
-                   },
-                   {
-                    "type": "SubmodelElementCollection",
-                    "value": "Occupying"
-                   },
-                   {
-                    "type": "SubmodelElementCollection",
-                    "value": "CapabilityRelations"
-                   },
-                   {
-                    "type": "SubmodelElementList",
-                    "value": "Subjects"
-                   },
-                   {
-                    "type": "ReferenceElement",
-                    "value": "1"
-                   }
-                  ],
-                  "type": "ModelReference"
-                 }
-                }
-               ]
-              },
-              {
-               "description": [
-                {
-                 "language": "en",
                  "text": "Unit on the shuttle"
                 }
                ],
@@ -8817,7 +8514,7 @@
                  "text": "Equals"
                 }
                ],
-               "idShort": "Term_01",
+               "idShort": "Term_00",
                "modelType": "SubmodelElementCollection",
                "semanticId": {
                 "keys": [
@@ -8918,7 +8615,7 @@
                      },
                      {
                       "type": "ReferenceElement",
-                      "value": "3"
+                      "value": "2"
                      }
                     ],
                     "type": "ModelReference"
@@ -8968,7 +8665,7 @@
                    },
                    {
                     "type": "ReferenceElement",
-                    "value": "2"
+                    "value": "1"
                    }
                   ],
                   "type": "ModelReference"
@@ -9022,7 +8719,7 @@
                "description": [
                 {
                  "language": "en",
-                 "text": "Serves the unit"
+                 "text": "Serves the task"
                 }
                ],
                "displayName": [
@@ -9144,7 +8841,7 @@
                  "displayName": [
                   {
                    "language": "en",
-                   "text": "Unit received"
+                   "text": "Task served"
                   }
                  ],
                  "idShort": "Term_01",
@@ -9432,51 +9129,6 @@
              "description": [
               {
                "language": "en",
-               "text": "A subject of the capability."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Transfer point"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Variables"
-               },
-               {
-                "type": "SubmodelElementCollection",
-                "value": "Measurements"
-               },
-               {
-                "type": "SubmodelElementCollection",
-                "value": "Coordinates"
-               },
-               {
-                "type": "SubmodelElementCollection",
-                "value": "TransferPoint"
-               }
-              ],
-              "type": "ModelReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
                "text": "A carrier."
               }
              ],
@@ -9538,6 +9190,39 @@
               ],
               "type": "ExternalReference"
              }
+            },
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "The task occupying the resource."
+              }
+             ],
+             "displayName": [
+              {
+               "language": "en",
+               "text": "Task served"
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/semantics/Task"
+               }
+              ],
+              "type": "ExternalReference"
+             }
             }
            ]
           },
@@ -9583,178 +9268,6 @@
                "description": [
                 {
                  "language": "en",
-                 "text": "Shuttle at the transfer point"
-                }
-               ],
-               "displayName": [
-                {
-                 "language": "en",
-                 "text": "Equals"
-                }
-               ],
-               "idShort": "Term_00",
-               "modelType": "SubmodelElementCollection",
-               "semanticId": {
-                "keys": [
-                 {
-                  "type": "GlobalReference",
-                  "value": "https://smartproductionlab.aau.dk/execution/Relation/1/0"
-                 }
-                ],
-                "type": "ExternalReference"
-               },
-               "supplementalSemanticIds": [
-                {
-                 "keys": [
-                  {
-                   "type": "GlobalReference",
-                   "value": "http://www.openmath.org/cd/relation1#eq"
-                  }
-                 ],
-                 "type": "ExternalReference"
-                }
-               ],
-               "value": [
-                {
-                 "displayName": [
-                  {
-                   "language": "en",
-                   "text": "Location"
-                  }
-                 ],
-                 "idShort": "Term_00",
-                 "modelType": "SubmodelElementCollection",
-                 "semanticId": {
-                  "keys": [
-                   {
-                    "type": "GlobalReference",
-                    "value": "https://smartproductionlab.aau.dk/execution/Fluent/1/0"
-                   }
-                  ],
-                  "type": "ExternalReference"
-                 },
-                 "supplementalSemanticIds": [
-                  {
-                   "keys": [
-                    {
-                     "type": "GlobalReference",
-                     "value": "https://smartproductionlab.aau.dk/semantics/Location"
-                    }
-                   ],
-                   "type": "ExternalReference"
-                  }
-                 ],
-                 "value": [
-                  {
-                   "description": [
-                    {
-                     "language": "en",
-                     "text": "The subject whose property the Fluent is about: an item of Subjects."
-                    }
-                   ],
-                   "displayName": [
-                    {
-                     "language": "en",
-                     "text": "Collecting shuttle"
-                    }
-                   ],
-                   "idShort": "Subject",
-                   "modelType": "ReferenceElement",
-                   "semanticId": {
-                    "keys": [
-                     {
-                      "type": "GlobalReference",
-                      "value": "https://smartproductionlab.aau.dk/execution/Term/Subject/1/0"
-                     }
-                    ],
-                    "type": "ExternalReference"
-                   },
-                   "value": {
-                    "keys": [
-                     {
-                      "type": "Submodel",
-                      "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/CapabilityDescription"
-                     },
-                     {
-                      "type": "SubmodelElementCollection",
-                      "value": "ModuleControl"
-                     },
-                     {
-                      "type": "SubmodelElementCollection",
-                      "value": "Releasing"
-                     },
-                     {
-                      "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
-                     },
-                     {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "2"
-                     }
-                    ],
-                    "type": "ModelReference"
-                   }
-                  }
-                 ]
-                },
-                {
-                 "displayName": [
-                  {
-                   "language": "en",
-                   "text": "Transfer point"
-                  }
-                 ],
-                 "idShort": "Term_01",
-                 "modelType": "ReferenceElement",
-                 "semanticId": {
-                  "keys": [
-                   {
-                    "type": "GlobalReference",
-                    "value": "https://smartproductionlab.aau.dk/execution/Term/ValueReference/1/0"
-                   }
-                  ],
-                  "type": "ExternalReference"
-                 },
-                 "value": {
-                  "keys": [
-                   {
-                    "type": "Submodel",
-                    "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/CapabilityDescription"
-                   },
-                   {
-                    "type": "SubmodelElementCollection",
-                    "value": "ModuleControl"
-                   },
-                   {
-                    "type": "SubmodelElementCollection",
-                    "value": "Releasing"
-                   },
-                   {
-                    "type": "SubmodelElementCollection",
-                    "value": "CapabilityRelations"
-                   },
-                   {
-                    "type": "SubmodelElementList",
-                    "value": "Subjects"
-                   },
-                   {
-                    "type": "ReferenceElement",
-                    "value": "1"
-                   }
-                  ],
-                  "type": "ModelReference"
-                 }
-                }
-               ]
-              },
-              {
-               "description": [
-                {
-                 "language": "en",
                  "text": "Unit on the shuttle"
                 }
                ],
@@ -9764,7 +9277,7 @@
                  "text": "Equals"
                 }
                ],
-               "idShort": "Term_01",
+               "idShort": "Term_00",
                "modelType": "SubmodelElementCollection",
                "semanticId": {
                 "keys": [
@@ -9865,7 +9378,7 @@
                      },
                      {
                       "type": "ReferenceElement",
-                      "value": "3"
+                      "value": "2"
                      }
                     ],
                     "type": "ModelReference"
@@ -9915,7 +9428,7 @@
                    },
                    {
                     "type": "ReferenceElement",
-                    "value": "2"
+                    "value": "1"
                    }
                   ],
                   "type": "ModelReference"
@@ -9927,7 +9440,7 @@
                "description": [
                 {
                  "language": "en",
-                 "text": "Serves the unit"
+                 "text": "Serves the task"
                 }
                ],
                "displayName": [
@@ -9936,7 +9449,7 @@
                  "text": "Equals"
                 }
                ],
-               "idShort": "Term_02",
+               "idShort": "Term_01",
                "modelType": "SubmodelElementCollection",
                "semanticId": {
                 "keys": [
@@ -10049,7 +9562,7 @@
                  "displayName": [
                   {
                    "language": "en",
-                   "text": "Unit released"
+                   "text": "Task served"
                   }
                  ],
                  "idShort": "Term_01",
@@ -10664,10 +10177,10 @@
             "description": [
              {
               "language": "en",
-              "text": "Where the face the container stands on is along the axis, mm"
+              "text": "Where along the axis the needle's tip goes, mm"
              }
             ],
-            "idShort": "NestPosition",
+            "idShort": "InsertPosition",
             "modelType": "Property",
             "semanticId": {
              "keys": [
@@ -10683,81 +10196,13 @@
               "keys": [
                {
                 "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/semantics/NestPosition"
+                "value": "https://smartproductionlab.aau.dk/semantics/InsertPosition"
                }
               ],
               "type": "ExternalReference"
              }
             ],
-            "value": "70.0",
-            "valueType": "xs:double"
-           }
-          },
-          {
-           "value": {
-            "description": [
-             {
-              "language": "en",
-              "text": "Height of the container's rim above that face, mm"
-             }
-            ],
-            "idShort": "RimHeight",
-            "modelType": "Property",
-            "semanticId": {
-             "keys": [
-              {
-               "type": "GlobalReference",
-               "value": "https://smartproductionlab.aau.dk/aas/OperationVariable/Parameter/1/0"
-              }
-             ],
-             "type": "ExternalReference"
-            },
-            "supplementalSemanticIds": [
-             {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/semantics/RimHeight"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            ],
-            "value": "35.0",
-            "valueType": "xs:double"
-           }
-          },
-          {
-           "value": {
-            "description": [
-             {
-              "language": "en",
-              "text": "How far below the rim the needle goes, mm"
-             }
-            ],
-            "idShort": "InsertDepth",
-            "modelType": "Property",
-            "semanticId": {
-             "keys": [
-              {
-               "type": "GlobalReference",
-               "value": "https://smartproductionlab.aau.dk/aas/OperationVariable/Parameter/1/0"
-              }
-             ],
-             "type": "ExternalReference"
-            },
-            "supplementalSemanticIds": [
-             {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/semantics/InsertDepth"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            ],
-            "value": "5.0",
+            "value": "40.0",
             "valueType": "xs:double"
            }
           }
@@ -11058,7 +10503,7 @@
                     ],
                     "type": "ExternalReference"
                    },
-                   "value": "$0 - $1 + $2",
+                   "value": "$0",
                    "valueType": "xs:string"
                   },
                   {
@@ -11095,7 +10540,7 @@
                      "displayName": [
                       {
                        "language": "en",
-                       "text": "NestPosition"
+                       "text": "InsertPosition"
                       }
                      ],
                      "first": {
@@ -11128,111 +10573,7 @@
                        },
                        {
                         "type": "Property",
-                        "value": "NestPosition"
-                       }
-                      ],
-                      "type": "ModelReference"
-                     },
-                     "semanticId": {
-                      "keys": [
-                       {
-                        "type": "GlobalReference",
-                        "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
-                       }
-                      ],
-                      "type": "ExternalReference"
-                     }
-                    },
-                    {
-                     "displayName": [
-                      {
-                       "language": "en",
-                       "text": "RimHeight"
-                      }
-                     ],
-                     "first": {
-                      "keys": [
-                       {
-                        "type": "AssetAdministrationShell",
-                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS"
-                       }
-                      ],
-                      "type": "ModelReference"
-                     },
-                     "modelType": "RelationshipElement",
-                     "second": {
-                      "keys": [
-                       {
-                        "type": "Submodel",
-                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Skills"
-                       },
-                       {
-                        "type": "SubmodelElementCollection",
-                        "value": "Dispensing"
-                       },
-                       {
-                        "type": "SubmodelElementCollection",
-                        "value": "Start"
-                       },
-                       {
-                        "type": "Operation",
-                        "value": "Start"
-                       },
-                       {
-                        "type": "Property",
-                        "value": "RimHeight"
-                       }
-                      ],
-                      "type": "ModelReference"
-                     },
-                     "semanticId": {
-                      "keys": [
-                       {
-                        "type": "GlobalReference",
-                        "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
-                       }
-                      ],
-                      "type": "ExternalReference"
-                     }
-                    },
-                    {
-                     "displayName": [
-                      {
-                       "language": "en",
-                       "text": "InsertDepth"
-                      }
-                     ],
-                     "first": {
-                      "keys": [
-                       {
-                        "type": "AssetAdministrationShell",
-                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS"
-                       }
-                      ],
-                      "type": "ModelReference"
-                     },
-                     "modelType": "RelationshipElement",
-                     "second": {
-                      "keys": [
-                       {
-                        "type": "Submodel",
-                        "value": "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Skills"
-                       },
-                       {
-                        "type": "SubmodelElementCollection",
-                        "value": "Dispensing"
-                       },
-                       {
-                        "type": "SubmodelElementCollection",
-                        "value": "Start"
-                       },
-                       {
-                        "type": "Operation",
-                        "value": "Start"
-                       },
-                       {
-                        "type": "Property",
-                        "value": "InsertDepth"
+                        "value": "InsertPosition"
                        }
                       ],
                       "type": "ModelReference"
@@ -12174,10 +11515,10 @@
          "displayName": [
           {
            "language": "en",
-           "text": "Filling module transfer point"
+           "text": "Where a shuttle stands for filling"
           }
          ],
-         "idShort": "TransferPoint",
+         "idShort": "Fill",
          "modelType": "SubmodelElementCollection",
          "semanticId": {
           "keys": [
@@ -12193,7 +11534,7 @@
            "keys": [
             {
              "type": "GlobalReference",
-             "value": "https://smartproductionlab.aau.dk/semantics/TransferPoint"
+             "value": "https://smartproductionlab.aau.dk/semantics/ProcessingPoint"
             }
            ],
            "type": "ExternalReference"
@@ -12486,7 +11827,7 @@
              },
              {
               "type": "SubmodelElementCollection",
-              "value": "TransferPoint"
+              "value": "Fill"
              }
             ],
             "type": "ModelReference"
@@ -12576,7 +11917,7 @@
             ],
             "type": "ExternalReference"
            },
-           "value": "70.0",
+           "value": "100.0",
            "valueType": "xs:double"
           },
           {
@@ -13316,7 +12657,7 @@
        ]
       },
       {
-       "idShort": "TransferPointX",
+       "idShort": "FillX",
        "modelType": "SubmodelElementCollection",
        "semanticId": {
         "keys": [
@@ -13373,7 +12714,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "TransferPoint"
+            "value": "Fill"
            }
           ],
           "type": "ModelReference"
@@ -13412,7 +12753,7 @@
        ]
       },
       {
-       "idShort": "TransferPointY",
+       "idShort": "FillY",
        "modelType": "SubmodelElementCollection",
        "semanticId": {
         "keys": [
@@ -13469,7 +12810,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "TransferPoint"
+            "value": "Fill"
            }
           ],
           "type": "ModelReference"
