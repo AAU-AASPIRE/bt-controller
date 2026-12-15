@@ -744,6 +744,58 @@ namespace bt_nodes
         span_.reset();
     }
 
+    // ── WaitTurn ─────────────────────────────────────────────────────
+
+    WaitTurn::WaitTurn(const std::string &name, const BT::NodeConfig &config) : BT::DecoratorNode(name, config) {}
+
+    BT::PortsList WaitTurn::providedPorts()
+    {
+        return {BT::InputPort<std::string>("resource", "the instance occupied: its IRI, or {key}"),
+                BT::InputPort<std::string>("task", "{task}", "the task whose turn it waits for")};
+    }
+
+    BT::NodeStatus WaitTurn::tick()
+    {
+        if (!passed_)
+        {
+            std::shared_ptr<TurnLedger> ledger;
+            if (auto entry = config().blackboard->getAnyLocked(std::string("@") + TURNS_KEY); entry && !entry->empty())
+                ledger = entry->cast<std::shared_ptr<TurnLedger>>();
+            const std::string resource = required(*this, "resource");
+            const std::string task = required(*this, "task");
+            if (ledger && !ledger->mayOccupy(resource, task))
+            {
+                if (!waited_)
+                {
+                    waited_ = true;
+                    since_ = trace::Clock::now();
+                }
+                waited_for_ = ledger->next(resource);
+                return BT::NodeStatus::RUNNING;
+            }
+            passed_ = true;
+            if (waited_)
+                if (auto trace = taskTrace(*this))
+                    trace->phase({"ready-wait", since_, trace::Clock::now()}, {{"waited_for", waited_for_}});
+        }
+        const auto status = child()->executeTick();
+        if (BT::isStatusCompleted(status))
+        {
+            if (status == BT::NodeStatus::SUCCESS)
+                if (auto entry = config().blackboard->getAnyLocked(std::string("@") + TURNS_KEY); entry && !entry->empty())
+                    entry->cast<std::shared_ptr<TurnLedger>>()->taken(required(*this, "resource"), required(*this, "task"));
+            passed_ = waited_ = false;
+            resetChild();
+        }
+        return status;
+    }
+
+    void WaitTurn::halt()
+    {
+        passed_ = waited_ = false;
+        BT::DecoratorNode::halt();
+    }
+
     // ── Step ─────────────────────────────────────────────────────────
 
     Step::Step(const std::string &name, const BT::NodeConfig &config) : BT::DecoratorNode(name, config) {}
@@ -794,6 +846,7 @@ namespace bt_nodes
     void registerNodes(BT::BehaviorTreeFactory &factory, NodeContext &context)
     {
         factory.registerNodeType<Step>("Step");
+        factory.registerNodeType<WaitTurn>("WaitTurn");
         factory.registerNodeType<MintUnit>("MintUnit");
         factory.registerNodeType<Predicate>("Predicate", std::ref(context));
         factory.registerNodeType<Bind>("Bind", std::ref(context));

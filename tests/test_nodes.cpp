@@ -3,6 +3,10 @@
 
 #include <gtest/gtest.h>
 
+#include <behaviortree_cpp/xml_parsing.h>
+#include <cstdlib>
+#include <fstream>
+
 #include <atomic>
 #include <functional>
 #include <set>
@@ -490,6 +494,89 @@ TEST_F(Fixture, AnOccupyLeafGivesUpOnAnyOtherError)
     EXPECT_EQ(run(t), BT::NodeStatus::FAILURE);
     EXPECT_EQ(calls.size(), 1u);
     EXPECT_EQ(t.rootBlackboard()->get<std::string>("error"), "PumpFault");
+}
+
+// ── Turns (plan 4.14 step 7 (b)) ───────────────────────────────────
+
+TEST(TurnLedger, ATaskMayOccupyInItsTurnOrWhenTheScheduleDidNotPlaceItThere)
+{
+    TurnLedger ledger;
+    ledger.set({{"urn:shuttle", {"urn:task:B", "urn:task:A"}}});
+    EXPECT_TRUE(ledger.mayOccupy("urn:shuttle", "urn:task:B"));
+    EXPECT_FALSE(ledger.mayOccupy("urn:shuttle", "urn:task:A"));
+    EXPECT_TRUE(ledger.mayOccupy("urn:shuttle", "urn:task:C")) << "not in the order: an unplanned branch, the resource's queue";
+    EXPECT_TRUE(ledger.mayOccupy("urn:module", "urn:task:A")) << "a resource the schedule does not order";
+    ledger.taken("urn:shuttle", "urn:task:B");
+    EXPECT_TRUE(ledger.mayOccupy("urn:shuttle", "urn:task:A"));
+    ledger.set({{"urn:shuttle", {"urn:task:B", "urn:task:A"}}});
+    ledger.drop("urn:task:B");
+    EXPECT_EQ(ledger.next("urn:shuttle"), "urn:task:A") << "an ended task's turns pass on";
+}
+
+TEST_F(Fixture, EachTasksTreeOccupiesInTheOrderOfTheSharedLedger)
+{
+    auto shared = BT::Blackboard::create();
+    auto ledger = std::make_shared<TurnLedger>();
+    shared->set(TURNS_KEY, ledger);
+    ledger->set({{"urn:shuttle", {"urn:task:B", "urn:task:A"}}});
+    auto tree = [&](const std::string &task)
+    {
+        auto blackboard = BT::Blackboard::create(shared);
+        blackboard->set("task", "urn:task:" + task);
+        return factory.createTreeFromText(R"(<root BTCPP_format="4"><BehaviorTree ID="Unit">
+            <WaitTurn resource="urn:shuttle"><Update update="INSERT DATA { &lt;urn:)" + task +
+                                              R"(&gt; &lt;urn:p#occupies&gt; 1 }"/></WaitTurn>
+        </BehaviorTree></root>)", blackboard);
+    };
+    auto a = tree("A"), b = tree("B");
+    EXPECT_EQ(a.tickOnce(), BT::NodeStatus::RUNNING) << "B's turn first";
+    EXPECT_EQ(a.tickOnce(), BT::NodeStatus::RUNNING);
+    EXPECT_TRUE(asked(store, "update ").empty());
+    EXPECT_EQ(b.tickOnce(), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(ledger->next("urn:shuttle"), "urn:task:A") << "B occupied it: its turn is over";
+    EXPECT_EQ(a.tickOnce(), BT::NodeStatus::SUCCESS);
+    const auto updates = asked(store, "update ");
+    ASSERT_EQ(updates.size(), 2u);
+    EXPECT_NE(updates[0].find("<urn:B>"), std::string::npos);
+    EXPECT_NE(updates[1].find("<urn:A>"), std::string::npos);
+}
+
+TEST_F(Fixture, WithoutALedgerWaitTurnIsItsChild)
+{
+    auto blackboard = BT::Blackboard::create();
+    blackboard->set("task", std::string("urn:task:A"));
+    auto t = factory.createTreeFromText(R"(<root BTCPP_format="4"><BehaviorTree ID="Unit">
+        <WaitTurn resource="urn:shuttle"><AlwaysSuccess/></WaitTurn></BehaviorTree></root>)", blackboard);
+    EXPECT_EQ(t.tickOnce(), BT::NodeStatus::SUCCESS);
+}
+
+// ── The schema of the trees (what the compilers write against) ──────
+
+namespace
+{
+    std::string readFile(const std::string &path)
+    {
+        std::ifstream in(path);
+        std::stringstream text;
+        text << in.rdbuf();
+        return text.str();
+    }
+}
+
+/// schema/tree.xsd (BehaviorTree.CPP's XSD of every node registered) and schema/templates.xml (the leaf templates with
+/// their ports' model) are what pddl-planner's trees, and later the controller's compiler, are checked against. Kept
+/// current with the code: BT_SCHEMA_UPDATE=1 writes them anew.
+TEST_F(Fixture, TheSchemaOfTheTreesIsCurrent)
+{
+    const std::string dir = std::string(FIXTURES_DIR) + "/../../schema/";
+    const std::map<std::string, std::string> files{{"tree.xsd", BT::writeTreeXSD(factory)},
+                                                   {"templates.xml", leafTemplates(context.state_graph)}};
+    for (const auto &[name, text] : files)
+    {
+        if (std::getenv("BT_SCHEMA_UPDATE"))
+            std::ofstream(dir + name) << text;
+        EXPECT_EQ(readFile(dir + name), text) << "schema/" << name << " is not current: run test_nodes with BT_SCHEMA_UPDATE=1";
+    }
 }
 
 // ── The trace (D48) ──────────────────────────────────────────────────

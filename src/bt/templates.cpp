@@ -51,10 +51,12 @@ namespace bt_nodes
     std::string leafTemplates(const std::string &state_graph)
     {
         const std::string occupied_by = "https://smartproductionlab.aau.dk/semantics/OccupiedBy";
-        // The Occupying of a resource for the task (D45, D50): the call is made once the store shows the resource free
+        // The Occupying of a resource for the task (D45, D50), in the task's turn there by the schedule (WaitTurn, step 7
+        // (b)): the call is made once the store shows the resource free
         // of other tasks, and made again while the resource refuses it (NotPermitted: another task took it first and
         // the store does not show it yet); any other failure fails the leaf (open question 24).
         const std::string claim = R"(
+          <WaitTurn name="Turn" resource="{occupies}">
           <Sequence name="Claim">
             <Script name="Claim begins" code="_claim_failed:=false"/>
             <RetryUntilSuccessful name="Until the resource serves the task" num_attempts="-1">
@@ -78,7 +80,8 @@ namespace bt_nodes
               </Fallback>
             </RetryUntilSuccessful>
             <ScriptCondition name="Claimed" code="_claim_failed == false"/>
-          </Sequence>)";
+          </Sequence>
+          </WaitTurn>)";
 
         return std::string(R"(<root BTCPP_format="4">
   <BehaviorTree ID="Leaf">

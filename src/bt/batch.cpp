@@ -20,6 +20,9 @@ namespace bt_run
         if (options_.instances == 0)
             throw std::invalid_argument("a batch needs at least one instance");
         slots_.resize(options_.instances);
+        shared_ = BT::Blackboard::create();
+        turns_ = std::make_shared<bt_nodes::TurnLedger>();
+        shared_->set(bt_nodes::TURNS_KEY, turns_);
     }
 
     Batch::~Batch()
@@ -41,7 +44,7 @@ namespace bt_run
         record.slot = slot;
         record.started = std::chrono::steady_clock::now();
 
-        auto blackboard = BT::Blackboard::create();
+        auto blackboard = BT::Blackboard::create(shared_); // its parent holds the turns (`@turns`)
         blackboard->set("unit", record.unit);
         blackboard->set("task", record.task);
         blackboard->set("ordinal", static_cast<int>(record.ordinal));
@@ -57,6 +60,7 @@ namespace bt_run
 
     void Batch::end(std::size_t slot, BT::NodeStatus status)
     {
+        turns_->drop(units_[slots_[slot]->unit].task); // its remaining turns pass to the next tasks
         auto &instance = *slots_[slot];
         auto &record = units_[instance.unit];
         record.status = status;

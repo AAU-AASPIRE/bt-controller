@@ -8,6 +8,7 @@
 #include <set>
 
 #include "bt/batch.h"
+#include "bt/nodes.h"
 #include "bt/run_metrics.h"
 
 using bt_run::Batch;
@@ -81,6 +82,7 @@ namespace
         {
             factory.registerNodeType<Work>("Work", std::ref(line));
             factory.registerNodeType<Throws>("Throws");
+            factory.registerNodeType<bt_nodes::WaitTurn>("WaitTurn");
             Work::halted = 0;
         }
 
@@ -157,6 +159,29 @@ TEST_F(Fixture, ANodeThatThrowsFailsItsUnitOnlyAndSaysWhichNodeAndWhy)
     EXPECT_EQ(failed.error, "no capability Fill");
     EXPECT_NE(failed.error_node.find("Resolve"), std::string::npos) << failed.error_node;
     EXPECT_EQ(std::count(ended.begin(), ended.end(), "no capability Fill"), 1) << "reported when the unit ends";
+}
+
+TEST_F(Fixture, TheTreesTakeTheirTurnsFromTheBatchsLedgerAndAnEndedTaskLeavesIt)
+{
+    const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit">
+        <WaitTurn resource="urn:shuttle"><Work ticks="2" unit="{unit}" ordinal="{ordinal}"/></WaitTurn>
+    </BehaviorTree></root>)";
+    Batch batch([this, xml](BT::Blackboard::Ptr blackboard) { return factory.createTreeFromText(xml, blackboard); },
+                {.quantity = 2, .instances = 2}, "urn:process");
+    std::vector<std::string> tasks;
+    batch.on_admitted = [&](const bt_run::UnitRecord &unit, BT::Tree &)
+    {
+        tasks.push_back(unit.task);
+        if (unit.ordinal == 1) // the schedule puts another task before the first on the shuttle
+            batch.turns().set({{"urn:shuttle", {"urn:task:earlier", unit.task}}});
+    };
+    for (int i = 0; i < 5; ++i)
+        batch.tick();
+    EXPECT_EQ(batch.succeeded(), 1u) << "the second unit, which the schedule did not place on the shuttle, went on";
+    EXPECT_EQ(line.log.size(), 2u) << "the first has not started";
+    batch.turns().drop("urn:task:earlier");
+    EXPECT_EQ(runToEnd(batch), BT::NodeStatus::SUCCESS);
+    EXPECT_TRUE(batch.turns().order().at("urn:shuttle").empty()) << "its turn taken";
 }
 
 TEST_F(Fixture, AFailedUnitIsReplacedOnlyWhenAsked)

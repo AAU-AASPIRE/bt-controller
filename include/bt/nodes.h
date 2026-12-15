@@ -4,6 +4,7 @@
 #include "exec/capability.h"
 #include "exec/journal.h"
 #include "state/state_store.h"
+#include "bt/turns.h"
 #include "trace/trace.h"
 
 #include <behaviortree_cpp/bt_factory.h>
@@ -190,6 +191,26 @@ namespace bt_nodes
     /// graph (spec 17.1), the part of the tree that runs it: its span in the trace from its first tick to its end
     /// (succeeded, failed, halted), with the outcome, error and invocation of the Skill under it. Its child's status
     /// is its own. `node` defaults to the Step's name.
+    /// <WaitTurn resource="IRI or {key}"> claim </WaitTurn> (plan 4.14 step 7 (b)): its child, the occupying of the
+    /// resource, starts only when it is the task's turn there by the batch's TurnLedger (`@turns`); the wait is the
+    /// step's `ready-wait` phase in the trace, with the task it waited for. Once the child has started, the ledger is not
+    /// read again; when it succeeds, the task's turn there is over. Without a ledger (a tree run alone), it is its
+    /// child.
+    class WaitTurn : public BT::DecoratorNode
+    {
+    public:
+        WaitTurn(const std::string &name, const BT::NodeConfig &config);
+        static BT::PortsList providedPorts();
+        BT::NodeStatus tick() override;
+        void halt() override;
+
+    private:
+        bool passed_ = false;
+        bool waited_ = false;
+        trace::Clock::time_point since_;
+        std::string waited_for_;
+    };
+
     class Step : public BT::DecoratorNode
     {
     public:

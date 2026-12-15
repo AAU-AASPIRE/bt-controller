@@ -110,6 +110,7 @@ FROM app_builder AS test
 
 WORKDIR /src/bt-controller
 COPY ./tests ./tests/
+COPY ./schema ./schema/
 RUN cmake -S . -B build-tests -DBT_CONTROLLER_BUILD_TESTS=ON -DBT_CONTROLLER_WERROR=ON && \
     cmake --build build-tests -j$(nproc) && \
     ctest --test-dir build-tests --output-on-failure

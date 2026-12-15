@@ -1,5 +1,7 @@
 #pragma once
 
+#include "bt/turns.h"
+
 #include <behaviortree_cpp/bt_factory.h>
 
 #include <chrono>
@@ -69,6 +71,8 @@ namespace bt_run
         bool done() const;
         const std::vector<UnitRecord> &units() const { return units_; }
         const BatchOptions &options() const { return options_; }
+        /// The order on each resource the schedule gives (step 7 (b)), read by the trees' WaitTurn as `@turns`.
+        bt_nodes::TurnLedger &turns() { return *turns_; }
 
     private:
         struct Instance
@@ -81,6 +85,8 @@ namespace bt_run
         std::string process_aas_id_;
         std::vector<UnitRecord> units_;
         std::vector<std::unique_ptr<Instance>> slots_;
+        BT::Blackboard::Ptr shared_;                   // every instance's blackboard's parent: the turns
+        std::shared_ptr<bt_nodes::TurnLedger> turns_;
 
         std::size_t target() const; // units to admit, counting replacements
         void admit(std::size_t slot);
