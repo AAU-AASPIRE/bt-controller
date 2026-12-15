@@ -3,6 +3,7 @@
 #include "bt/bt_log.h"
 #include "utils.h"
 
+#include <cctype>
 #include <ctime>
 #include <iomanip>
 #include <set>
@@ -28,6 +29,48 @@ namespace bt_nodes
             if (!value)
                 throw BT::RuntimeError(node.name() + ": no " + port + ": " + value.error());
             return value.value();
+        }
+
+        /// A port that may be empty: "" when the tree gives it so (a template's port with nothing to check).
+        template <typename T>
+        bool givenEmpty(const T &node, const char *port)
+        {
+            auto value = node.template getInput<std::string>(port);
+            return value && value.value().empty();
+        }
+
+        bool isKey(const std::string &text)
+        {
+            if (text.size() < 3 || text.front() != '{' || text.back() != '}')
+                return false;
+            for (size_t i = 1; i + 1 < text.size(); ++i)
+                if (!(std::isalnum(static_cast<unsigned char>(text[i])) || text[i] == '_' || text[i] == '@' || text[i] == '.'))
+                    return false;
+            return true;
+        }
+
+        /// A JSON port: as written on the node (getInput would read an object's braces as the name of a blackboard
+        /// entry), or, written as `{key}`, what the blackboard holds under the key (a template's port). Null: none.
+        nlohmann::json jsonPort(const BT::TreeNode &node, const std::string &port)
+        {
+            const auto &ports = node.config().input_ports;
+            const auto given = ports.find(port);
+            if (given == ports.end() || given->second.empty())
+                return nullptr;
+            std::string text = given->second;
+            if (isKey(text))
+            {
+                auto value = node.getInput<std::string>(port);
+                if (!value)
+                    throw BT::RuntimeError(node.name() + ": no " + port + ": " + value.error());
+                text = value.value();
+            }
+            if (text.empty())
+                return nullptr;
+            auto json = nlohmann::json::parse(text, nullptr, false);
+            if (json.is_discarded())
+                throw BT::RuntimeError(node.name() + ": " + port + " is not JSON");
+            return json;
         }
 
         state::Bindings bindingsOf(const BT::TreeNode &node)
@@ -176,6 +219,8 @@ namespace bt_nodes
             polls_ = 0;
         }
         last_time_ = now;
+        if (givenEmpty(*this, "query"))
+            return BT::NodeStatus::SUCCESS; // nothing to check (a template's leaf without this condition)
         auto trace = context_.tracer ? taskTrace(*this) : nullptr;
         trace::CheckRecord record;
         record.start = trace::Clock::now();
@@ -256,6 +301,8 @@ namespace bt_nodes
 
     BT::NodeStatus Update::tick()
     {
+        if (givenEmpty(*this, "update"))
+            return BT::NodeStatus::SUCCESS; // nothing to write (a template's leaf without these effects); settles nothing
         try
         {
             auto bindings = bindingsOf(*this);
@@ -289,8 +336,10 @@ namespace bt_nodes
 
     BT::PortsList AwaitQuery::providedPorts()
     {
-        return {BT::InputPort<std::string>("query"), BT::InputPort<std::string>("bindings"),
-                BT::InputPort<unsigned>("timeout_ms", 30000, "how long to wait"),
+        return {BT::InputPort<std::string>("query", "", "an ASK; empty: nothing to await"),
+                BT::InputPort<std::string>("queries", "", "ASKs, a JSON array, awaited in turn after query"),
+                BT::InputPort<std::string>("bindings"),
+                BT::InputPort<unsigned>("timeout_ms", 30000, "how long to wait, for all of them"),
                 BT::InputPort<unsigned>("poll_ms", 200, "how often to ask"),
                 BT::InputPort<std::string>("phase", "await", "the phase in the trace: await, or cond-wait"),
                 BT::InputPort<std::string>("check", "", "the check's kind in the trace (Await)")};
@@ -322,8 +371,24 @@ namespace bt_nodes
 
     BT::NodeStatus AwaitQuery::onStart()
     {
+        queries_.clear();
+        index_ = 0;
+        std::vector<std::string> given;
+        if (auto query = getInput<std::string>("query"); query && !query.value().empty())
+            given.push_back(query.value());
+        if (const auto list = jsonPort(*this, "queries"); !list.is_null())
+        {
+            if (!list.is_array())
+                throw BT::RuntimeError(name() + ": queries is not a JSON array");
+            for (const auto &query : list)
+                given.push_back(query.get<std::string>());
+        }
+        if (given.empty())
+            return BT::NodeStatus::SUCCESS; // nothing to await
         bindings_ = bindingsOf(*this);
-        query_ = state::bindQuery(required(*this, "query"), bindings_);
+        for (const auto &query : given)
+            queries_.push_back(state::bindQuery(query, bindings_));
+        query_ = queries_.front();
         record_ = {};
         record_.query = query_;
         record_.polls = 0;
@@ -350,7 +415,16 @@ namespace bt_nodes
                 {
                     record_.error.clear();
                     traced(true);
-                    return BT::NodeStatus::SUCCESS;
+                    if (++index_ == queries_.size())
+                        return BT::NodeStatus::SUCCESS;
+                    // the next one, at once: its own episode
+                    query_ = queries_[index_];
+                    record_ = {};
+                    record_.query = query_;
+                    record_.polls = 0;
+                    record_.start = trace::Clock::now();
+                    next_poll_ = now;
+                    return BT::NodeStatus::RUNNING;
                 }
                 record_.error.clear();
             }
@@ -435,14 +509,27 @@ namespace bt_nodes
             }
             subjects.push_back(std::move(binding));
         }
-        // The End effects by outcome, as written: getInput would read the object's braces as a blackboard entry
+        // The End effects by outcome: {outcome: effects}, or [{outcome, ...effects}] (a template's port takes no
+        // JSON object: BT.CPP reads a value in braces as a blackboard entry)
         std::map<std::string, Ending> endings;
-        const auto &ports = config().input_ports;
-        if (const auto given = ports.find("outcomes"); given != ports.end() && !given->second.empty())
+        if (auto json = jsonPort(*this, "outcomes"); !json.is_null())
         {
-            const auto json = nlohmann::json::parse(given->second, nullptr, false);
+            if (json.is_array())
+            {
+                nlohmann::json by = nlohmann::json::object();
+                for (const auto &item : json)
+                {
+                    if (!item.is_object())
+                        throw BT::RuntimeError(name() + ": an item of outcomes is not a JSON object");
+                    const std::string outcome = item.value("outcome", "");
+                    if (by.contains(outcome))
+                        throw BT::RuntimeError(name() + ": the outcome '" + outcome + "' is given twice");
+                    by[outcome] = item;
+                }
+                json = std::move(by);
+            }
             if (!json.is_object())
-                throw BT::RuntimeError(name() + ": outcomes is not a JSON object");
+                throw BT::RuntimeError(name() + ": outcomes is not JSON object or array");
             for (const auto &[outcome, effects] : json.items())
             {
                 const bool declared = resolved->outcomes.empty()
@@ -532,13 +619,23 @@ namespace bt_nodes
                                          " ?property ?value } }"});
         }
         spec.call = capability_->call;
-        // The plan's inputs as written: getInput would read the object's braces as the name of a blackboard entry
-        const auto &ports = config().input_ports;
-        if (const auto given = ports.find("parameters"); given != ports.end() && !given->second.empty())
+        // The plan's inputs: {name: value}, or [{name, value}] (through a template's port)
+        if (auto given = jsonPort(*this, "parameters"); !given.is_null())
         {
-            spec.parameters = nlohmann::json::parse(given->second, nullptr, false);
-            if (!spec.parameters.is_object())
-                throw BT::RuntimeError(name() + ": parameters is not a JSON object");
+            if (given.is_array())
+            {
+                nlohmann::json by = nlohmann::json::object();
+                for (const auto &item : given)
+                {
+                    if (!item.is_object() || !item.contains("name") || !item.contains("value"))
+                        throw BT::RuntimeError(name() + ": an item of parameters is not {name, value}");
+                    by[item.at("name").get<std::string>()] = item.at("value");
+                }
+                given = std::move(by);
+            }
+            if (!given.is_object())
+                throw BT::RuntimeError(name() + ": parameters is not a JSON object or array");
+            spec.parameters = std::move(given);
         }
         spec.operation = capability_->operation;
         if (capability_->outcomes.empty())
@@ -703,5 +800,6 @@ namespace bt_nodes
         factory.registerNodeType<Update>("Update", std::ref(context));
         factory.registerNodeType<AwaitQuery>("AwaitQuery", std::ref(context));
         factory.registerNodeType<Skill>("Skill", std::ref(context));
+        factory.registerBehaviorTreeFromText(leafTemplates(context.state_graph));
     }
 }

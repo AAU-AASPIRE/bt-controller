@@ -32,6 +32,7 @@ add_library(bt_controller_common STATIC
     src/exec/capability.cpp
     src/exec/journal.cpp
     src/bt/nodes.cpp
+    src/bt/templates.cpp
     src/bt/batch.cpp
     src/bt/run_metrics.cpp
     src/trace/trace.cpp

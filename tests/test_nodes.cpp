@@ -36,7 +36,7 @@ namespace
     struct FakeInvoker : exec::Invoker
     {
         std::atomic<bool> hold{false};
-        std::function<json(const json &)> answer = [](const json &) { return json{{"Weight", 2.0}}; };
+        std::function<json(const json &)> answer = [](const json &) { return json{{"ErrorID", 0}, {"Weight", 2.0}}; };
         json invoke(const exec::OperationRef &, const json &inputs) override
         {
             while (hold)
@@ -53,11 +53,12 @@ namespace
         const std::string weight = "urn:p#Weight";
         auto call = ch::call({ch::input("Unit", ch::valueReference(ch::subject(1))),
                               ch::input("Volume", ch::valueReference(ch::subject(2))),
-                              ch::input("Free", ch::fluent(0, "urn:p#free", "Fluent"))});
+                              ch::input("Free", ch::fluent(0, "urn:p#free", "Fluent"))},
+                             {ch::errorCode("ErrorID")});
         auto end = ch::end({ch::assign(1, weight, ch::valueReference(ch::variable("Weight"))),
                             ch::oneOf({ch::outcome("InTolerance", {ch::relation(ch::OM + "relation1#leq", ch::fluent(1, weight), ch::value("2.1"))}),
                                        ch::outcome("OutOfTolerance", {ch::relation(ch::OM + "relation1#gt", ch::fluent(1, weight), ch::value("2.1"))})})});
-        return ch::model(call, end, nlohmann::json::object(), {{3, "PumpFault"}});
+        return ch::model(call, end, nlohmann::json::object(), {{3, "PumpFault"}, {7, "NotPermitted"}});
     }
 
     /// The capability the tree runs, as the resolver would read it from the module's AAS.
@@ -75,7 +76,7 @@ namespace
             c->call_hash = exec::callHash(c->call->call);
             c->operation = {"urn:skills", "Dispensing/Start/Start"};
             c->outcomes = {"InTolerance", "OutOfTolerance"};
-            c->errors = {{3, "PumpFault"}};
+            c->errors = {{3, "PumpFault"}, {7, "NotPermitted"}};
             c->subjects = {json::object(), json::object(), json::object()};
             return c;
         }
@@ -109,7 +110,7 @@ namespace
             invoker.answer = [this](const json &inputs)
             {
                 calls.push_back(inputs);
-                return json{{"Weight", 2.0}};
+                return json{{"ErrorID", 0}, {"Weight", 2.0}};
             };
         }
 
@@ -371,6 +372,124 @@ TEST_F(Fixture, WithAJournalAUnitsWritesSettleItsCallsAndItsCallsAreRecorded)
     EXPECT_NE(updates[2].find("\"InTolerance\""), std::string::npos);
     EXPECT_EQ(updates[3].find("INSERT DATA { <" + unit + "> <urn:p#result> 'in' } ;"), 0u) << updates[3];
     EXPECT_NE(updates[3].find("settledAt"), std::string::npos);
+}
+
+// ── The leaf templates (plan 4.14 step 7 (c)) ───────────────────────
+
+namespace
+{
+    std::string leafTree(const std::string &leaf)
+    {
+        return R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
+        <MintUnit unit="{unit}"/>
+        <Script code="task:='urn:task:1'"/>
+        <Bind query="SELECT ?station WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
+        )" + leaf + R"(
+    </Sequence></BehaviorTree></root>)";
+    }
+
+    const std::string FILL_ENDINGS =
+        R"(outcomes='[{"outcome":"InTolerance","update":"INSERT DATA { $unit &lt;urn:p#weight&gt; $w }","bindings":"unit={unit};w={fill_Weight}"},)"
+        R"({"outcome":"OutOfTolerance","update":"INSERT DATA { $unit &lt;urn:p#result&gt; &apos;out&apos; }","bindings":"unit={unit}"}]')";
+
+    std::string fillLeaf(const std::string &planned, const std::string &tag = "Leaf", const std::string &more = "")
+    {
+        return R"(<SubTree ID=")" + tag + R"(" _autoremap="true" node="Fill_1" bindings="unit={unit};station={station}"
+            pre="ASK { $unit &lt;urn:p#empty&gt; true }" start="INSERT DATA { $station &lt;urn:p#filling&gt; $unit }"
+            invariant="ASK { $station &lt;urn:p#powered&gt; true }" post="ASK { $unit &lt;urn:p#filled&gt; true }"
+            )" + SKILL + " " + FILL_ENDINGS + R"( parameters='[{"name":"Volume","value":3.0}]' results="fill_"
+            start_awaits="" call="" resource="" role="" planned=")" + planned + "\" " + more + "/>";
+    }
+
+    std::vector<std::string> asked(const FakeStore &store, const std::string &prefix)
+    {
+        std::vector<std::string> out;
+        for (const auto &line : store.log)
+            if (line.rfind(prefix, 0) == 0)
+                out.push_back(line);
+        return out;
+    }
+}
+
+TEST_F(Fixture, ALeafChecksPreWritesStartCallsWhileTheInvariantHoldsAndChecksPost)
+{
+    auto t = factory.createTreeFromText(leafTree(fillLeaf("InTolerance")));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    const auto unit = t.rootBlackboard()->get<std::string>("unit");
+    EXPECT_EQ(t.rootBlackboard()->get<std::string>("outcome"), "InTolerance") << "the call's outcome, on the task's blackboard";
+    EXPECT_EQ(t.rootBlackboard()->get<double>("fill_Weight"), 2.0);
+    ASSERT_EQ(calls.size(), 1u);
+    EXPECT_EQ(calls[0]["Volume"], 3.0) << "the plan's input, given as a list through the template";
+    std::vector<std::string> order;
+    for (const auto &line : store.log)
+        for (const char *mark : {"urn:p#empty", "urn:p#filling", "urn:p#powered", "urn:p#weight", "urn:p#filled"})
+            if (line.find(mark) != std::string::npos && std::find(order.begin(), order.end(), mark) == order.end())
+                order.push_back(mark); // first occurrences: the Invariant is checked again at every tick of the call
+    EXPECT_EQ(order, (std::vector<std::string>{"urn:p#empty", "urn:p#filling", "urn:p#powered", "urn:p#weight", "urn:p#filled"}));
+    EXPECT_TRUE(logged(store, "<" + unit + "> <urn:p#weight> \"2\"^^")) << "the End effects, with the output";
+}
+
+TEST_F(Fixture, ALeafLeavesOutWhatItDoesNotNeed)
+{
+    auto t = factory.createTreeFromText(leafTree(R"(<SubTree ID="Leaf" _autoremap="true" )" + SKILL + R"( node="Fill_1"
+        resource="" role="" bindings="" pre="" start="" start_awaits="" invariant="" post="" call="" parameters=""
+        results="" outcomes="" planned="InTolerance"/>)"));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(asked(store, "ask ").size(), 0u) << "no condition to check";
+    EXPECT_EQ(asked(store, "update ").size(), 0u) << "no effect to write";
+    EXPECT_EQ(calls.size(), 1u);
+}
+
+TEST_F(Fixture, ALeafPortThatIsNotGivenIsAnErrorNotAnEmptyCondition)
+{
+    auto t = factory.createTreeFromText(leafTree(R"(<SubTree ID="Leaf" _autoremap="true" )" + SKILL + "/>"));
+    EXPECT_THROW(run(t), BT::RuntimeError);
+    EXPECT_TRUE(calls.empty());
+}
+
+TEST_F(Fixture, AnOutcomeThePlanDidNotAssumeFailsTheLeafAfterItsEffectsAreWritten)
+{
+    invoker.answer = [this](const json &inputs)
+    {
+        calls.push_back(inputs);
+        return json{{"ErrorID", 0}, {"Weight", 2.5}};
+    };
+    auto t = factory.createTreeFromText(leafTree(fillLeaf("InTolerance")));
+    EXPECT_EQ(run(t), BT::NodeStatus::FAILURE);
+    EXPECT_TRUE(logged(store, "<urn:p#result> 'out'")) << "what the device did is written all the same";
+    EXPECT_FALSE(logged(store, "urn:p#filled")) << "Post is not checked";
+}
+
+TEST_F(Fixture, AnOccupyLeafWaitsForTheResourceAndCallsAgainWhileItIsRefused)
+{
+    int answered = 0;
+    invoker.answer = [this, &answered](const json &inputs)
+    {
+        calls.push_back(inputs);
+        return ++answered < 3 ? json{{"ErrorID", 7}} : json{{"ErrorID", 0}, {"Weight", 2.0}};
+    };
+    auto t = factory.createTreeFromText(
+        leafTree(fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{station}" retry_ms="1" wait_ms="500")")));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(calls.size(), 3u) << "refused twice (NotPermitted), then served";
+    const auto free = asked(store, "ask ASK { FILTER NOT EXISTS");
+    ASSERT_EQ(free.size(), 3u) << "before each call: free of other tasks";
+    EXPECT_NE(free[0].find("<" + MODULE + "> <https://smartproductionlab.aau.dk/semantics/OccupiedBy> ?other"), std::string::npos) << free[0];
+    EXPECT_NE(free[0].find("FILTER(?other != <urn:task:1>)"), std::string::npos) << free[0];
+}
+
+TEST_F(Fixture, AnOccupyLeafGivesUpOnAnyOtherError)
+{
+    invoker.answer = [this](const json &inputs)
+    {
+        calls.push_back(inputs);
+        return json{{"ErrorID", 3}};
+    };
+    auto t = factory.createTreeFromText(
+        leafTree(fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{station}" retry_ms="1")")));
+    EXPECT_EQ(run(t), BT::NodeStatus::FAILURE);
+    EXPECT_EQ(calls.size(), 1u);
+    EXPECT_EQ(t.rootBlackboard()->get<std::string>("error"), "PumpFault");
 }
 
 // ── The trace (D48) ──────────────────────────────────────────────────

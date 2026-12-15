@@ -92,6 +92,17 @@ same request, and awaits the observed ones, on its own thread, so a halt after t
 binding to the node's `results` (`{a03_Weight}`) is the answer's output of that name; `{a03_invocation}` the call's
 own `$invocation`. A halted call's late answer is traced under its ended node.
 
+**The leaf templates** (`bt/templates.cpp`, registered with the nodes): every leaf of a compiled tree is a SubTree,
+`<SubTree ID="Leaf" _autoremap="true" .../>` or `OccupyLeaf`, so the conditions, effects and call are put together the
+same way everywhere. `Leaf`: a `Step` (`node`, `resource`, `role`) over Pre (`pre`), the Start effects (`start`,
+`start_awaits`), the call while the Invariant holds (`invariant`; `capability`, `subjects`, `call`, `parameters`,
+`results`, `outcomes`), the outcome the plan assumed (`planned`), Post (`post`); `bindings` binds them all.
+`OccupyLeaf` is the same with the call made only once the store shows `occupies` free of other tasks (`wait_ms`),
+and made again while the resource answers `NotPermitted` (`retry_ms`); any other error fails it. JSON objects
+cannot pass a SubTree port (BT.CPP reads a value in braces as a blackboard key), so `outcomes` and `parameters` go
+as arrays (`[{outcome, update, awaits, bindings}]`, `[{name, value}]`). Every port is given, `""` where the leaf has
+nothing: under `_autoremap` BT.CPP 4.11.2 does not apply an empty model default, and an empty condition holds.
+
 ## The journal (`exec/journal`, plan 4.9)
 
 In the state store's graph `https://smartproductionlab.aau.dk/state/journal` (terms

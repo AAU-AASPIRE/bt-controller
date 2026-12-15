@@ -46,7 +46,12 @@ namespace bt_nodes
     /// Parse a `bindings` port and resolve it against the blackboard.
     state::Bindings resolveBindings(const std::string &text, const BT::Blackboard &blackboard);
 
-    /// Register MintUnit, Predicate, Bind, Update, AwaitQuery, Skill and Step with the factory.
+    /// The leaf templates (plan 4.14 step 7 (c)), SubTrees every leaf of a compiled tree is one of, with `_autoremap`:
+    /// `Leaf` (Pre, Start effects, the call while the Invariant holds, the planned outcome, Post) and `OccupyLeaf` (the
+    /// same, the call made once the resource is free of other tasks and again while it refuses; `occupies`).
+    std::string leafTemplates(const std::string &state_graph);
+
+    /// Register MintUnit, Predicate, Bind, Update, AwaitQuery, Skill and Step with the factory, and the leaf templates.
     void registerNodes(BT::BehaviorTreeFactory &factory, NodeContext &context);
 
     /// <MintUnit unit="{unit}"/>: a new unit IRI, urn:uuid:<uuid> (D35).
@@ -120,6 +125,8 @@ namespace bt_nodes
 
     private:
         NodeContext &context_;
+        std::vector<std::string> queries_; // bound; awaited in turn, each its own episode in the trace
+        std::size_t index_ = 0;
         std::string query_;
         std::chrono::steady_clock::time_point deadline_, next_poll_;
         std::chrono::milliseconds poll_{200};
