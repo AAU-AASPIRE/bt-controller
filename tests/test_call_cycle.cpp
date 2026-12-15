@@ -333,7 +333,7 @@ namespace
             last_answer = answer;
             log.push_back("answered");
         }
-        std::string settle(const std::string &) const override { return ""; }
+        std::string settle(const std::string &unit) const override { return "SETTLE " + unit; }
         std::vector<exec::OpenCall> openCalls(const std::string &) override { return {}; }
         std::vector<std::string> unfinishedUnits(const std::string &) override { return {}; }
     };
@@ -361,6 +361,12 @@ TEST(CallCycle, TheJournalRecordsACallBeforeItIsMadeAndItsAnswerAfter)
     EXPECT_EQ(journal.last_sent.subjects.size(), 5u);
     EXPECT_EQ(journal.last_answer.status, "Succeeded");
     EXPECT_EQ(journal.last_answer.outcome, "InTolerance");
+    // the End effects' write settles the answered call, in the same request: no crash can fall between them
+    const auto end = std::find_if(store.log.begin(), store.log.end(),
+                                  [](const std::string &line) { return line.find("FillResult") != std::string::npos; });
+    ASSERT_NE(end, store.log.end());
+    EXPECT_NE(end->find("SETTLE " + UNIT), std::string::npos) << *end;
+    EXPECT_TRUE(result.answered);
 }
 
 TEST(CallCycle, ACallTheJournalCannotRecordIsNotMade)

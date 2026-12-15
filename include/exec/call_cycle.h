@@ -85,6 +85,7 @@ namespace exec
         std::optional<std::string> error;
         std::string message;
         bool invoked = false;          // the call was sent (the device may have acted)
+        bool answered = false;         // its answer is in the journal (recorded before its End effects, which settle it)
         std::string invocation;        // the call's IRI ($invocation)
         nlohmann::json inputs;         // what the Call sent
         nlohmann::json outputs;        // what the Operation answered

@@ -86,9 +86,10 @@ namespace exec
                                                           : "the Call selected no outcome; the capability's End effects hold a OneOf");
                     if (selected)
                         result_.outcome = selected;
+                    answered();
                     if (end)
                     {
-                        write("end", *end);
+                        write("end", *end, true);
                         if (isCancelled())
                             stop(CallStatus::Cancelled, "halted after the call; its End effects written");
                         await("end", *end);
@@ -240,12 +241,37 @@ namespace exec
                 return found;
             }
 
-            void write(const std::string &phase, const EffectPhase &effects)
+            /// The device's answer into the journal, before the End effects: their write settles it, in one request.
+            void answered()
+            {
+                if (!host_.journal || spec_.unit.empty())
+                    return;
+                JournalAnswer answer{toString(CallStatus::Succeeded), result_.outcome.value_or(""), "", "", result_.outputs};
+                try
+                {
+                    host_.journal->callAnswered(result_.invocation, answer);
+                    result_.answered = true;
+                    step("journal answered");
+                }
+                catch (const std::exception &e)
+                {
+                    // the call was made; only the record of its answer is missing, so it stays in question
+                    result_.message = std::string("the journal did not record the answer: ") + e.what();
+                }
+            }
+
+            /// settles: the write settles the unit's answered calls (this one), so that a crash after it does not
+            /// leave the call in question, and one before it does. Only with effects of its own: without them, the
+            /// tree may still write the call's effects, and the call stays in question until it does.
+            void write(const std::string &phase, const EffectPhase &effects, bool settles = false)
             {
                 if (effects.update.empty())
                     return;
                 Timed timed(*this, phase + "-effects");
-                host_.store.update(state::bindQuery(effects.update, phaseBindings(effects)));
+                std::string update = state::bindQuery(effects.update, phaseBindings(effects));
+                if (settles && result_.answered)
+                    update += " ;\n" + host_.journal->settle(spec_.unit);
+                host_.store.update(update);
                 step(phase + " effects");
             }
 
@@ -421,7 +447,7 @@ namespace exec
             return result;
         }
         auto result = Cycle(spec, host, cancelled).run();
-        if (host.journal && result.invoked)
+        if (host.journal && result.invoked && !result.answered)
         {
             JournalAnswer answer{toString(result.status), result.outcome.value_or(""), result.error.value_or(""),
                                  result.status == CallStatus::Succeeded ? "" : result.message, result.outputs};
