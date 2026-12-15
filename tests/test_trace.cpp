@@ -114,6 +114,20 @@ TEST(Task, ANodeLeftOpenEndsWithItsTask)
     EXPECT_FALSE(fieldsOf(sink->points(), "exec_node", "halted").empty());
 }
 
+TEST(Task, WhyATaskFailedIsOnItsSpanAndOnTheNodeItFailedIn)
+{
+    auto sink = std::make_shared<MemorySink>();
+    Tracer tracer(sink);
+    TaskTrace task(tracer, "urn:uuid:u1");
+    task.begin(at(0));
+    task.beginNode({"Fill_1", "", "", ""}, at(1));
+    task.end("failed", {{"error", std::string("no capability Fill")}, {"error_node", std::string("Unit/Resolve")}}, at(2));
+    const auto node = fieldsOf(sink->points(), "exec_node", "failed");
+    const auto unit = fieldsOf(sink->points(), "exec_task", "failed");
+    EXPECT_EQ(std::get<std::string>(node.at("error")), "no capability Fill");
+    EXPECT_EQ(std::get<std::string>(unit.at("error_node")), "Unit/Resolve");
+}
+
 TEST(Task, WithoutASinkNothingIsWritten)
 {
     Tracer tracer;

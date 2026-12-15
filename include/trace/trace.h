@@ -172,6 +172,8 @@ namespace trace
         void begin(Clock::time_point when = Clock::now());
         /// result: succeeded, failed, halted (and later quarantined, goal not reached)
         void end(const std::string &result, Clock::time_point when = Clock::now());
+        /// The same, with fields of the task's span: why it failed (error, error_node: a node that threw).
+        void end(const std::string &result, std::map<std::string, Field> fields, Clock::time_point when = Clock::now());
 
         struct NodeInfo
         {

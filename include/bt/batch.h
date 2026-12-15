@@ -30,6 +30,9 @@ namespace bt_run
         std::size_t slot = 0;
         BT::NodeStatus status = BT::NodeStatus::RUNNING; // SUCCESS or FAILURE once its tree ended
         std::chrono::steady_clock::time_point started, ended;
+        /// When a node of its tree threw (a port it cannot read, a capability it cannot resolve): what, and the node's
+        /// path in the tree. The unit fails; the batch's other units go on.
+        std::string error, error_node;
     };
 
     /// The IRI of a task of the process (D50): `<process AAS id>/tasks/<uuid>`, a urn:uuid: with no process.
@@ -51,7 +54,9 @@ namespace bt_run
         std::function<void(const UnitRecord &, BT::Tree &)> on_ended;
 
         /// Admit units into free slots, then tick every running instance once; an instance that ends frees its slot.
-        /// RUNNING while units are running or to come; then SUCCESS if every unit succeeded, else FAILURE.
+        /// A node that throws fails its unit only (UnitRecord::error); a tree that cannot be built throws, since every
+        /// unit's would fail the same way. RUNNING while units are running or to come; then SUCCESS if every unit
+        /// succeeded, else FAILURE.
         BT::NodeStatus tick();
 
         /// Halt every running instance (Stop, Abort). Their units stay as they are (reconciliation, plan 4.9).

@@ -235,7 +235,12 @@ void BehaviorTreeController::Starting()
         metrics_.unitEnded(unit, tree);
         if (auto found = task_traces_.find(unit.task); found != task_traces_.end())
         {
-            found->second->end(unit.status == BT::NodeStatus::SUCCESS ? "succeeded" : "failed");
+            std::map<std::string, trace::Field> why;
+            if (!unit.error.empty())
+                why["error"] = unit.error;
+            if (!unit.error_node.empty())
+                why["error_node"] = unit.error_node;
+            found->second->end(unit.status == BT::NodeStatus::SUCCESS ? "succeeded" : "failed", std::move(why));
             task_traces_.erase(found);
         }
         try

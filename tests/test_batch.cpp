@@ -59,11 +59,30 @@ namespace
         int left_ = 0;
     };
 
+    /// Throws for the unit whose ordinal is `ordinal`, as a node whose port or capability is wrong would.
+    class Throws : public BT::SyncActionNode
+    {
+    public:
+        Throws(const std::string &name, const BT::NodeConfig &config) : BT::SyncActionNode(name, config) {}
+        static BT::PortsList providedPorts() { return {BT::InputPort<int>("ordinal"), BT::InputPort<int>("at")}; }
+        BT::NodeStatus tick() override
+        {
+            if (getInput<int>("ordinal").value() == getInput<int>("at").value())
+                throw BT::RuntimeError("no capability Fill");
+            return BT::NodeStatus::SUCCESS;
+        }
+    };
+
     struct Fixture : ::testing::Test
     {
         Line line;
         BT::BehaviorTreeFactory factory;
-        Fixture() { factory.registerNodeType<Work>("Work", std::ref(line)); Work::halted = 0; }
+        Fixture()
+        {
+            factory.registerNodeType<Work>("Work", std::ref(line));
+            factory.registerNodeType<Throws>("Throws");
+            Work::halted = 0;
+        }
 
         Batch::MakeTree tree(int ticks, int fail = 0)
         {
@@ -119,6 +138,25 @@ TEST_F(Fixture, AFailedUnitFailsTheBatchButNotTheOthers)
     EXPECT_EQ(batch.succeeded(), 3u);
     EXPECT_EQ(batch.failed(), 1u);
     EXPECT_EQ(batch.units()[1].status, BT::NodeStatus::FAILURE);
+}
+
+TEST_F(Fixture, ANodeThatThrowsFailsItsUnitOnlyAndSaysWhichNodeAndWhy)
+{
+    const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
+        <Work ticks="2" unit="{unit}" ordinal="{ordinal}"/>
+        <Throws name="Resolve" ordinal="{ordinal}" at="2"/>
+    </Sequence></BehaviorTree></root>)";
+    Batch batch([this, xml](BT::Blackboard::Ptr blackboard) { return factory.createTreeFromText(xml, blackboard); },
+                {.quantity = 3, .instances = 2}, "urn:process");
+    std::vector<std::string> ended;
+    batch.on_ended = [&](const bt_run::UnitRecord &unit, BT::Tree &) { ended.push_back(unit.error); };
+    EXPECT_EQ(runToEnd(batch), BT::NodeStatus::FAILURE) << "no exception out of the batch";
+    EXPECT_EQ(batch.succeeded(), 2u);
+    const auto &failed = batch.units()[1];
+    EXPECT_EQ(failed.status, BT::NodeStatus::FAILURE);
+    EXPECT_EQ(failed.error, "no capability Fill");
+    EXPECT_NE(failed.error_node.find("Resolve"), std::string::npos) << failed.error_node;
+    EXPECT_EQ(std::count(ended.begin(), ended.end(), "no capability Fill"), 1) << "reported when the unit ends";
 }
 
 TEST_F(Fixture, AFailedUnitIsReplacedOnlyWhenAsked)

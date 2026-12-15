@@ -310,12 +310,20 @@ namespace trace
         tracer_.write({"exec_task", {{"task", task_}}, fields, start_});
     }
 
-    void TaskTrace::end(const std::string &result, Clock::time_point when)
+    void TaskTrace::end(const std::string &result, Clock::time_point when) { end(result, {}, when); }
+
+    void TaskTrace::end(const std::string &result, std::map<std::string, Field> fields, Clock::time_point when)
     {
         if (node_)
+        {
+            for (const auto &[key, value] : fields)
+                node_->fields.emplace(key, value); // the node it failed in carries why
             endNode(result == "halted" ? "halted" : "failed", when);
-        std::map<std::string, Field> fields{
-            {"span_id", span_id_}, {"status", result}, {"end_ns", nanos(when)}, {"duration_ms", millis(start_, when)}};
+        }
+        fields["span_id"] = span_id_;
+        fields["status"] = result;
+        fields["end_ns"] = nanos(when);
+        fields["duration_ms"] = millis(start_, when);
         if (!unit_.empty())
             fields.emplace("unit", unit_);
         tracer_.write({"exec_task", {{"task", task_}}, fields, start_});

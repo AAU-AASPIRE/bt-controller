@@ -75,7 +75,33 @@ namespace bt_run
                 admit(slot);
             if (!slots_[slot])
                 continue;
-            const auto status = slots_[slot]->tree.tickOnce();
+            BT::NodeStatus status;
+            try
+            {
+                status = slots_[slot]->tree.tickOnce();
+            }
+            catch (const std::exception &e)
+            {
+                auto &record = units_[slots_[slot]->unit];
+                if (const auto *node = dynamic_cast<const BT::NodeExecutionError *>(&e))
+                {
+                    record.error = node->originalMessage();
+                    record.error_node = node->failedNode().node_path;
+                }
+                else
+                    record.error = e.what();
+                BT_LOG_ERROR("unit " << record.ordinal << ": " << (record.error_node.empty() ? "" : record.error_node + ": ")
+                                     << record.error);
+                try
+                {
+                    slots_[slot]->tree.haltTree(); // what still runs: a call already sent finishes on its own thread
+                }
+                catch (const std::exception &halting)
+                {
+                    BT_LOG_ERROR("unit " << record.ordinal << ": halting its tree: " << halting.what());
+                }
+                status = BT::NodeStatus::FAILURE;
+            }
             if (BT::isStatusCompleted(status))
             {
                 end(slot, status);
