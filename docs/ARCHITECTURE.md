@@ -97,7 +97,8 @@ own `$invocation`. A halted call's late answer is traced under its ended node.
 same way everywhere. `Leaf`: a `Step` (`node`, `resource`, `role`) over Pre (`pre`), the Start effects (`start`,
 `start_awaits`), the call while the Invariant holds (`invariant`; `capability`, `subjects`, `call`, `parameters`,
 `results`, `outcomes`), the outcome the plan assumed (`planned`), Post (`post`); `bindings` binds them all.
-`OccupyLeaf` is the same with the call made only once the store shows `occupies` free of other tasks (`wait_ms`),
+`OccupyLeaf` is the same in the task's turn at `occupies` (`WaitTurn` over the whole leaf, the batch's `@turns`: a
+task waiting checks, writes and asks nothing), with the call made only once the store shows `occupies` free of other tasks (`wait_ms`),
 and made again while the resource answers `NotPermitted` (`retry_ms`); any other error fails it. JSON objects
 cannot pass a SubTree port (BT.CPP reads a value in braces as a blackboard key), so `outcomes` and `parameters` go
 as arrays (`[{outcome, update, awaits, bindings}]`, `[{name, value}]`). Every port is given, `""` where the leaf has

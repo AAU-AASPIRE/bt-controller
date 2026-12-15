@@ -51,12 +51,12 @@ namespace bt_nodes
     std::string leafTemplates(const std::string &state_graph)
     {
         const std::string occupied_by = "https://smartproductionlab.aau.dk/semantics/OccupiedBy";
-        // The Occupying of a resource for the task (D45, D50), in the task's turn there by the schedule (WaitTurn, step 7
-        // (b)): the call is made once the store shows the resource free
+        // The Occupying of a resource for the task (D45, D50), the whole leaf in the task's turn there by the schedule
+        // (WaitTurn, step 7 (b)): a task waiting for its turn checks nothing, writes nothing and asks the store nothing,
+        // so every task of a batch can be spawned at once. The call is made once the store shows the resource free
         // of other tasks, and made again while the resource refuses it (NotPermitted: another task took it first and
         // the store does not show it yet); any other failure fails the leaf (open question 24).
         const std::string claim = R"(
-          <WaitTurn name="Turn" resource="{occupies}">
           <Sequence name="Claim">
             <Script name="Claim begins" code="_claim_failed:=false"/>
             <RetryUntilSuccessful name="Until the resource serves the task" num_attempts="-1">
@@ -80,8 +80,7 @@ namespace bt_nodes
               </Fallback>
             </RetryUntilSuccessful>
             <ScriptCondition name="Claimed" code="_claim_failed == false"/>
-          </Sequence>
-          </WaitTurn>)";
+          </Sequence>)";
 
         return std::string(R"(<root BTCPP_format="4">
   <BehaviorTree ID="Leaf">
@@ -94,10 +93,12 @@ namespace bt_nodes
   </BehaviorTree>
   <BehaviorTree ID="OccupyLeaf">
     <Step node="{node}" resource="{resource}" role="{role}">
+      <WaitTurn name="Turn" resource="{occupies}">
       <Sequence>)" + CONDITIONS_BEFORE + R"(
         <ReactiveSequence name="While the call runs">)" + INVARIANT + claim + R"(
         </ReactiveSequence>)" + CONDITIONS_AFTER + R"(
       </Sequence>
+      </WaitTurn>
     </Step>
   </BehaviorTree>
   <TreeNodesModel>

@@ -541,6 +541,24 @@ TEST_F(Fixture, EachTasksTreeOccupiesInTheOrderOfTheSharedLedger)
     EXPECT_NE(updates[1].find("<urn:A>"), std::string::npos);
 }
 
+TEST_F(Fixture, AnOccupyLeafWaitingForItsTurnAsksAndWritesNothing)
+{
+    auto shared = BT::Blackboard::create();
+    auto ledger = std::make_shared<TurnLedger>();
+    shared->set(TURNS_KEY, ledger);
+    ledger->set({{MODULE, {"urn:task:other", "urn:task:1"}}});
+    auto t = factory.createTreeFromText(
+        leafTree(fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{station}" retry_ms="1")")), BT::Blackboard::create(shared));
+    for (int i = 0; i < 5; ++i)
+        EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
+    EXPECT_TRUE(asked(store, "ask ").empty()) << "no Pre, no Invariant, no wait for the resource: only the turn";
+    EXPECT_TRUE(asked(store, "update ").empty()) << "no Start effects before its turn";
+    EXPECT_TRUE(calls.empty());
+    ledger->drop("urn:task:other");
+    EXPECT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(calls.size(), 1u);
+}
+
 TEST_F(Fixture, WithoutALedgerWaitTurnIsItsChild)
 {
     auto blackboard = BT::Blackboard::create();

@@ -17,13 +17,13 @@
   </BehaviorTree>
   <BehaviorTree ID="OccupyLeaf">
     <Step node="{node}" resource="{resource}" role="{role}">
+      <WaitTurn name="Turn" resource="{occupies}">
       <Sequence>
         <Predicate name="Pre" query="{pre}" bindings="{bindings}" check="Pre"/>
         <Update name="Start" update="{start}" bindings="{bindings}"/>
         <AwaitQuery name="Start shown" queries="{start_awaits}" bindings="{bindings}" check="Await"/>
         <ReactiveSequence name="While the call runs">
           <Predicate name="Invariant" query="{invariant}" bindings="{bindings}" check="Invariant"/>
-          <WaitTurn name="Turn" resource="{occupies}">
           <Sequence name="Claim">
             <Script name="Claim begins" code="_claim_failed:=false"/>
             <RetryUntilSuccessful name="Until the resource serves the task" num_attempts="-1">
@@ -48,11 +48,11 @@
             </RetryUntilSuccessful>
             <ScriptCondition name="Claimed" code="_claim_failed == false"/>
           </Sequence>
-          </WaitTurn>
         </ReactiveSequence>
         <ScriptCondition name="Planned outcome" code="outcome == planned"/>
         <Predicate name="Post" query="{post}" bindings="{bindings}" check="Post"/>
       </Sequence>
+      </WaitTurn>
     </Step>
   </BehaviorTree>
   <TreeNodesModel>
