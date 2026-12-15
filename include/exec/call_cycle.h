@@ -41,6 +41,11 @@ namespace exec
     {
         std::string update;
         std::vector<std::string> awaits;
+        /// Variables of the update and the awaits beyond the cycle's own (the subjects, $invocation, $writer, $time):
+        /// bound before the call (a unit, a subject by its planner's name), or to an output of the answer by name
+        /// (FillWeight := Weight), bound once the call has answered.
+        state::Bindings bindings;
+        std::map<std::string, std::string> outputs; // variable -> the Operation's output variable
     };
 
     struct CallSpec

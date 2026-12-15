@@ -217,12 +217,35 @@ namespace exec
                         stop(CallStatus::Failed, "a subject is named " + name + ", which the host binds");
             }
 
+            /// The cycle's bindings with the phase's own: those bound before the call, and the answer's outputs.
+            state::Bindings phaseBindings(const EffectPhase &effects)
+            {
+                if (effects.bindings.empty() && effects.outputs.empty())
+                    return bindings_;
+                auto found = bindings_;
+                for (const auto &[name, term] : effects.bindings)
+                    if (!found.emplace(name, term).second && found.at(name).value != term.value)
+                        stop(CallStatus::Failed, "$" + name + " is bound twice");
+                for (const auto &[name, output] : effects.outputs)
+                {
+                    if (!result_.outputs.is_object() || !result_.outputs.contains(output))
+                        stop(CallStatus::Failed, "the answer has no output " + output + " for $" + name);
+                    // as the tree binds an output from its blackboard: a number or a boolean as a literal, text as an IRI
+                    const auto &value = result_.outputs.at(output);
+                    const auto term = value.is_boolean() || value.is_number() ? state::Term::literal(value)
+                                                                              : state::Term::iri(value.is_string() ? value.get<std::string>() : value.dump());
+                    if (!found.emplace(name, term).second)
+                        stop(CallStatus::Failed, "$" + name + " is bound twice");
+                }
+                return found;
+            }
+
             void write(const std::string &phase, const EffectPhase &effects)
             {
                 if (effects.update.empty())
                     return;
                 Timed timed(*this, phase + "-effects");
-                host_.store.update(state::bindQuery(effects.update, bindings_));
+                host_.store.update(state::bindQuery(effects.update, phaseBindings(effects)));
                 step(phase + " effects");
             }
 
@@ -232,12 +255,13 @@ namespace exec
                     return;
                 Timed timed(*this, "await");
                 const auto deadline = std::chrono::steady_clock::now() + spec_.await_timeout;
+                const auto bindings = phaseBindings(effects);
                 for (const auto &query : effects.awaits)
                 {
                     // one episode per awaited effect: its polls, and how it ended
                     trace::CheckRecord record;
                     record.kind = "Await";
-                    record.query = state::bindQuery(query, bindings_);
+                    record.query = state::bindQuery(query, bindings);
                     record.start = trace::Clock::now();
                     record.polls = 0;
                     while (true)

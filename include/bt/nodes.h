@@ -160,9 +160,18 @@ namespace bt_nodes
             std::string key;           // a blackboard key
             nlohmann::json value;      // what it is bound to (null: none)
         };
+        /// An outcome's End effects as the node gives them; their bindings are resolved when the call starts.
+        struct Ending
+        {
+            std::string update;
+            std::vector<std::string> awaits;
+            std::string bindings;
+        };
         NodeContext &context_;
         std::shared_ptr<const exec::ResolvedCapability> capability_;
         std::vector<SubjectBinding> subjects_;
+        std::map<std::string, Ending> endings_; // by outcome ("" without a OneOf); empty: the tree writes them
+        exec::EffectPhase ending(const Ending &given) const;
         std::unique_ptr<exec::AsyncCall> call_;
         std::optional<exec::CallResult> last_;
         void traced(const exec::CallResult &result);

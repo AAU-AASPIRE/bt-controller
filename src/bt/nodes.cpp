@@ -380,6 +380,8 @@ namespace bt_nodes
                 BT::InputPort<std::string>("call"),
                 BT::InputPort<std::string>("parameters", "", "the inputs the plan gives, a JSON object by idShort"),
                 BT::InputPort<std::string>("results", "", "a prefix: the answer's outputs and the invocation onto the blackboard"),
+                BT::InputPort<std::string>("outcomes", "", "the End effects by outcome, JSON: {outcome: {update, awaits, bindings}}; "
+                                                           "\"\" without a OneOf. Written by the call, so a halt after it is sent cannot lose them"),
                 BT::OutputPort<std::string>("outcome"), BT::OutputPort<std::string>("error")};
     }
 
@@ -433,8 +435,76 @@ namespace bt_nodes
             }
             subjects.push_back(std::move(binding));
         }
+        // The End effects by outcome, as written: getInput would read the object's braces as a blackboard entry
+        std::map<std::string, Ending> endings;
+        const auto &ports = config().input_ports;
+        if (const auto given = ports.find("outcomes"); given != ports.end() && !given->second.empty())
+        {
+            const auto json = nlohmann::json::parse(given->second, nullptr, false);
+            if (!json.is_object())
+                throw BT::RuntimeError(name() + ": outcomes is not a JSON object");
+            for (const auto &[outcome, effects] : json.items())
+            {
+                const bool declared = resolved->outcomes.empty()
+                                          ? outcome.empty()
+                                          : std::find(resolved->outcomes.begin(), resolved->outcomes.end(), outcome) !=
+                                                resolved->outcomes.end();
+                if (!declared)
+                    throw BT::RuntimeError(name() + ": " + resolved->container + " has no outcome '" + outcome + "'");
+                if (!effects.is_object())
+                    throw BT::RuntimeError(name() + ": the End effects of '" + outcome + "' are not a JSON object");
+                Ending ending;
+                ending.update = effects.value("update", "");
+                ending.awaits = effects.value("awaits", std::vector<std::string>{});
+                ending.bindings = effects.value("bindings", "");
+                endings.emplace(outcome, std::move(ending));
+            }
+        }
         subjects_ = std::move(subjects);
+        endings_ = std::move(endings);
         capability_ = std::move(resolved);
+    }
+
+    exec::EffectPhase Skill::ending(const Ending &given) const
+    {
+        // A binding to the node's results (`{<results>Weight}`) is an output of the answer; `{<results>invocation}`
+        // is the call's own $invocation; any other is resolved now, as every node resolves its bindings.
+        exec::EffectPhase phase;
+        phase.update = given.update;
+        phase.awaits = given.awaits;
+        const std::string prefix = getInput<std::string>("results").value_or("");
+        std::string before;
+        size_t start = 0;
+        while (start <= given.bindings.size())
+        {
+            const size_t end = std::min(given.bindings.find(';', start), given.bindings.size());
+            const std::string pair = given.bindings.substr(start, end - start);
+            start = end + 1;
+            const auto eq = pair.find('=');
+            if (eq == std::string::npos)
+            {
+                before += pair + ";";
+                continue;
+            }
+            const std::string variable = trim(pair.substr(0, eq));
+            const std::string value = trim(pair.substr(eq + 1));
+            if (!prefix.empty() && value.size() > prefix.size() + 2 && value.front() == '{' && value.back() == '}' &&
+                value.compare(1, prefix.size(), prefix) == 0)
+            {
+                const std::string output = value.substr(1 + prefix.size(), value.size() - 2 - prefix.size());
+                if (output == "invocation")
+                {
+                    if (variable != "invocation")
+                        throw BT::RuntimeError(name() + ": the call's invocation can only be bound as $invocation");
+                    continue;
+                }
+                phase.outputs[variable] = output;
+                continue;
+            }
+            before += pair + ";";
+        }
+        phase.bindings = resolveBindings(before, *config().blackboard);
+        return phase;
     }
 
     BT::NodeStatus Skill::onStart()
@@ -475,6 +545,8 @@ namespace bt_nodes
             spec.outcomes[""] = {};
         for (const auto &outcome : capability_->outcomes)
             spec.outcomes[outcome] = {};
+        for (const auto &[outcome, given] : endings_)
+            spec.outcomes[outcome] = ending(given);
 
         setOutput("outcome", std::string());
         setOutput("error", std::string());

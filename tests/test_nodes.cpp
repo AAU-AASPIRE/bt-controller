@@ -272,6 +272,68 @@ TEST_F(Fixture, TheSkillRunsWhileTheTreeTicksAndCanBeHalted)
     std::this_thread::sleep_for(std::chrono::milliseconds(50)); // the halted call ends on its own thread
 }
 
+namespace
+{
+    // The End effects by outcome, given to the call: the weight answered, the unit from the blackboard, the call as source
+    const std::string ENDINGS =
+        R"(outcomes='{"InTolerance":{"update":"INSERT DATA { $unit &lt;urn:p#weight&gt; $weight . &lt;urn:r&gt; &lt;urn:p#source&gt; $invocation ; &lt;urn:p#writer&gt; $writer }",)"
+        R"("bindings":"unit={unit};weight={fill_Weight};invocation={fill_invocation}"},)"
+        R"("OutOfTolerance":{"update":"INSERT DATA { $unit &lt;urn:p#result&gt; &apos;out&apos; }","bindings":"unit={unit}"}}')";
+
+    std::string endingTree(const std::string &skill_attributes)
+    {
+        return R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
+        <MintUnit unit="{unit}"/>
+        <Bind query="SELECT ?station WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
+        <Skill )" + skill_attributes + R"( outcome="{outcome}" error="{error}" results="fill_"/>
+    </Sequence></BehaviorTree></root>)";
+    }
+
+    bool logged(FakeStore &store, const std::string &text)
+    {
+        for (const auto &line : store.log)
+            if (line.find(text) != std::string::npos)
+                return true;
+        return false;
+    }
+}
+
+TEST_F(Fixture, TheCallWritesTheEndEffectsOfItsOutcomeWithTheAnswersOutputs)
+{
+    auto t = factory.createTreeFromText(endingTree(SKILL + " " + ENDINGS));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    const auto invocation = t.rootBlackboard()->get<std::string>("fill_invocation");
+    const auto unit = t.rootBlackboard()->get<std::string>("unit");
+    const std::string weight = "<" + unit + "> <urn:p#weight> \"2\"^^<http://www.w3.org/2001/XMLSchema#double>";
+    EXPECT_TRUE(logged(store, weight)) << "the outcome's End effects, with the output bound";
+    EXPECT_TRUE(logged(store, "<urn:p#source> <" + invocation + ">")) << "the call's own invocation as the source";
+    EXPECT_TRUE(logged(store, "<urn:p#writer> \"bt:test\"^^"));
+    EXPECT_FALSE(logged(store, "'out'")) << "only the selected outcome's effects";
+}
+
+TEST_F(Fixture, AHaltAfterTheCallIsSentStillWritesWhatTheDeviceDid)
+{
+    invoker.hold = true;
+    auto t = factory.createTreeFromText(endingTree(SKILL + " " + ENDINGS));
+    EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
+    std::this_thread::sleep_for(std::chrono::milliseconds(20)); // the call is sent and the device is acting
+    t.haltTree();
+    invoker.hold = false;                                        // the device finishes
+    bool written = false;
+    for (int i = 0; i < 200 && !written; ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        written = logged(store, "<urn:p#weight> \"2\"^^");
+    }
+    EXPECT_TRUE(written) << "the halted call wrote its outcome's End effects on its own thread";
+}
+
+TEST_F(Fixture, EndEffectsForAnOutcomeTheCapabilityDoesNotDeclareStopTheTreeWhenItIsBuilt)
+{
+    auto t = factory.createTreeFromText(endingTree(SKILL + R"( outcomes='{"Spilled":{"update":"INSERT DATA {}"}}')"));
+    EXPECT_THROW(prepare(t), BT::RuntimeError);
+}
+
 TEST_F(Fixture, ASkillThatDoesNotFitItsCapabilityStopsTheTreeWhenItIsBuilt)
 {
     const auto fails = [&](const std::string &attributes)
