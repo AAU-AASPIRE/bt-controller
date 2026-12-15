@@ -1,0 +1,223 @@
+// The scheduler (execution plan 4.14 step 8) on the slice: a shuttle carries the vial to the filling module and on to
+// the unloading station, occupying and releasing as leaves (D46), the shuttle released once the station has taken the
+// vial.
+#include "schedule/schedule.h"
+
+#include <gtest/gtest.h>
+
+#include <set>
+
+using namespace schedule;
+
+namespace
+{
+    const std::string SHUTTLE = "PlanarShuttle", FILLER = "FillingModule", UNLOADER = "UnloadingStation";
+    const Time ONE_UNIT = 100 + 4000 + 100 + 20000 + 100 + 4000 + 100 + 5000 + 100;
+
+    Process vial(std::vector<Precedes> extra = {}, std::map<std::string, std::map<std::string, Time>> durations = {},
+                 std::vector<std::string> eligible = {})
+    {
+        Process process{"vial"};
+        process.roles = {{"shuttle", SHUTTLE, {}}, {"filler", FILLER, eligible}, {"unloader", UNLOADER, {}}};
+        const std::vector<std::tuple<std::string, std::string, Time>> chain{
+            {"OccupyShuttle", "shuttle", 100}, {"MoveToFiller", "shuttle", 4000}, {"OccupyFiller", "filler", 100},
+            {"Fill", "filler", 20000},         {"ReleaseFiller", "filler", 100},  {"MoveToUnloader", "shuttle", 4000},
+            {"OccupyUnloader", "unloader", 100}, {"ReleaseShuttle", "shuttle", 100}, {"Unload", "unloader", 5000},
+            {"ReleaseUnloader", "unloader", 100}};
+        for (const auto &[path, role, duration] : chain)
+            process.leaves.push_back({path, role, duration, durations[path], ""});
+        const std::vector<std::pair<std::string, std::string>> order{
+            {"OccupyShuttle", "MoveToFiller"},   {"MoveToFiller", "OccupyFiller"},    {"OccupyFiller", "Fill"},
+            {"Fill", "ReleaseFiller"},           {"ReleaseFiller", "MoveToUnloader"}, {"MoveToUnloader", "OccupyUnloader"},
+            {"OccupyUnloader", "ReleaseShuttle"}, {"OccupyUnloader", "Unload"},        {"Unload", "ReleaseUnloader"}};
+        for (const auto &[a, b] : order)
+            process.precedes.push_back({a, b});
+        for (auto &p : extra)
+            process.precedes.push_back(p);
+        process.spans = {{"shuttle", "OccupyShuttle", "ReleaseShuttle"},
+                         {"filler", "OccupyFiller", "ReleaseFiller"},
+                         {"unloader", "OccupyUnloader", "ReleaseUnloader"}};
+        process.assumed = {{"Fill", "Filled"}};
+        return process;
+    }
+
+    std::vector<Instance> line(int shuttles = 3, int fillers = 1, int unloaders = 1, Time filler1_available = 0)
+    {
+        std::vector<Instance> found;
+        for (int i = 1; i <= shuttles; ++i)
+            found.push_back({"shuttle" + std::to_string(i), SHUTTLE});
+        for (int i = 1; i <= fillers; ++i)
+            found.push_back({"filler" + std::to_string(i), FILLER, i == 1 ? filler1_available : 0});
+        for (int i = 1; i <= unloaders; ++i)
+            found.push_back({"unloader" + std::to_string(i), UNLOADER});
+        return found;
+    }
+
+    std::string task(int i) { return "urn:process/tasks/" + std::to_string(i); }
+
+    std::vector<Unit> units(int n, std::optional<Time> deadline = std::nullopt)
+    {
+        std::vector<Unit> found;
+        for (int i = 1; i <= n; ++i)
+            found.push_back({task(i), "vial", 0, std::nullopt, deadline});
+        return found;
+    }
+
+    Problem problem(std::vector<Instance> instances, Process process, std::vector<Unit> units)
+    {
+        return Problem{std::move(instances), {std::move(process)}, std::move(units)};
+    }
+} // namespace
+
+TEST(Schedule, OneUnitRunsItsChainAtOnce)
+{
+    auto s = solve(problem(line(), vial(), units(1)));
+    ASSERT_EQ(s.status, "optimal");
+    EXPECT_EQ(*s.makespan, ONE_UNIT);
+    EXPECT_EQ(*s.n, 1);
+    EXPECT_EQ(s.assignments[task(1)]["filler"], "filler1");
+    EXPECT_EQ(s.at(task(1), "OccupyShuttle")->reason, "now");
+    EXPECT_EQ(s.at(task(1), "Fill")->reason, "after OccupyFiller");
+    EXPECT_EQ(*s.at(task(1), "Fill")->instance, "filler1");
+    ASSERT_EQ(s.assumed["vial"].size(), 1u);
+    EXPECT_EQ(s.assumed["vial"][0].second, "Filled");
+}
+
+TEST(Schedule, UnitsTakeTurnsOnTheOneFillerAndKeepTheirOwnShuttles)
+{
+    auto s = solve(problem(line(3), vial(), units(3)));
+    ASSERT_TRUE(s.solved());
+    const auto &filler = s.order["filler1"];
+    ASSERT_EQ(filler.size(), 3u);
+    for (size_t i = 1; i < filler.size(); ++i)
+        EXPECT_LE(filler[i - 1].end, filler[i].start);
+    std::set<std::string> shuttles;
+    for (auto &[t, roles] : s.assignments)
+        shuttles.insert(roles.at("shuttle"));
+    EXPECT_EQ(shuttles.size(), 3u);
+    EXPECT_EQ(*s.n, 3);
+    EXPECT_EQ(s.at(filler[1].task, "OccupyFiller")->reason, "after " + filler[0].task + " on filler1");
+}
+
+TEST(Schedule, ASecondFillerShortensTheBatch)
+{
+    auto one = solve(problem(line(3, 1), vial(), units(3)));
+    auto two = solve(problem(line(3, 2), vial(), units(3)));
+    EXPECT_LT(*two.makespan, *one.makespan);
+    std::set<std::string> fillers;
+    for (auto &[t, roles] : two.assignments)
+        fillers.insert(roles.at("filler"));
+    EXPECT_EQ(fillers, (std::set<std::string>{"filler1", "filler2"}));
+}
+
+TEST(Schedule, TooFewShuttlesSerialiseTheUnits)
+{
+    auto s = solve(problem(line(1), vial(), units(2)));
+    ASSERT_TRUE(s.solved());
+    EXPECT_EQ(*s.makespan, 2 * ONE_UNIT - 5000); // the second shuttle span starts when the first is released
+    EXPECT_EQ(*s.n, 2);
+}
+
+TEST(Schedule, TheWipLimitBoundsTheUnitsInProgress)
+{
+    auto p = problem(line(3), vial(), units(3));
+    p.wip = 1;
+    auto s = solve(p);
+    EXPECT_EQ(*s.n, 1);
+    EXPECT_EQ(*s.makespan, 3 * ONE_UNIT);
+}
+
+TEST(Schedule, AFasterInstanceIsChosenAndItsDurationAssumed)
+{
+    auto s = solve(problem(line(3, 2), vial({}, {{"Fill", {{"filler2", 10000}}}}), units(1)));
+    EXPECT_EQ(s.assignments[task(1)]["filler"], "filler2");
+    EXPECT_EQ(s.at(task(1), "Fill")->duration, 10000);
+    EXPECT_EQ(*s.makespan, ONE_UNIT - 10000);
+}
+
+TEST(Schedule, EligibilityNarrowsTheRole)
+{
+    auto s = solve(problem(line(3, 2), vial({}, {}, {"filler2"}), units(2)));
+    for (auto &[t, roles] : s.assignments)
+        EXPECT_EQ(roles.at("filler"), "filler2");
+}
+
+TEST(Schedule, AnInstanceBusyUntilLaterDelaysItsSpans)
+{
+    auto s = solve(problem(line(3, 1, 1, 60000), vial(), units(1)));
+    EXPECT_EQ(s.at(task(1), "OccupyFiller")->start, 60000);
+    EXPECT_EQ(s.at(task(1), "OccupyFiller")->reason, "filler1 available");
+}
+
+TEST(Schedule, ARoleWithNoInstanceIsReportedBeforeSolving)
+{
+    auto s = solve(problem(line(3, 1, 0), vial(), units(1)));
+    EXPECT_EQ(s.status, "infeasible");
+    EXPECT_EQ(s.conflicts, (std::vector<std::string>{"vial: no instance for role unloader (UnloadingStation)"}));
+}
+
+TEST(Schedule, ADeadlineThatCannotHoldIsNamed)
+{
+    auto s = solve(problem(line(), vial(), units(1, ONE_UNIT - 1)));
+    EXPECT_EQ(s.status, "infeasible");
+    EXPECT_EQ(s.conflicts,
+              (std::vector<std::string>{"deadline " + std::to_string(ONE_UNIT - 1) + " of " + task(1)}));
+}
+
+TEST(Schedule, ATimingLimitHoldsOrIsNamed)
+{
+    // Less than the releasing, the move and the occupying between them.
+    auto s = solve(problem(line(), vial({{"Fill", "Unload", 0, 4000}}), units(1)));
+    EXPECT_EQ(s.status, "infeasible");
+    EXPECT_EQ(s.conflicts, (std::vector<std::string>{"timing limit Fill -> Unload of " + task(1)}));
+    s = solve(problem(line(), vial({{"Fill", "Unload", 0, 5000}}), units(3)));
+    ASSERT_TRUE(s.solved());
+    for (auto &[t, roles] : s.assignments)
+        EXPECT_LE(s.at(t, "Unload")->start - s.at(t, "Fill")->end, 5000);
+}
+
+TEST(Schedule, ADueDateOrdersTheUnits)
+{
+    std::vector<Unit> two{{"urn:process/tasks/late", "vial"}, {"urn:process/tasks/urgent", "vial", 0, ONE_UNIT}};
+    auto s = solve(problem(line(), vial(), two));
+    EXPECT_EQ(s.order["filler1"][0].task, "urn:process/tasks/urgent");
+}
+
+TEST(Schedule, ARescheduleKeepsWhatRanAndStartsTheRestNow)
+{
+    const Time now = 30000;
+    Unit first{task(1), "vial"};
+    first.assigned = {{"shuttle", "shuttle2"}, {"filler", "filler1"}};
+    first.progress = {{"OccupyShuttle", 0, 100}, {"MoveToFiller", 100, 4100}, {"OccupyFiller", 4100, 4200},
+                      {"Fill", 4200, std::nullopt}}; // filling still, behind its nominal end
+    auto p = problem(line(), vial(), {first, Unit{task(2), "vial"}});
+    p.now = now;
+    auto s = solve(p);
+    ASSERT_TRUE(s.solved());
+    EXPECT_EQ(s.assignments[task(1)]["shuttle"], "shuttle2");
+    EXPECT_EQ(s.at(task(1), "Fill")->reason, "running");
+    EXPECT_EQ(s.at(task(1), "Fill")->end, now);
+    EXPECT_EQ(s.at(task(1), "MoveToFiller")->reason, "ran");
+    EXPECT_GE(s.at(task(2), "OccupyShuttle")->start, now);
+    EXPECT_GE(s.at(task(2), "OccupyFiller")->start, now + 100); // after the first releases it
+}
+
+TEST(Schedule, AReferenceToNothingIsRefused)
+{
+    auto s = solve(problem(line(), vial({{"Fill", "Stopper"}}), units(1)));
+    EXPECT_EQ(s.conflicts, (std::vector<std::string>{"vial: Precedes names no leaf Stopper"}));
+}
+
+TEST(Schedule, TheProblemAndTheScheduleRoundTripAsJson)
+{
+    auto p = problem(line(), vial({{"Fill", "Unload", 0, 8000}}), units(2));
+    p.time_limit = 5;
+    nlohmann::json j = p;
+    auto again = j.get<Problem>();
+    EXPECT_EQ(nlohmann::json(again), j);
+    auto s = solve(again);
+    nlohmann::json answer = s;
+    EXPECT_EQ(answer["status"], "optimal");
+    EXPECT_EQ(answer["order"]["filler1"].size(), 2u);
+    EXPECT_EQ(answer["assumed"]["vial"][0][1], "Filled");
+}

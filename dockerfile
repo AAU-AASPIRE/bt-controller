@@ -74,6 +74,14 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=third_party_builder /opt/third_party_install /usr/local
 
+# OR-Tools for the scheduler's CP-SAT (plan 4.14 step 8): Google's prebuilt C++ archive for jammy, with the abseil,
+# protobuf and the rest it was built against; found by CMAKE_PREFIX_PATH, its shared libraries copied to the runtime.
+ARG ORTOOLS_VERSION=9.15
+ARG ORTOOLS_BUILD=9.15.6755
+ADD https://github.com/google/or-tools/releases/download/v${ORTOOLS_VERSION}/or-tools_amd64_ubuntu-22.04_cpp_v${ORTOOLS_BUILD}.tar.gz /tmp/ortools.tar.gz
+RUN mkdir -p /opt/ortools && tar xzf /tmp/ortools.tar.gz -C /opt/ortools --strip-components=1 && rm /tmp/ortools.tar.gz
+ENV CMAKE_PREFIX_PATH=/opt/ortools
+
 RUN ldconfig
 
 WORKDIR /src/bt-controller
@@ -121,6 +129,7 @@ RUN apt-get update && apt-get install -y \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=third_party_builder /opt/third_party_install/lib/libbehaviortree_cpp.so* /usr/local/lib/
+COPY --from=app_builder /opt/ortools/lib/*.so* /usr/local/lib/
 RUN ldconfig
 
 # Copy the artifact from the location where it was placed in the layer; config/ beside build/, as in the repository

@@ -12,6 +12,8 @@ find_package(magic_enum REQUIRED)
 find_package(behaviortree_cpp REQUIRED)
 pkg_check_modules(UUID REQUIRED uuid)
 find_package(CURL REQUIRED)
+# The scheduler's CP-SAT (plan 4.14 step 8): Google's prebuilt C++ archive, its bundled abseil and protobuf with it.
+find_package(ortools CONFIG REQUIRED)
 
 add_library(bt_controller_common STATIC
     src/utils.cpp
@@ -33,6 +35,7 @@ add_library(bt_controller_common STATIC
     src/bt/batch.cpp
     src/bt/run_metrics.cpp
     src/trace/trace.cpp
+    src/schedule/schedule.cpp
 )
 
 target_include_directories(bt_controller_common
@@ -62,6 +65,7 @@ target_link_libraries(bt_controller_common
         ${UUID_LIBRARIES}
     PRIVATE
         CURL::libcurl
+        ortools::ortools
 )
 
 add_executable(bt_controller
@@ -98,7 +102,7 @@ if(BT_CONTROLLER_BUILD_TESTS)
     )
     add_test(NAME test_utils COMMAND test_utils)
 
-    foreach(test test_call test_state_store test_aas_invoker test_call_cycle test_nodes test_capability test_aas_client test_batch test_batch_station test_journal test_trace)
+    foreach(test test_call test_state_store test_aas_invoker test_call_cycle test_nodes test_capability test_aas_client test_batch test_batch_station test_journal test_trace test_schedule)
         add_executable(${test} tests/${test}.cpp)
         target_link_libraries(${test} PRIVATE bt_controller_common GTest::gtest GTest::gtest_main)
         add_test(NAME ${test} COMMAND ${test})
