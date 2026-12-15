@@ -250,9 +250,13 @@ TEST_F(Fixture, HaltingStopsEveryRunningInstance)
     EXPECT_EQ(line.working, 0);
 }
 
-TEST_F(Fixture, NeedsAnInstance)
+TEST_F(Fixture, NoInstancesGivenSpawnsEveryUnitsTreeAtOnce)
 {
-    EXPECT_THROW(Batch(tree(1), {.quantity = 1, .instances = 0}, "urn:process"), std::invalid_argument);
+    Batch batch(tree(3), {.quantity = 4, .instances = 0}, "urn:process");
+    batch.tick();
+    EXPECT_EQ(batch.running(), 4u) << "every task spawned, the schedule's turns to order them";
+    EXPECT_EQ(runToEnd(batch), BT::NodeStatus::SUCCESS);
+    EXPECT_THROW(Batch(tree(1), {.quantity = 0, .instances = 0}, "urn:process"), std::invalid_argument);
 }
 
 TEST_F(Fixture, MetricsReportEachUnitAndTheNodesSummedOverUnits)

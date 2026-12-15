@@ -20,8 +20,9 @@ compiled (D16), and reads its tree from the Process AAS (D28).
 Starting registers the nodes, reads the tree from the process AAS (its Policy submodel's `BehaviourTree`: a Blob, or
 a File's attachment), builds one instance to check it (every `Skill`'s capability resolved, below), and runs the batch.
 
-**A batch** (`bt/batch`, plan D31, D35): one tree per unit, at most `Instances` at once (the WIP limit; default
-`BT_INSTANCES`, 1), units admitted until `Quantity` (default 1). Each instance is built on a blackboard of its own
+**A batch** (`bt/batch`, plan D31, D35): one tree per unit, at most `Instances` spawned at once (the horizon;
+default `BT_INSTANCES`, 1; 0: every unit's at once, each waiting for its turns, step 7 (b)), units admitted until
+`Quantity` (default 1). Each instance is built on a blackboard of its own
 holding `unit` (`urn:uuid:<uuid>`, minted on admission), `ordinal` and `ProcessAASId`; the tree admits the unit
 itself (an `Update` writing its initial state). Every 100 ms each running instance is ticked once; an instance that
 ends frees its slot, and the next unit is admitted on the next tick. The batch succeeds if every unit did; a failed

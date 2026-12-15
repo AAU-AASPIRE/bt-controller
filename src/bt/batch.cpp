@@ -17,9 +17,10 @@ namespace bt_run
     Batch::Batch(MakeTree make_tree, BatchOptions options, std::string process_aas_id)
         : make_tree_(std::move(make_tree)), options_(options), process_aas_id_(std::move(process_aas_id))
     {
-        if (options_.instances == 0)
-            throw std::invalid_argument("a batch needs at least one instance");
-        slots_.resize(options_.instances);
+        if (options_.quantity == 0)
+            throw std::invalid_argument("a batch makes at least one unit");
+        // 0: every unit's tree at once; a failed unit's replacement takes a slot a finished one left
+        slots_.resize(options_.instances == 0 ? options_.quantity : options_.instances);
         shared_ = BT::Blackboard::create();
         turns_ = std::make_shared<bt_nodes::TurnLedger>();
         shared_->set(bt_nodes::TURNS_KEY, turns_);

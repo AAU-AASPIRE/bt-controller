@@ -166,7 +166,7 @@ void BehaviorTreeController::Starting()
         batch_id = requested_batch_;
     }
     stop_command_ = reset_command_ = abort_command_ = false;
-    if (pid.empty() || options.instances == 0 || options.quantity == 0 || !setupEquipmentAndNodes(pid) ||
+    if (pid.empty() || options.quantity == 0 || !setupEquipmentAndNodes(pid) ||
         !createBehaviorTree(pid))
     {
         Aborting();
@@ -252,7 +252,9 @@ void BehaviorTreeController::Starting()
             std::cerr << "The journal did not record the end of unit " << unit.unit << ": " << e.what() << std::endl;
         }
     };
-    std::cout << "Batch of " << options.quantity << " unit(s), at most " << options.instances << " at once" << std::endl;
+    std::cout << "Batch of " << options.quantity << " unit(s), "
+              << (options.instances == 0 ? std::string("all") : "at most " + std::to_string(options.instances))
+              << " spawned at once" << std::endl;
 
     updateStatus();
     current_packml_state_ = PackML::State::EXECUTE;

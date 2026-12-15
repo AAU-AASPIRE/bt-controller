@@ -19,7 +19,10 @@ namespace bt_run
     struct BatchOptions
     {
         std::size_t quantity = 1;   // units to make
-        std::size_t instances = 1;  // the WIP limit: trees running at once
+        /// Task trees spawned at once, the horizon; 0: every unit's at once. With the schedule's turns (TurnLedger)
+        /// a spawned tree waits for its turn at each resource, so the schedule, not this, limits the work in progress;
+        /// without them the resources' own queues (the claims) do.
+        std::size_t instances = 1;
         bool replace_failed = false; // admit another unit for each failed one (open question 3)
     };
 
