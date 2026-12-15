@@ -192,6 +192,19 @@ namespace trace
         void phase(const PhaseRecord &record, std::map<std::string, Field> fields = {});
         void check(const CheckRecord &record);
 
+        /// Where the current node's span is, to record what comes after it has ended: a halted call's late answer.
+        struct NodeSpan
+        {
+            std::map<std::string, std::string> tags;
+            std::string span_id, parent_id;
+            Clock::time_point start;
+        };
+        std::optional<NodeSpan> nodeSpan() const;
+        /// A node's span, ended, completed by what came after (its point again, same series and time: the fields are
+        /// added), and the phases and checks of it under the span. Only the tracer: from any thread.
+        static void late(const Tracer &tracer, const NodeSpan &span, std::map<std::string, Field> fields,
+                         const std::vector<PhaseRecord> &phases, const std::vector<CheckRecord> &checks);
+
     private:
         const Tracer &tracer_;
         std::string task_, unit_, span_id_;

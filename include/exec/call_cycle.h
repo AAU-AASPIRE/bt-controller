@@ -125,7 +125,9 @@ namespace exec
 
         /// The result once the call has ended.
         std::optional<CallResult> poll();
-        void halt();
+        /// Halts the call: one not yet sent is not made; one sent goes on to its answer, its End effects and the
+        /// journal, on its own thread. after: given that result when it comes (or now, if it has come unread).
+        void halt(std::function<void(const CallResult &)> after = {});
 
     private:
         struct Shared
@@ -133,6 +135,7 @@ namespace exec
             std::mutex mutex;
             std::optional<CallResult> result;
             std::atomic<bool> cancelled{false};
+            std::function<void(const CallResult &)> after;
         };
         std::shared_ptr<Shared> shared_;
         std::thread thread_;

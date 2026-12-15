@@ -470,8 +470,14 @@ namespace exec
         thread_ = std::thread([shared = shared_, spec = std::move(spec), host]() mutable
                               {
             auto result = runCall(spec, host, &shared->cancelled);
-            std::lock_guard<std::mutex> lock(shared->mutex);
-            shared->result = std::move(result); });
+            std::function<void(const CallResult &)> after;
+            {
+                std::lock_guard<std::mutex> lock(shared->mutex);
+                shared->result = result;
+                after = std::move(shared->after);
+            }
+            if (after)
+                after(result); });
     }
 
     AsyncCall::~AsyncCall()
@@ -489,10 +495,21 @@ namespace exec
         return shared_->result;
     }
 
-    void AsyncCall::halt()
+    void AsyncCall::halt(std::function<void(const CallResult &)> after)
     {
-        shared_->cancelled = true;
+        std::optional<CallResult> ended;
+        {
+            std::lock_guard<std::mutex> lock(shared_->mutex);
+            if (shared_->cancelled.exchange(true))
+                return;
+            if (shared_->result)
+                ended = shared_->result; // it ended between two ticks, unread
+            else
+                shared_->after = std::move(after);
+        }
         if (thread_.joinable())
             thread_.detach(); // it finishes on its own; the shared state outlives this object
+        if (ended && after)
+            after(*ended);
     }
 }

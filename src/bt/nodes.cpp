@@ -555,6 +555,9 @@ namespace bt_nodes
         if (context_.tracer && context_.tracer->enabled())
             host.evidence = [store = context_.store, graph = context_.state_graph](const state::Bindings &bindings)
             { return trace::collectEvidence(*store, graph, bindings); };
+        span_.reset();
+        if (auto trace = context_.tracer ? taskTrace(*this) : nullptr)
+            span_ = trace->nodeSpan();
         call_ = std::make_unique<exec::AsyncCall>(std::move(spec), std::move(host));
         return BT::NodeStatus::RUNNING;
     }
@@ -566,19 +569,10 @@ namespace bt_nodes
         auto trace = taskTrace(*this);
         if (!trace)
             return;
-        const std::string capability = trace::shortName(capability_ ? capability_->container : "");
-        trace->nodeCapability(capability);
-        if (capability_)
-            trace->nodeField("capability_path", capability_->container);
-        trace->nodeField("call_status", std::string(exec::toString(result.status)));
-        if (result.outcome)
-            trace->nodeField("outcome", *result.outcome);
-        if (result.error)
-            trace->nodeField("error", *result.error);
-        if (!result.invocation.empty())
-            trace->nodeField("invocation", result.invocation);
-        if (result.status != exec::CallStatus::Succeeded && !result.message.empty())
-            trace->nodeField("message", result.message);
+        const std::string container = capability_ ? capability_->container : "";
+        trace->nodeCapability(trace::shortName(container));
+        for (auto &[key, value] : callFields(result, container))
+            trace->nodeField(key, std::move(value));
         for (const auto &phase : result.phases)
         {
             std::map<std::string, trace::Field> fields;
@@ -588,6 +582,23 @@ namespace bt_nodes
         }
         for (const auto &check : result.checks)
             trace->check(check);
+    }
+
+    std::map<std::string, trace::Field> Skill::callFields(const exec::CallResult &result, const std::string &container)
+    {
+        std::map<std::string, trace::Field> fields;
+        if (!container.empty())
+            fields["capability_path"] = container;
+        fields["call_status"] = std::string(exec::toString(result.status));
+        if (result.outcome)
+            fields["outcome"] = *result.outcome;
+        if (result.error)
+            fields["error"] = *result.error;
+        if (!result.invocation.empty())
+            fields["invocation"] = result.invocation;
+        if (result.status != exec::CallStatus::Succeeded && !result.message.empty())
+            fields["message"] = result.message;
+        return fields;
     }
 
     BT::NodeStatus Skill::onRunning()
@@ -619,9 +630,21 @@ namespace bt_nodes
 
     void Skill::onHalted()
     {
-        if (call_)
-            call_->halt();
+        if (!call_)
+            return;
+        std::function<void(const exec::CallResult &)> after;
+        if (context_.tracer && span_)
+            // the node's span has ended (halted): what the call did after, on the call's thread, under it
+            after = [tracer = context_.tracer, span = *span_, container = capability_ ? capability_->container : ""](
+                        const exec::CallResult &result)
+            {
+                if (!result.invoked)
+                    return; // not sent: nothing happened after the halt
+                trace::TaskTrace::late(*tracer, span, callFields(result, container), result.phases, result.checks);
+            };
+        call_->halt(std::move(after));
         call_.reset();
+        span_.reset();
     }
 
     // ── Step ─────────────────────────────────────────────────────────

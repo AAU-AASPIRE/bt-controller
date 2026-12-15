@@ -393,6 +393,53 @@ namespace
     }
 }
 
+TEST_F(Fixture, AHaltedCallsLateAnswerIsTracedUnderItsEndedNode)
+{
+    auto sink = std::make_shared<trace::MemorySink>();
+    trace::Tracer tracer(sink);
+    context.tracer = &tracer;
+    invoker.hold = true;
+    const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
+        <MintUnit unit="{unit}"/>
+        <Bind query="SELECT ?station WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
+        <Step node="Fill_1" resource=")" + MODULE + R"(" role="Filler">
+            <Skill )" + SKILL + " " + ENDINGS + R"( outcome="{outcome}" error="{error}" results="fill_"/>
+        </Step>
+    </Sequence></BehaviorTree></root>)";
+    auto blackboard = BT::Blackboard::create();
+    auto task = std::make_shared<trace::TaskTrace>(tracer, "urn:uuid:t1");
+    blackboard->set(TRACE_KEY, task);
+    auto t = factory.createTreeFromText(xml, blackboard);
+    task->begin();
+    EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
+    std::this_thread::sleep_for(std::chrono::milliseconds(20)); // sent; the device is acting
+    t.haltTree();
+    task->end("halted");
+    invoker.hold = false;
+    std::vector<trace::Point> late;
+    for (int i = 0; i < 200 && late.empty(); ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        for (const auto &p : of(sink->points(), "exec_node"))
+            if (p.fields.count("late"))
+                late.push_back(p);
+    }
+    ASSERT_EQ(late.size(), 1u) << "the node's span completed by what the call did after the halt";
+    const auto nodes = of(sink->points(), "exec_node");
+    const auto ended = std::find_if(nodes.begin(), nodes.end(), [](const trace::Point &p) { return text(p, "status") == "halted"; });
+    ASSERT_NE(ended, nodes.end());
+    EXPECT_EQ(text(late[0], "span_id"), text(*ended, "span_id")) << "the same span";
+    EXPECT_EQ(late[0].time, ended->time) << "the same point: its fields are added";
+    EXPECT_EQ(late[0].tags.at("node"), "Fill_1");
+    EXPECT_EQ(text(late[0], "outcome"), "InTolerance");
+    EXPECT_EQ(text(late[0], "call_status"), "Cancelled");
+    EXPECT_EQ(text(late[0], "invocation").rfind("urn:uuid:", 0), 0u);
+    bool end_effects = false;
+    for (const auto &p : of(sink->points(), "exec_step"))
+        end_effects |= p.tags.at("phase") == "end-effects" && text(p, "parent_id") == text(late[0], "span_id");
+    EXPECT_TRUE(end_effects) << "its End effects' write, under the node";
+}
+
 TEST_F(Fixture, StepsPhasesAndChecksAreTracedWithTheEvidenceOfAFalseCheck)
 {
     auto sink = std::make_shared<trace::MemorySink>();

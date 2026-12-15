@@ -174,7 +174,9 @@ namespace bt_nodes
         exec::EffectPhase ending(const Ending &given) const;
         std::unique_ptr<exec::AsyncCall> call_;
         std::optional<exec::CallResult> last_;
+        std::optional<trace::TaskTrace::NodeSpan> span_; // the node's span when the call started: for a late answer
         void traced(const exec::CallResult &result);
+        static std::map<std::string, trace::Field> callFields(const exec::CallResult &result, const std::string &container);
     };
 
     /// <Step node="Filling_1" capability="Filling" resource="..." role="Filler"> child </Step>: a leaf of the process

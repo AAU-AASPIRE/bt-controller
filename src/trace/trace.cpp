@@ -358,6 +358,45 @@ namespace trace
         node_.reset();
     }
 
+    std::optional<TaskTrace::NodeSpan> TaskTrace::nodeSpan() const
+    {
+        if (!node_)
+            return std::nullopt;
+        return NodeSpan{nodeTags(), node_->span_id, span_id_, node_->start};
+    }
+
+    void TaskTrace::late(const Tracer &tracer, const NodeSpan &span, std::map<std::string, Field> fields,
+                         const std::vector<PhaseRecord> &phases, const std::vector<CheckRecord> &checks)
+    {
+        fields["span_id"] = span.span_id;
+        fields["parent_id"] = span.parent_id;
+        fields["late"] = true;
+        tracer.write({"exec_node", span.tags, std::move(fields), span.start});
+        for (const auto &record : phases)
+        {
+            auto tags = span.tags;
+            tags["phase"] = record.phase;
+            tracer.write({"exec_step", std::move(tags),
+                          {{"span_id", newId()}, {"parent_id", span.span_id}, {"end_ns", nanos(record.end)},
+                           {"duration_ms", millis(record.start, record.end)}, {"late", true}},
+                          record.start});
+        }
+        for (const auto &record : checks)
+        {
+            auto tags = span.tags;
+            tags["check"] = record.kind;
+            std::map<std::string, Field> f{{"span_id", newId()}, {"parent_id", span.span_id}, {"result", record.result},
+                                           {"polls", record.polls}, {"end_ns", nanos(record.end)},
+                                           {"duration_ms", millis(record.start, record.end)}, {"query", record.query},
+                                           {"late", true}};
+            if (!record.evidence.is_null())
+                f["evidence"] = record.evidence.dump();
+            if (!record.error.empty())
+                f["error"] = record.error;
+            tracer.write({"exec_check", std::move(tags), std::move(f), record.start});
+        }
+    }
+
     void TaskTrace::nodeField(const std::string &key, Field value)
     {
         if (node_)
