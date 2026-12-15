@@ -57,7 +57,7 @@ endif()
 
 target_link_libraries(bt_controller_common
     PUBLIC
-        behaviortree_cpp
+        BT::behaviortree_cpp
         Threads::Threads
         ${YAML_CPP_LIBRARIES}
         fmt::fmt
