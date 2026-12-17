@@ -1,0 +1,143 @@
+// The compilation of a Process AAS's graph (exec/compile.h, plan 4.14 step 7): the lab's first planned order on its
+// line (tests/fixtures/line_envs.json), each leaf compiled to the strings pddl-planner's tree.py writes for the same
+// step (tests/fixtures/graph_tree.py, graph_tree.json), and the tree they make.
+#include "exec/compile.h"
+
+#include <gtest/gtest.h>
+
+#include <cstdlib>
+#include <fstream>
+
+namespace
+{
+    const std::string LAB = "https://smartproductionlab.aau.dk/semantics/";
+
+    nlohmann::json load(const std::string &name)
+    {
+        std::ifstream in(std::string(FIXTURES_DIR) + "/" + name);
+        return nlohmann::json::parse(in);
+    }
+
+    struct Fixture
+    {
+        exec::reading::Environment process, line;
+        exec::graph::Graph graph;
+        exec::reading::Reading reading;
+        exec::compile::ProcessInformation info;
+    };
+
+    const Fixture &fixture()
+    {
+        static const Fixture found = []
+        {
+            Fixture f;
+            auto process = nlohmann::json::array(), line = nlohmann::json::array();
+            for (const auto &env : load("line_envs.json"))
+                (env["assetAdministrationShells"][0]["assetInformation"].value("assetType", "") ==
+                         "https://smartproductionlab.aau.dk/Process"
+                     ? process
+                     : line)
+                    .push_back(env);
+            f.process = exec::reading::Environment::fromEnvironments(process);
+            f.line = exec::reading::Environment::fromEnvironments(line);
+            for (const auto &sm : f.process.submodels())
+                if (sm.value("idShort", "") == "ProcessStructure")
+                    f.graph = exec::graph::readGraph(sm, f.process.shells()[0]["id"]);
+            f.reading = exec::reading::read(f.line, {LAB + "Free", LAB + "Location"});
+            f.info = exec::compile::processInformation(f.process);
+            return f;
+        }();
+        return found;
+    }
+
+    const std::set<std::string> JSON_PORTS = {"capability", "subjects", "outcomes", "parameters", "start_awaits"};
+}
+
+TEST(Compile, WritesFloatsAsPythonDoes)
+{
+    using exec::compile::pyFloat;
+    EXPECT_EQ(pyFloat(40.0), "40.0");
+    EXPECT_EQ(pyFloat(0.0), "0.0");
+    EXPECT_EQ(pyFloat(-2.5), "-2.5");
+    EXPECT_EQ(pyFloat(0.0001), "0.0001");
+    EXPECT_EQ(pyFloat(0.00001), "1e-05");
+    EXPECT_EQ(pyFloat(1e16), "1e+16");
+    EXPECT_EQ(pyFloat(123456789012345.0), "123456789012345.0");
+    EXPECT_EQ(pyFloat(0.1), "0.1");
+    EXPECT_EQ(exec::compile::literal(true), "true");
+    EXPECT_EQ(exec::compile::literal("https://x/y"), "<https://x/y>");
+    EXPECT_EQ(exec::compile::literal("plain"), "\"plain\"");
+}
+
+TEST(Compile, ReadsWhatTheProcessIsFor)
+{
+    EXPECT_EQ(fixture().info.line, "https://smartproductionlab.aau.dk/aas/aauFillingLineAAS");
+    EXPECT_EQ(fixture().info.product, "https://smartproductionlab.aau.dk/aas/Vial2mLAAS");
+    EXPECT_EQ(exec::compile::onLine(fixture().line, fixture().info.line).size(), fixture().line.shells().size());
+}
+
+TEST(Compile, CompilesEachLeafAsTreePyDoes)
+{
+    const auto &f = fixture();
+    const auto compiled = exec::compile::compile(f.graph, f.line, f.reading, f.info.product);
+    const auto expected = load("graph_tree.json");
+    if (const char *dump = std::getenv("COMPILE_DUMP"))   // to compare by hand: the compilation as graph_tree.json is
+        std::ofstream(dump) << nlohmann::json({{"roles", compiled.roles}, {"order", compiled.order}, {"admit", compiled.admit},
+                                               {"leaves", compiled.leaves}, {"unwritten", compiled.unwritten}}).dump(1);
+    EXPECT_EQ(nlohmann::json(compiled.roles), expected["roles"]);
+    EXPECT_EQ(nlohmann::json(compiled.order), expected["order"]);
+    EXPECT_EQ(nlohmann::json(compiled.unwritten), expected["unwritten"]);
+    EXPECT_EQ(nlohmann::json(compiled.admit), expected["admit"]);
+    ASSERT_EQ(compiled.leaves.size(), expected["leaves"].size());
+    for (const auto &[path, attrib] : expected["leaves"].items())
+    {
+        const auto &found = compiled.leaves.at(path);
+        for (const auto &[port, value] : attrib.items())
+        {
+            if (port == "role")
+                continue; // the controller names the role (trace); tree.py did not
+            ASSERT_TRUE(found.count(port)) << path << " " << port;
+            if (JSON_PORTS.count(port) && !value.get<std::string>().empty())
+                EXPECT_EQ(nlohmann::json::parse(found.at(port)), nlohmann::json::parse(value.get<std::string>())) << path << " " << port;
+            else
+                EXPECT_EQ(found.at(port), value.get<std::string>()) << path << " " << port;
+        }
+        EXPECT_EQ(found.size(), attrib.size()) << path;
+    }
+}
+
+TEST(Compile, ChainsTheGraphWithItsGuards)
+{
+    const auto &f = fixture();
+    const auto compiled = exec::compile::compile(f.graph, f.line, f.reading, f.info.product);
+    const auto index = [&](const std::string &name)
+    {
+        const auto at = std::find(compiled.order.begin(), compiled.order.end(), "ProcessStructure/Processes/" + name);
+        char buffer[8];
+        std::snprintf(buffer, sizeof buffer, "%02zu", static_cast<size_t>(at - compiled.order.begin()));
+        return std::string(buffer);
+    };
+    // the good branch after Filling waits for it and its outcome InTolerance; the scrap branch for OutOfTolerance
+    EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Filling") + "=InTolerance\""), std::string::npos);
+    EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Filling") + "=OutOfTolerance\""), std::string::npos);
+    EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Capture") + "=Passed\""), std::string::npos);
+    // a chain: MoveToPosition_2 then MoveToPosition_3, one Sequence
+    EXPECT_NE(compiled.xml.find("name=\"MoveToPosition_2 to MoveToPosition_3\""), std::string::npos);
+    // each leaf's outcome is its own
+    EXPECT_NE(compiled.xml.find("outcome=\"{outcome_" + index("Filling") + "}\""), std::string::npos);
+    EXPECT_EQ(compiled.xml.find("<BehaviorTree ID=\"Unit\""), compiled.xml.find("<BehaviorTree"));
+}
+
+TEST(Compile, RefusesAGraphThatBreaksItsRules)
+{
+    auto graph = fixture().graph;
+    graph.findings.push_back("graph.cycle ProcessStructure");
+    EXPECT_THROW(exec::compile::compile(graph, fixture().line, fixture().reading, fixture().info.product), exec::compile::Refused);
+}
+
+TEST(Compile, RefusesARoleNoInstanceFills)
+{
+    auto graph = fixture().graph;
+    graph.roles.begin()->second.type = "https://smartproductionlab.aau.dk/aas/types/Nothing";
+    EXPECT_THROW(exec::compile::compile(graph, fixture().line, fixture().reading, fixture().info.product), exec::compile::Refused);
+}

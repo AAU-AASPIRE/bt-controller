@@ -1,0 +1,64 @@
+#pragma once
+
+#include "exec/graph.h"
+#include "exec/reading.h"
+
+#include <map>
+#include <set>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+/// The compilation of a Process AAS's graph into one unit's behaviour tree (plan 4.14 step 7), when the controller builds
+/// the run: each role grounded to an instance of the line, each leaf one of the leaf templates (`Leaf`, `OccupyLeaf`,
+/// schema/templates.xml) with its conditions and effects compiled to SPARQL over the state store, as pddl-planner's
+/// `tree.py` compiles a plan's steps (and the same strings for the same step: tests/fixtures/graph_tree.py checks it), the
+/// unit's admission first.
+///
+/// The tree: the graph's maximal chains (a leaf whose one successor has it as its one predecessor, by an unguarded
+/// edge) each a Sequence, all in one Parallel; a chain starts once the chains before it have ended (`After`, on their
+/// done flags), and is skipped where one of them was or where a guard on an edge into it does not hold (the outcome
+/// the leaf before it answered, `outcome_NN`). Several units run one tree each.
+namespace exec::compile
+{
+    struct Refused : std::runtime_error
+    {
+        using std::runtime_error::runtime_error;
+    };
+
+    inline constexpr const char *UNIT_KEY = "{unit}";
+    inline constexpr const char *TASK_KEY = "{task}";
+
+    /// A float as Python's repr writes it (40.0, 0.0001, 1e-05).
+    std::string pyFloat(double value);
+    /// A SPARQL term of a value as tree.py's `literal`: a bool, a number ("40.0"^^xsd:double), an IRI-like string, a
+    /// string (JSON).
+    std::string literal(const nlohmann::json &value);
+
+    /// What the Process AAS says the graph is for: its line and its product (ProcessInformation).
+    struct ProcessInformation
+    {
+        std::string line;
+        std::string product;
+    };
+    ProcessInformation processInformation(const reading::Environment &process);
+
+    /// The AASs an order on `line` is planned on (modorder's `on_line`): no type of the catalog nor resource type; of
+    /// the AASs in a hierarchy only those in the line's; every other one. Without the line, only the types are left out.
+    std::set<std::string> onLine(const reading::Environment &environment, const std::string &line);
+
+    struct Compiled
+    {
+        std::string xml;                                          // <root BTCPP_format="4">, the tree "Unit"
+        std::map<std::string, std::string> roles;                 // role -> instance
+        std::vector<std::string> order;                           // the leaves (paths), in their index's order
+        std::map<std::string, std::string> admit;                 // the admission's Update, its attributes
+        std::map<std::string, std::map<std::string, std::string>> leaves; // path -> the SubTree's attributes
+        std::vector<std::string> unwritten;                       // effects not written before the call (paths)
+    };
+
+    /// Compile `graph` on `line` (the line's AASs, the product's among them; `reading` theirs); throws Refused with the
+    /// reason where it cannot (a finding of the graph, a role no instance fills, a term not compiled).
+    Compiled compile(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
+                     const std::string &product);
+}
