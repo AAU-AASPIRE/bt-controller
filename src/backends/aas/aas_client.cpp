@@ -133,6 +133,30 @@ std::optional<nlohmann::json> AASClient::fetchSubmodelData(
     }
 }
 
+nlohmann::json AASClient::fetchShell(const std::string &aas_id)
+{
+    return makeGetRequest("/shells/" + bt_utils::base64urlEncode(aas_id));
+}
+
+nlohmann::json AASClient::fetchSubmodel(const std::string &submodel_id)
+{
+    return makeGetRequest("/submodels/" + bt_utils::base64urlEncode(submodel_id));
+}
+
+std::vector<nlohmann::json> AASClient::listAll(const std::string &kind)
+{
+    std::vector<nlohmann::json> found;
+    std::string cursor;
+    do
+    {
+        const auto page = makeGetRequest("/" + kind + "?limit=200" + (cursor.empty() ? "" : "&cursor=" + cursor));
+        for (const auto &item : page.value("result", nlohmann::json::array()))
+            found.push_back(item);
+        cursor = page.value("paging_metadata", nlohmann::json::object()).value("cursor", "");
+    } while (!cursor.empty());
+    return found;
+}
+
 std::string AASClient::fetchBehaviourTree(const std::string &process_aas_id)
 {
     static const std::string POLICY = "https://smartproductionlab.aau.dk/submodels/Policy/1/0";

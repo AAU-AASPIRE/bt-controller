@@ -8,6 +8,7 @@
 
 #include "bt/nodes.h"
 #include "exec/capability.h"
+#include "exec/compile.h"
 #include "backends/aas/aas_client.h"
 #include "utils.h"
 
@@ -48,13 +49,57 @@ bool BehaviorTreeController::setupEquipmentAndNodes(const std::string &)
     return true;
 }
 
+namespace
+{
+    /// The unit's tree compiled from the Process AAS's graph (plan 4.14 step 7) on its line's AASs, the properties the
+    /// store's vocabulary derives read from it; "" where the Process AAS has no ProcessStructure (a tree in its Policy).
+    std::string compiledTree(AASClient &aas, state::StateStore *store, const std::string &pid)
+    {
+        const auto shell = aas.fetchShell(pid);
+        std::vector<nlohmann::json> submodels;
+        for (const auto &reference : shell.value("submodels", nlohmann::json::array()))
+            if (const auto &keys = reference.value("keys", nlohmann::json::array()); !keys.empty())
+                submodels.push_back(aas.fetchSubmodel(keys[0].value("value", "")));
+        const exec::reading::Environment process({shell}, std::move(submodels));
+        const nlohmann::json *structure = nullptr;
+        for (const auto &submodel : process.submodels())
+            if (exec::reading::semanticId(submodel) == exec::graph::PROCESS_STRUCTURE)
+                structure = &submodel;
+        if (!structure)
+            return "";
+        const auto graph = exec::graph::readGraph(*structure, pid);
+        const auto info = exec::compile::processInformation(process);
+        if (info.line.empty() || info.product.empty())
+            throw std::runtime_error(pid + "'s ProcessInformation names no Line or no Product");
+        const exec::reading::Environment all(aas.listAll("shells"), aas.listAll("submodels"));
+        const auto line = all.only(exec::compile::onLine(all, info.line));
+        std::set<std::string> derived;
+        if (store)
+            for (const auto &row : store->select(
+                     "SELECT ?p WHERE { GRAPH <https://smartproductionlab.aau.dk/state/vocabulary> { "
+                     "?p <https://smartproductionlab.aau.dk/semantics/derived> ?d } FILTER(?d = true) }"))
+                if (auto p = row.find("p"); p != row.end())
+                    derived.insert(p->second.value);
+        const auto compiled = exec::compile::compile(graph, line, exec::reading::read(line, derived), info.product);
+        std::cerr << pid << ": compiled " << compiled.leaves.size() << " leaves of its graph on " << info.line << ":";
+        for (const auto &[role, instance] : compiled.roles)
+            std::cerr << " " << role << "=" << instance;
+        std::cerr << std::endl;
+        for (const auto &path : compiled.unwritten)
+            std::cerr << "  not written before its call: " << path << std::endl;
+        return compiled.xml;
+    }
+}
+
 bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
 {
     try
     {
         // A new run reads the resources' capabilities again: they may have changed since the last.
         capabilities_->clear();
-        tree_xml_ = aas_client_->fetchBehaviourTree(pid);
+        tree_xml_ = compiledTree(*aas_client_, state_store_.get(), pid);
+        if (tree_xml_.empty())
+            tree_xml_ = aas_client_->fetchBehaviourTree(pid);
         // One tree built and checked now, so a tree that does not fit stops before any unit is admitted.
         auto bb = BT::Blackboard::create();
         bb->set("unit", std::string("urn:uuid:00000000-0000-0000-0000-000000000000"));
