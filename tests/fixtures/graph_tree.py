@@ -125,6 +125,9 @@ def main() -> None:
         for k in reading.knowledge:
             if k.subject is None and k.initial is not None and k.aas == product_id:
                 found.setdefault(k.property, k.initial.value)
+        # where the unit starts: its material's supply nest, as modorder plans it (plan D57)
+        from pddl_planner.execution.goal import supply_nest
+        found["https://smartproductionlab.aau.dk/semantics/HeldBy"] = supply_nest(reading, product)
         return found
 
     compiler = _TreeCompiler(SimpleNamespace(unit=unit_values()), line, product, reading)

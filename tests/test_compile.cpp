@@ -141,3 +141,14 @@ TEST(Compile, RefusesARoleNoInstanceFills)
     graph.roles.begin()->second.type = "https://smartproductionlab.aau.dk/aas/types/Nothing";
     EXPECT_THROW(exec::compile::compile(graph, fixture().line, fixture().reading, fixture().info.product), exec::compile::Refused);
 }
+
+TEST(Compile, AdmitsAUnitIntoTheSupplyNestOfItsMaterial)
+{
+    const auto &f = fixture();
+    EXPECT_EQ(exec::compile::supplyNest(f.line, f.reading, f.info.product), "https://smartproductionlab.aau.dk/aas/InputNestAAS");
+    auto reading = f.reading;                                 // the nest emptied: no unit can start
+    for (auto &k : reading.knowledge)
+        if (k.property == LAB + "Material")
+            k.initial.reset();
+    EXPECT_THROW(exec::compile::supplyNest(f.line, reading, f.info.product), exec::compile::Refused);
+}

@@ -1022,6 +1022,58 @@ namespace exec::compile
         return kept;
     }
 
+    namespace
+    {
+        /// The materials the product's bill of material names: the asset ids of its parts, Entities below the top.
+        void materialsOf(const nlohmann::json &entity, bool top, std::set<std::string> &found)
+        {
+            if (!top && entity.contains("globalAssetId") && entity["globalAssetId"].is_string() &&
+                !entity["globalAssetId"].get<std::string>().empty())
+                found.insert(entity["globalAssetId"].get<std::string>());
+            if (entity.contains("statements") && entity["statements"].is_array())
+                for (const auto &child : entity["statements"])
+                    if (child.value("modelType", "") == "Entity")
+                        materialsOf(child, false, found);
+        }
+    }
+
+    std::string supplyNest(const reading::Environment &line, const reading::Reading &reading, const std::string &product)
+    {
+        std::set<std::string> named;
+        for (const auto *submodel : line.submodelsOf(product))
+            if (submodel->contains("submodelElements") && (*submodel)["submodelElements"].is_array())
+                for (const auto &element : (*submodel)["submodelElements"])
+                    if (element.value("modelType", "") == "Entity")
+                        materialsOf(element, true, named);
+        const std::string purpose = BASE + "semantics/NestPurpose", material = BASE + "semantics/Material",
+                          supply = BASE + "semantics/Supply";
+        std::map<std::string, std::string> held;   // supply nest -> the material it holds ("" none)
+        std::set<std::string> supplies;
+        for (const auto &k : reading.knowledge)
+            if (k.initial && k.initial->is_string())
+            {
+                if (k.property == purpose && k.initial->get<std::string>() == supply)
+                    supplies.insert(k.aas);
+                else if (k.property == material)
+                    held[k.aas] = k.initial->get<std::string>();
+            }
+        std::vector<std::string> fitting;
+        std::string holds;
+        for (const auto &nest : supplies)
+        {
+            const auto it = held.find(nest);
+            const std::string m = it == held.end() ? "" : it->second;
+            if (!m.empty() && named.count(m))
+                fitting.push_back(nest);
+            holds += (holds.empty() ? "" : ", ") + nest.substr(nest.rfind('/') + 1) + ": " + (m.empty() ? "nothing" : m);
+        }
+        if (fitting.size() != 1)
+            throw Refused(std::string(fitting.empty() ? "no" : "more than one") +
+                          " supply nest holds a material of the product's bill of material; the supply nests hold " +
+                          (holds.empty() ? "nothing" : holds));
+        return fitting.front();
+    }
+
     Compiled compile(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
                      const std::string &product)
     {
@@ -1109,6 +1161,8 @@ namespace exec::compile
         for (const auto &k : reading.knowledge)
             if (!k.subject && k.initial && k.aas == product)
                 unit.emplace(k.property, *k.initial);
+
+        unit[BASE + "semantics/HeldBy"] = supplyNest(line, reading, product);
 
         TreeCompiler compiler(line, reading, product, unit);
         compiled.admit = compiler.admit();

@@ -57,6 +57,10 @@ namespace exec::compile
         std::vector<std::string> unwritten;                       // effects not written before the call (paths)
     };
 
+    /// The supply nest a unit of `product` starts in (its HeldBy at admission): the one whose Material is a part of
+    /// the product's bill of material (plan D57); Refused where none or more than one is.
+    std::string supplyNest(const reading::Environment &line, const reading::Reading &reading, const std::string &product);
+
     /// Compile `graph` on `line` (the line's AASs, the product's among them; `reading` theirs); throws Refused with the
     /// reason where it cannot (a finding of the graph, a role no instance fills, a term not compiled).
     Compiled compile(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
