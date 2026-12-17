@@ -45,6 +45,7 @@ namespace exec::reading
             "https://admin-shell.io/idta/AssetInterfacesMappingConfiguration/2/0/MappingConfiguration/Sink/Sink",
             BASE + "aimc/ResponseSink/Sink/1/0"};
         const std::string OCCUPYING = std::string(LAB) + "Occupying";
+        const std::string RELEASING = std::string(LAB) + "Releasing";
         const std::string TASK = std::string(LAB) + "Task";
         const std::string OCCUPIED_BY = std::string(LAB) + "OccupiedBy";
         // modplan's _product_types: the type AASs of Product and the kinds below it (aas-model's types, D39)
@@ -449,10 +450,11 @@ namespace exec::reading
             }
 
             /// modplan's _implied_occupancy (D45, D50): `OccupiedBy(this resource) = occupant` as the Invariant's last
-            /// term, the occupant added last where a capability with a unit subject has none.
+            /// term, the occupant added last where a capability with a unit subject has none. Not on Occupying nor on
+            /// Releasing, which ends the occupancy while it runs.
             void implyOccupancy(Capability &c, const std::string &path)
             {
-                if (c.meaning == OCCUPYING)
+                if (c.meaning == OCCUPYING || c.meaning == RELEASING)
                     return;
                 int resource = -1, occupant = -1;
                 bool unit = false;
