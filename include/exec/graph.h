@@ -1,0 +1,103 @@
+#pragma once
+
+#include <nlohmann/json.hpp>
+
+#include <map>
+#include <optional>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+/// The process graph of a Process AAS (aas-model's execution model, section 17; plan D53, D54, 4.14 step 7): its
+/// ProcessStructure 2.0, flat, with the roles the process needs and each process's binding. What the controller compiles
+/// each task's tree from. Read as aaspire-tools' `modplan.execution.graph` reads it, and named the same way: a process
+/// or an edge by its idShort path from the submodel (`ProcessStructure/Processes/Filling`).
+namespace exec::graph
+{
+    /// A value handed to an input of the leaf's Call: a constant (`value`, what the planner resolved) or a product's
+    /// element (`source`, a model reference's keys as (type, value)), for the Operation's variable at `variable`.
+    struct Input
+    {
+        std::string name;
+        std::string variable;
+        std::optional<std::string> value;
+        std::vector<std::pair<std::string, std::string>> source;
+    };
+
+    /// What a subject of the leaf's capability is at run time: the instance filling `role`, or the element at `path` in
+    /// its AAS (`<submodel idShort>#<idShort path>`).
+    struct BoundSubject
+    {
+        std::string role;
+        std::optional<std::string> path;
+    };
+
+    /// Who runs a leaf, the instance filling `role` (D53), and with what: its capability's subjects by index, and the
+    /// inputs handed to its Call.
+    struct Binding
+    {
+        std::string role;
+        std::map<int, BoundSubject> subjects;
+        std::vector<Input> inputs;
+    };
+
+    /// A resource the process needs: the type AAS its instances derive from, the instances it is restricted to and the
+    /// roles it must be another instance than.
+    struct Role
+    {
+        std::string name;
+        std::optional<std::string> type;
+        std::vector<std::string> only;
+        std::vector<std::string> distinct_from;
+    };
+
+    /// A leaf: the capability it requires (its meaning, a vocabulary IRI), its binding, and the product step it refines.
+    struct Process
+    {
+        std::string path;
+        std::string name; // its idShort
+        std::string capability;
+        std::optional<Binding> binding;
+        std::optional<std::string> refines;
+    };
+
+    /// first ends before second starts; guarded by an outcome of first's capability (its meaning) or by a Guard.
+    struct Edge
+    {
+        std::string path;
+        std::string first;
+        std::string second;
+        std::optional<std::string> outcome;
+        std::optional<std::string> condition;
+
+        bool guarded() const { return outcome.has_value() || condition.has_value(); }
+    };
+
+    struct Graph
+    {
+        std::string aas;
+        std::string submodel;
+        std::string name; // the submodel's idShort, the paths' first segment
+        std::map<std::string, Process> processes;
+        std::vector<Edge> edges;
+        std::map<std::string, Role> roles;
+        std::set<std::string> guards; // the Guards' paths (their terms are not read yet)
+        /// What breaks the rules the graph alone decides (section 17.8): "<code> <path>", as modplan's findings.
+        std::vector<std::string> findings;
+
+        /// Each process -> the processes an edge leads to from it.
+        std::map<std::string, std::set<std::string>> after() const;
+        /// Each process -> the processes an edge leads to it from.
+        std::map<std::string, std::set<std::string>> before() const;
+    };
+
+    inline constexpr const char *PROCESS_STRUCTURE = "https://smartproductionlab.aau.dk/ProcessStructure/2/0/Submodel";
+
+    /// `<submodel id>#<idShortPath>` (a list item as `[i]`); the submodel's id where there are no parts.
+    std::string elementIdentity(const std::string &submodel_id, const std::vector<std::string> &parts);
+
+    /// The graph of a ProcessStructure 2.0 submodel of the Process AAS `aas`; throws std::invalid_argument if the
+    /// submodel is no ProcessStructure 2.0.
+    Graph readGraph(const nlohmann::json &submodel, const std::string &aas);
+}
