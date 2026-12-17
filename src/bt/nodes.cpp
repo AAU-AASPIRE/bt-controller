@@ -796,6 +796,78 @@ namespace bt_nodes
         BT::DecoratorNode::halt();
     }
 
+    // ── After ────────────────────────────────────────────────────────
+
+    After::After(const std::string &name, const BT::NodeConfig &config) : BT::DecoratorNode(name, config) {}
+
+    BT::PortsList After::providedPorts()
+    {
+        return {BT::InputPort<std::string>("after", "", "the done flags of the leaves before it, ';'-separated"),
+                BT::InputPort<std::string>("when", "", "the guards: key=outcome, ';'-separated"),
+                BT::InputPort<std::string>("done", "its own done flag")};
+    }
+
+    BT::NodeStatus After::tick()
+    {
+        const auto &bb = config().blackboard;
+        const auto text = [&](const std::string &key) -> std::optional<std::string>
+        {
+            auto entry = bb->getAnyLocked(key);
+            if (!entry || entry->empty())
+                return std::nullopt;
+            return entry->cast<std::string>();
+        };
+        const auto parts = [](const std::string &list)
+        {
+            std::vector<std::string> found;
+            std::string part;
+            std::istringstream in(list);
+            while (std::getline(in, part, ';'))
+                if (!part.empty())
+                    found.push_back(part);
+            return found;
+        };
+        const std::string done = required(*this, "done");
+        if (!started_)
+        {
+            bool skip = false;
+            for (const auto &key : parts(getInput<std::string>("after").value_or("")))
+            {
+                const auto flag = text(key);
+                if (!flag)
+                    return BT::NodeStatus::RUNNING;
+                skip = skip || *flag == "skipped";
+            }
+            for (const auto &guard : parts(getInput<std::string>("when").value_or("")))
+            {
+                const auto eq = guard.find('=');
+                const auto outcome = text(guard.substr(0, eq));
+                skip = skip || !outcome || *outcome != guard.substr(eq + 1);
+            }
+            if (skip)
+            {
+                bb->set(done, std::string("skipped"));
+                return BT::NodeStatus::SUCCESS;
+            }
+            started_ = true;
+        }
+        const auto status = child()->executeTick();
+        if (BT::isStatusCompleted(status))
+        {
+            started_ = false;
+            resetChild();
+            if (status == BT::NodeStatus::SUCCESS)
+                bb->set(done, std::string("ran"));
+        }
+        return status;
+    }
+
+    void After::halt()
+    {
+        started_ = false;
+        BT::DecoratorNode::halt();
+    }
+
     // ── Step ─────────────────────────────────────────────────────────
 
     Step::Step(const std::string &name, const BT::NodeConfig &config) : BT::DecoratorNode(name, config) {}
@@ -847,6 +919,7 @@ namespace bt_nodes
     {
         factory.registerNodeType<Step>("Step");
         factory.registerNodeType<WaitTurn>("WaitTurn");
+        factory.registerNodeType<After>("After");
         factory.registerNodeType<MintUnit>("MintUnit");
         factory.registerNodeType<Predicate>("Predicate", std::ref(context));
         factory.registerNodeType<Bind>("Bind", std::ref(context));

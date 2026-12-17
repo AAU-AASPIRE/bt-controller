@@ -103,6 +103,7 @@
     </xs:element>
     <xs:group name="oneNodeGroup">
         <xs:choice>
+            <xs:element name="After" type="AfterType"/>
             <xs:element name="AlwaysFailure" type="AlwaysFailureType"/>
             <xs:element name="AlwaysSuccess" type="AlwaysSuccessType"/>
             <xs:element name="AsyncFallback" type="AsyncFallbackType"/>
@@ -173,6 +174,13 @@
             <xs:group ref="treeNodesModelNodeGroup" minOccurs="0" maxOccurs="unbounded"/>
         </xs:complexType>
     </xs:element>
+    <xs:complexType name="AfterType">
+        <xs:group ref="oneNodeGroup" minOccurs="1" maxOccurs="1"/>
+        <xs:attributeGroup ref="commonAttributeGroup"/>
+        <xs:attribute name="after" type="stringOrBlackboardType" default=""/>
+        <xs:attribute name="done" type="stringOrBlackboardType" use="required"/>
+        <xs:attribute name="when" type="stringOrBlackboardType" default=""/>
+    </xs:complexType>
     <xs:complexType name="AlwaysFailureType">
         <xs:attributeGroup ref="commonAttributeGroup"/>
     </xs:complexType>

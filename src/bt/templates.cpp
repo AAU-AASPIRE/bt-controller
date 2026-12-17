@@ -44,7 +44,7 @@ namespace bt_nodes
                  results="{results}" outcomes="{outcomes}" outcome="{outcome}" error="{error}"/>)";
 
         const char *CONDITIONS_AFTER = R"(
-        <ScriptCondition name="Planned outcome" code="outcome == planned"/>
+        <ScriptCondition name="Planned outcome" code="planned == '' || outcome == planned"/>
         <Predicate name="Post" query="{post}" bindings="{bindings}" check="Post"/>)";
     }
 

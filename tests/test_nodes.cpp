@@ -13,6 +13,7 @@
 #include <thread>
 
 #include "bt/nodes.h"
+#include "exec/compile.h"
 #include "call_helpers.h"
 #include "exec/journal.h"
 
@@ -579,6 +580,69 @@ namespace
         text << in.rdbuf();
         return text.str();
     }
+}
+
+// ── A graph compiled into a tree (exec/compile.h, plan 4.14 step 7) ─
+
+TEST_F(Fixture, AGraphsLeafTakesAnyOutcomeAndKeepsItAsItsOwn)
+{
+    invoker.answer = [this](const json &inputs)
+    {
+        calls.push_back(inputs);
+        return json{{"ErrorID", 0}, {"Weight", 2.5}};
+    };
+    auto t = factory.createTreeFromText(leafTree(fillLeaf("", "Leaf", R"(outcome="{outcome_03}")")));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS) << "the graph has every outcome's branch: none was planned";
+    EXPECT_EQ(t.rootBlackboard()->get<std::string>("outcome_03"), "OutOfTolerance") << "for the guards after it";
+}
+
+TEST_F(Fixture, AChainStartsOnceThoseBeforeItEndedAndIsSkippedWhereItsGuardDoesNotHold)
+{
+    invoker.answer = [this](const json &inputs)
+    {
+        calls.push_back(inputs);
+        return json{{"ErrorID", 0}, {"Weight", 2.5}};
+    };
+    auto t = factory.createTreeFromText(leafTree(R"(<Parallel success_count="-1" failure_count="1">
+        <After name="good" after="done_00" when="outcome_00=InTolerance" done="done_01"><Script code="good:=true"/></After>
+        <After name="scrap" after="done_00" when="outcome_00=OutOfTolerance" done="done_02"><Script code="scrap:=true"/></After>
+        <After name="after good" after="done_01;done_02" done="done_03"><Script code="later:=true"/></After>
+        <After name="fill" after="" when="" done="done_00">)" + fillLeaf("", "Leaf", R"(outcome="{outcome_00}")") + R"(</After>
+        </Parallel>)"));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    const auto bb = t.rootBlackboard();
+    EXPECT_EQ(bb->get<std::string>("done_00"), "ran");
+    EXPECT_EQ(bb->get<std::string>("done_01"), "skipped") << "its guard did not hold";
+    EXPECT_EQ(bb->get<std::string>("done_02"), "ran");
+    EXPECT_EQ(bb->get<std::string>("done_03"), "skipped") << "a chain after a skipped one is skipped";
+    EXPECT_TRUE(bb->get<bool>("scrap"));
+    EXPECT_FALSE(bb->getAnyLocked("good") && !bb->getAnyLocked("good")->empty());
+    EXPECT_FALSE(bb->getAnyLocked("later") && !bb->getAnyLocked("later")->empty());
+}
+
+TEST_F(Fixture, TheLabsCompiledGraphIsATreeTheControllerBuilds)
+{
+    std::ifstream in(std::string(FIXTURES_DIR) + "/line_envs.json");
+    const auto envs = json::parse(in);
+    auto process = json::array(), line = json::array();
+    for (const auto &env : envs)
+        (env["assetAdministrationShells"][0]["assetInformation"].value("assetType", "") == "https://smartproductionlab.aau.dk/Process"
+             ? process : line).push_back(env);
+    const auto p = exec::reading::Environment::fromEnvironments(process), l = exec::reading::Environment::fromEnvironments(line);
+    exec::graph::Graph graph;
+    for (const auto &sm : p.submodels())
+        if (sm.value("idShort", "") == "ProcessStructure")
+            graph = exec::graph::readGraph(sm, p.shells()[0]["id"]);
+    const std::string lab = "https://smartproductionlab.aau.dk/semantics/";
+    const auto compiled = exec::compile::compile(graph, l, exec::reading::read(l, {lab + "Free", lab + "Location"}),
+                                                 exec::compile::processInformation(p).product);
+    auto t = factory.createTreeFromText(compiled.xml);
+    size_t leaves = 0, chains = 0;
+    t.applyVisitor([&](BT::TreeNode *node)
+                   { leaves += dynamic_cast<Skill *>(node) != nullptr; chains += dynamic_cast<After *>(node) != nullptr; });
+    EXPECT_EQ(leaves, graph.processes.size()) << "a call per leaf";
+    EXPECT_GT(chains, 0u);
+    EXPECT_LT(chains, graph.processes.size()) << "leaves in a row are one chain";
 }
 
 /// schema/tree.xsd (BehaviorTree.CPP's XSD of every node registered) and schema/templates.xml (the leaf templates with

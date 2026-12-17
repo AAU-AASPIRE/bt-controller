@@ -211,6 +211,22 @@ namespace bt_nodes
         std::string waited_for_;
     };
 
+    /// A chain of a graph compiled into a tree (exec/compile.h, plan 4.14 step 7): it starts once the leaves before it
+    /// have ended (`after`: their done flags, blackboard keys, ';'-separated), and is skipped (its `done` flag
+    /// "skipped", SUCCESS without its child) where one of them was or a guard does not hold (`when`: `key=outcome`
+    /// pairs, the outcome the leaf before it answered). Its child run, its flag is "ran".
+    class After : public BT::DecoratorNode
+    {
+    public:
+        After(const std::string &name, const BT::NodeConfig &config);
+        static BT::PortsList providedPorts();
+        BT::NodeStatus tick() override;
+        void halt() override;
+
+    private:
+        bool started_ = false;
+    };
+
     class Step : public BT::DecoratorNode
     {
     public:

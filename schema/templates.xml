@@ -10,7 +10,7 @@
           <Skill name="Call" capability="{capability}" subjects="{subjects}" call="{call}" parameters="{parameters}"
                  results="{results}" outcomes="{outcomes}" outcome="{outcome}" error="{error}"/>
         </ReactiveSequence>
-        <ScriptCondition name="Planned outcome" code="outcome == planned"/>
+        <ScriptCondition name="Planned outcome" code="planned == '' || outcome == planned"/>
         <Predicate name="Post" query="{post}" bindings="{bindings}" check="Post"/>
       </Sequence>
     </Step>
@@ -49,7 +49,7 @@
             <ScriptCondition name="Claimed" code="_claim_failed == false"/>
           </Sequence>
         </ReactiveSequence>
-        <ScriptCondition name="Planned outcome" code="outcome == planned"/>
+        <ScriptCondition name="Planned outcome" code="planned == '' || outcome == planned"/>
         <Predicate name="Post" query="{post}" bindings="{bindings}" check="Post"/>
       </Sequence>
       </WaitTurn>
