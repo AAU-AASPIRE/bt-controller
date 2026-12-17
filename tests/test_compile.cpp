@@ -82,7 +82,7 @@ TEST(Compile, CompilesEachLeafAsTreePyDoes)
     const auto compiled = exec::compile::compile(f.graph, f.line, f.reading, f.info.product);
     const auto expected = load("graph_tree.json");
     if (const char *dump = std::getenv("COMPILE_DUMP"))   // to compare by hand: the compilation as graph_tree.json is
-        std::ofstream(dump) << nlohmann::json({{"roles", compiled.roles}, {"order", compiled.order}, {"admit", compiled.admit},
+        std::ofstream(dump) << nlohmann::json({{"roles", compiled.roles}, {"order", compiled.order}, {"admit", compiled.admit}, {"xml", compiled.xml},
                                                {"leaves", compiled.leaves}, {"unwritten", compiled.unwritten}}).dump(1);
     EXPECT_EQ(nlohmann::json(compiled.roles), expected["roles"]);
     EXPECT_EQ(nlohmann::json(compiled.order), expected["order"]);
