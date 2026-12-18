@@ -40,8 +40,9 @@ namespace bt_run
     {
         UnitRecord record;
         record.unit = "urn:uuid:" + bt_utils::generateUuid();
-        record.task = taskIri(process_aas_id_, bt_utils::generateUuid());
         record.ordinal = units_.size() + 1;
+        record.task = record.ordinal <= options_.tasks.size() ? options_.tasks[record.ordinal - 1]
+                                                              : taskIri(process_aas_id_, bt_utils::generateUuid());
         record.slot = slot;
         record.started = std::chrono::steady_clock::now();
 

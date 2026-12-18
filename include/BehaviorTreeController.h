@@ -11,6 +11,9 @@
 #include <behaviortree_cpp/bt_factory.h>
 #include <behaviortree_cpp/basic_types.h>
 #include "bt/batch.h"
+#include "exec/graph.h"
+#include "exec/reading.h"
+#include "schedule/schedule.h"
 #include "bt/run_metrics.h"
 #include "controller_config.h"
 #include "trace/trace.h"
@@ -47,6 +50,14 @@ namespace BT
 class BehaviorTreeController
 {
 public:
+    /// What the tree was compiled from (a Process AAS with a ProcessStructure), kept for the schedule (step 8).
+    struct CompiledProcess
+    {
+        exec::graph::Graph graph;
+        exec::reading::Environment line;
+        exec::reading::Reading reading;
+        std::string product;
+    };
     BehaviorTreeController(int argc, char *argv[]);
     ~BehaviorTreeController();
 
@@ -94,6 +105,13 @@ private:
     // The batch (plan D31): one tree per unit, built from the process's tree.
     std::string tree_xml_;
     std::unique_ptr<bt_run::Batch> batch_;
+    std::shared_ptr<CompiledProcess> compiled_process_;
+    std::optional<schedule::Schedule> schedule_;   // the batch's, where one was found
+    std::map<std::string, std::string> unit_xml_;  // task -> its tree, compiled with its instances by the schedule
+    /// The batch's schedule: its tasks named, the scheduler's problem solved, each task's tree compiled with the
+    /// instances it assigns and `options` given the tasks and the schedule's N. False, and nothing changed, where there
+    /// is no graph or no schedule: the batch then runs as compiled, every unit on the same instances.
+    bool scheduleBatch(const std::string &process_id, bt_run::BatchOptions &options);
     bt_run::RunMetrics metrics_;
     std::unique_ptr<BT::Groot2Publisher> bt_publisher_; // follows the unit in slot 0
     mutable std::mutex status_mutex_;

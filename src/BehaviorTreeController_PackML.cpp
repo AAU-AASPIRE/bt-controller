@@ -11,6 +11,7 @@
 #include "BehaviorTreeController.h"
 #include "bt/nodes.h"
 #include "exec/journal.h"
+#include "exec/scheduling.h"
 
 #include "utils.h"
 
@@ -172,6 +173,8 @@ void BehaviorTreeController::Starting()
         Aborting();
         return;
     }
+    // The schedule (step 8): which instances each unit's roles get, the order on each, how many at once.
+    const bool scheduled = scheduleBatch(pid, options);
 
     // What the journal holds of earlier runs of this process: units not ended, calls not settled (plan 4.9). They
     // are reported, not yet reconciled (phase 8): the batch admits new units beside them.
@@ -199,6 +202,8 @@ void BehaviorTreeController::Starting()
 
     batch_ = std::make_unique<bt_run::Batch>([this](BT::Blackboard::Ptr bb) { return makeInstance(std::move(bb)); },
                                              options, pid);
+    if (scheduled)
+        batch_->turns().set(exec::scheduling::turns(*schedule_));
     metrics_.begin("", pid, app_params_.controller_id, options);
     task_traces_.clear();
     tracer_->setRun({pid, metrics_.runId(), task_kind, nodes_->writer, batch_id});

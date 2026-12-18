@@ -88,6 +88,7 @@ BtControllerParameters loadControllerParameters(int argc, char *argv[])
     params.rest_api_port = std::stoi(envOrDefault("BT_REST_API_PORT", std::to_string(params.rest_api_port)));
     params.state_store_url = envOrDefault("STATE_STORE_URL", params.state_store_url);
     params.instances = std::stoul(envOrDefault("BT_INSTANCES", std::to_string(params.instances)));
+    params.schedule_time_limit = std::stod(envOrDefault("BT_SCHEDULE_TIME_LIMIT", std::to_string(params.schedule_time_limit)));
     params.trace_influx_url = envOrDefault("TRACE_INFLUX_URL", params.trace_influx_url);
     params.trace_influx_org = envOrDefault("TRACE_INFLUX_ORG", params.trace_influx_org);
     params.trace_influx_bucket = envOrDefault("TRACE_INFLUX_BUCKET", params.trace_influx_bucket);

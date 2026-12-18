@@ -24,6 +24,9 @@ namespace bt_run
         /// without them the resources' own queues (the claims) do.
         std::size_t instances = 1;
         bool replace_failed = false; // admit another unit for each failed one (open question 3)
+        /// The tasks the units are made by, in admission order, where named before (the schedule's, step 8); a unit
+        /// past them, or every unit where none are named, gets a task minted at its admission.
+        std::vector<std::string> tasks;
     };
 
     /// One unit of the batch: its IRI, the task that makes it, its slot, how its tree ended.

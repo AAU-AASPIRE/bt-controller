@@ -9,6 +9,7 @@
 #include "bt/nodes.h"
 #include "exec/capability.h"
 #include "exec/compile.h"
+#include "exec/scheduling.h"
 #include "backends/aas/aas_client.h"
 #include "utils.h"
 
@@ -53,7 +54,8 @@ namespace
 {
     /// The unit's tree compiled from the Process AAS's graph (plan 4.14 step 7) on its line's AASs, the properties the
     /// store's vocabulary derives read from it; "" where the Process AAS has no ProcessStructure (a tree in its Policy).
-    std::string compiledTree(AASClient &aas, state::StateStore *store, const std::string &pid)
+    std::string compiledTree(AASClient &aas, state::StateStore *store, const std::string &pid,
+                             std::shared_ptr<BehaviorTreeController::CompiledProcess> &kept)
     {
         const auto shell = aas.fetchShell(pid);
         std::vector<nlohmann::json> submodels;
@@ -80,7 +82,10 @@ namespace
                      "?p <https://smartproductionlab.aau.dk/semantics/derived> ?d } FILTER(?d = true) }"))
                 if (auto p = row.find("p"); p != row.end())
                     derived.insert(p->second.value);
-        const auto compiled = exec::compile::compile(graph, line, exec::reading::read(line, derived), info.product);
+        auto reading = exec::reading::read(line, derived);
+        const auto compiled = exec::compile::compile(graph, line, reading, info.product);
+        kept = std::make_shared<BehaviorTreeController::CompiledProcess>(
+            BehaviorTreeController::CompiledProcess{graph, line, std::move(reading), info.product});
         std::cerr << pid << ": compiled " << compiled.leaves.size() << " leaves of its graph on " << info.line << ":";
         for (const auto &[role, instance] : compiled.roles)
             std::cerr << " " << role << "=" << instance;
@@ -91,13 +96,74 @@ namespace
     }
 }
 
+bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::BatchOptions &options)
+{
+    if (!compiled_process_)
+        return false;
+    try
+    {
+        const auto &process = *compiled_process_;
+        std::vector<std::string> tasks;
+        for (std::size_t i = 0; i < options.quantity; ++i)
+            tasks.push_back(bt_run::taskIri(pid, bt_utils::generateUuid()));
+        const auto eligible = exec::compile::eligibleInstances(process.graph, process.line, process.reading);
+        auto problem = exec::scheduling::problem(process.graph, process.reading, eligible, tasks);
+        problem.time_limit = app_params_.schedule_time_limit;
+        auto found = schedule::solve(problem);
+        std::cerr << pid << ": schedule " << found.status << " in " << found.solve_time << " s";
+        if (found.makespan)
+            std::cerr << ", makespan " << *found.makespan / 1000.0 << " s";
+        if (found.n)
+            std::cerr << ", N " << *found.n;
+        std::cerr << std::endl;
+        if (!found.solved())
+        {
+            for (const auto &conflict : found.conflicts)
+                std::cerr << "  conflict: " << conflict << std::endl;
+            return false;
+        }
+        std::map<std::map<std::string, std::string>, std::string> compiled; // an assignment's tree, compiled once
+        std::map<std::string, std::string> trees;
+        for (const auto &task : tasks)
+        {
+            const auto &assigned = found.assignments[task];
+            auto it = compiled.find(assigned);
+            if (it == compiled.end())
+                it = compiled.emplace(assigned, exec::compile::compile(process.graph, process.line, process.reading,
+                                                                        process.product, assigned).xml).first;
+            trees[task] = it->second;
+            std::cerr << "  " << task.substr(task.rfind('/') + 1) << ":";
+            for (const auto &[role, instance] : assigned)
+                if (eligible.count(role) && eligible.at(role).size() > 1)
+                    std::cerr << " " << role << "=" << instance.substr(instance.rfind('/') + 1);
+            std::cerr << std::endl;
+        }
+        unit_xml_ = std::move(trees);
+        options.tasks = tasks;
+        if (found.n && *found.n > 0)
+            options.instances = static_cast<std::size_t>(*found.n);
+        schedule_ = std::move(found);
+        return true;
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "No schedule for " << pid << ": " << e.what() << "; every unit on the same instances" << std::endl;
+        unit_xml_.clear();
+        schedule_.reset();
+        return false;
+    }
+}
+
 bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
 {
     try
     {
         // A new run reads the resources' capabilities again: they may have changed since the last.
         capabilities_->clear();
-        tree_xml_ = compiledTree(*aas_client_, state_store_.get(), pid);
+        compiled_process_.reset();
+        schedule_.reset();
+        unit_xml_.clear();
+        tree_xml_ = compiledTree(*aas_client_, state_store_.get(), pid, compiled_process_);
         if (tree_xml_.empty())
             tree_xml_ = aas_client_->fetchBehaviourTree(pid);
         // One tree built and checked now, so a tree that does not fit stops before any unit is admitted.
@@ -130,7 +196,12 @@ BT::Tree BehaviorTreeController::makeInstance(BT::Blackboard::Ptr blackboard)
             blackboard->set(bt_nodes::TRACE_KEY, task);
             task_traces_[task->task()] = task;
         }
-    auto tree = bt_factory_->createTreeFromText(tree_xml_, std::move(blackboard));
+    // the unit's own tree where the schedule gave its task instances of its own (step 8), else the process's
+    const std::string *xml = &tree_xml_;
+    if (auto task = blackboard->getAnyLocked("task"); task && !task->empty())
+        if (auto own = unit_xml_.find(task->cast<std::string>()); own != unit_xml_.end())
+            xml = &own->second;
+    auto tree = bt_factory_->createTreeFromText(*xml, std::move(blackboard));
     // Every Skill checked against its capability (read once per run, then cached).
     tree.applyVisitor([](BT::TreeNode *node)
                       { if (auto *skill = dynamic_cast<bt_nodes::Skill *>(node)) skill->prepare(); });
