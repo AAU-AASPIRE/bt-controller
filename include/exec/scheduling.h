@@ -22,6 +22,10 @@ namespace exec::scheduling
     /// A leaf whose capability states no nominal Duration: this long (ms).
     inline constexpr schedule::Time DEFAULT_DURATION = 1000;
 
+    /// Where things are, as the state store has it: identity (an AAS's id, a place's `<submodel id>#<path>`) ->
+    /// meaning (lab:AbsoluteX, lab:AbsoluteY) -> value (mm, the line's frame).
+    using Positions = std::map<std::string, std::map<std::string, double>>;
+
     /// At each leaf with outcome-guarded edges, the outcome the scheduler assumes: the one whose branch rejects nothing
     /// (no leaf reached only through it requires lab:Rejecting; D49: the conforming outcome, the one the cheapest plan
     /// assumed, D58), the first by meaning where that does not decide. (leaf path, outcome meaning).
@@ -32,11 +36,18 @@ namespace exec::scheduling
     std::set<std::string> assumedLeaves(const graph::Graph &graph);
 
     /// The problem: one process (the graph on its assumed path; each leaf on its role, its duration its capability's
-    /// nominal Duration on each eligible instance; per role the span from its Occupying to its Releasing), the
-    /// instances `eligible` names (compile::eligibleInstances), one unit per task, released now.
-    schedule::Problem problem(const graph::Graph &graph, const reading::Reading &reading,
+    /// Duration on each eligible instance; per role the span from its Occupying to its Releasing), the instances
+    /// `eligible` names (compile::eligibleInstances), one unit per task, released now.
+    ///
+    /// A Duration that is a Formula (a move's, D60) is evaluated per leaf: its Arguments on the leaf's subjects read
+    /// `positions`, except where the instance itself stands when the leaf starts, which is where the leaf before it
+    /// on the same role left it (a `Location := place` effect); the role's first such leaf starts where its last
+    /// left it, since that is where the unit before it on the instance ended. An instance standing elsewhere now is
+    /// available that much later (its first trip). Arguments of the instance's own AAS are read from `line`. A
+    /// Formula that cannot be evaluated (no positions) falls back to the nominal Value, else DEFAULT_DURATION.
+    schedule::Problem problem(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
                               const std::map<std::string, std::vector<std::string>> &eligible,
-                              const std::vector<std::string> &tasks);
+                              const std::vector<std::string> &tasks, const Positions &positions = {});
 
     /// The schedule's order on each instance as the trees' turn ledger keeps it: instance -> its tasks, first first.
     std::map<std::string, std::deque<std::string>> turns(const schedule::Schedule &schedule);

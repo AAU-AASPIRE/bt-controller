@@ -54,6 +54,7 @@ namespace exec
     std::optional<std::string> callOutcome(const CallModel &model, const nlohmann::json &outputs,
                                            const nlohmann::json &subjects);
 
-    /// A Formula's text (5.5) over arguments $0, $1, ...: numbers, pi, + - * /, parentheses, min(...), max(...).
+    /// A Formula's text (5.5) over arguments $0, $1, ...: numbers, pi, + - * /, parentheses, min(...), max(...),
+    /// sqrt(...).
     double evaluateFormula(const std::string &text, const std::vector<double> &arguments);
 }

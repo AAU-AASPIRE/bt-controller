@@ -244,6 +244,17 @@ namespace exec
                     const std::string name = s_.substr(start, i_ - start);
                     if (name == "pi")
                         return M_PI;
+                    if (name == "sqrt")
+                    {
+                        if (!accept('('))
+                            fail("'(' after sqrt");
+                        const double value = expression();
+                        if (!accept(')'))
+                            fail("sqrt takes one argument: a ')' is missing");
+                        if (value < 0.0)
+                            fail("the square root of a negative number");
+                        return std::sqrt(value);
+                    }
                     if (name == "min" || name == "max")
                     {
                         if (!accept('('))

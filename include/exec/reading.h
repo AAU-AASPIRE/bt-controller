@@ -127,7 +127,8 @@ namespace exec::reading
         std::vector<Term> pre, start, invariant, post, end;
         bool has_call = false;
         std::vector<CallInput> inputs;
-        std::optional<double> duration; // its Duration's nominal Value, seconds (a Formula is not read: none)
+        std::optional<double> duration; // its Duration's nominal Value, seconds
+        std::optional<nlohmann::json> duration_formula; // its Duration's Formula (Text and Arguments), the scheduler's to evaluate
     };
 
     struct Knowledge

@@ -428,6 +428,9 @@ namespace exec::reading
                 if (occupiable().count(found.aas))
                     implyOccupancy(found, relations_path);
                 if (const auto *duration = find(relations, DURATION))
+                {
+                    if (const auto *formula = find(*duration, TERM_FORMULA))
+                        found.duration_formula = *formula;
                     if (const auto *value = find(*duration, TERM_VALUE))
                         try
                         {
@@ -436,6 +439,7 @@ namespace exec::reading
                         catch (const std::exception &)
                         {
                         }
+                }
                 if (const auto *call = find(relations, CALL))
                 {
                     found.has_call = true;

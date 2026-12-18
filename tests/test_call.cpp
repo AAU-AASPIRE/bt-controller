@@ -184,6 +184,11 @@ TEST(Formula, FollowsTheArithmeticOfSection55)
     EXPECT_DOUBLE_EQ(exec::evaluateFormula("$0 * -1", {2}), -2);
 }
 
+TEST(Formula, TakesTheSquareRootOfOne)
+{
+    EXPECT_DOUBLE_EQ(exec::evaluateFormula("sqrt(($2 - $0) * ($2 - $0) + ($3 - $1) * ($3 - $1)) / 500", {0, 0, 300, 400}), 1.0);
+}
+
 TEST(Formula, RefusesWhatIsNotAFormula)
 {
     EXPECT_THROW(exec::evaluateFormula("", {}), std::runtime_error);
@@ -193,7 +198,9 @@ TEST(Formula, RefusesWhatIsNotAFormula)
     EXPECT_THROW(exec::evaluateFormula("$1", {1}), std::runtime_error);
     EXPECT_THROW(exec::evaluateFormula("$", {1}), std::runtime_error);
     EXPECT_THROW(exec::evaluateFormula("1 / 0", {}), std::runtime_error);
-    EXPECT_THROW(exec::evaluateFormula("sqrt(4)", {}), std::runtime_error);
+    EXPECT_THROW(exec::evaluateFormula("sqrt(-4)", {}), std::runtime_error);
+    EXPECT_THROW(exec::evaluateFormula("sqrt(4, 9)", {}), std::runtime_error);
+    EXPECT_THROW(exec::evaluateFormula("cbrt(8)", {}), std::runtime_error);
     EXPECT_THROW(exec::evaluateFormula("__import__('os')", {}), std::runtime_error);
     EXPECT_THROW(exec::evaluateFormula("min()", {}), std::runtime_error);
     EXPECT_THROW(exec::evaluateFormula("2 ** 3", {}), std::runtime_error);

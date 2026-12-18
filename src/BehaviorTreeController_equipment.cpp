@@ -108,7 +108,28 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
         for (std::size_t i = 0; i < options.quantity; ++i)
             tasks.push_back(bt_run::taskIri(pid, bt_utils::generateUuid()));
         const auto eligible = exec::compile::eligibleInstances(process.graph, process.line, process.reading);
-        auto problem = exec::scheduling::problem(process.graph, process.reading, eligible, tasks);
+        // Where the places and the shuttles are (D60): what the Formula Durations of moves read.
+        exec::scheduling::Positions positions;
+        if (state_store_)
+            for (const auto &row : state_store_->select(
+                     "SELECT ?s ?p ?v WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { ?s ?p ?v "
+                     "FILTER(?p IN (<https://smartproductionlab.aau.dk/semantics/AbsoluteX>, "
+                     "<https://smartproductionlab.aau.dk/semantics/AbsoluteY>)) } }"))
+                try
+                {
+                    positions[row.at("s").value][row.at("p").value] = std::stod(row.at("v").value);
+                }
+                catch (const std::exception &)
+                {
+                }
+        auto problem = exec::scheduling::problem(process.graph, process.line, process.reading, eligible, tasks, positions);
+        for (const auto &leaf : problem.processes.front().leaves)
+            if (leaf.capability == "https://smartproductionlab.aau.dk/semantics/Transporting")
+                std::cerr << "  " << leaf.path.substr(leaf.path.rfind('/') + 1) << ": " << leaf.duration / 1000.0 << " s"
+                          << std::endl;
+        for (const auto &instance : problem.instances)
+            if (instance.available > 0)
+                std::cerr << "  " << instance.id << " available after " << instance.available / 1000.0 << " s" << std::endl;
         problem.time_limit = app_params_.schedule_time_limit;
         auto found = schedule::solve(problem);
         std::cerr << pid << ": schedule " << found.status << " in " << found.solve_time << " s";

@@ -1,10 +1,13 @@
 #include "exec/scheduling.h"
 
+#include "exec/call.h"
+
 #include <algorithm>
 #include <cmath>
 #include <deque>
 #include <functional>
 #include <set>
+#include <stdexcept>
 
 namespace exec::scheduling
 {
@@ -28,6 +31,139 @@ namespace exec::scheduling
             }
             return seen;
         }
+
+        const std::string LOCATION = std::string(reading::LAB) + "Location";
+
+        /// The leaves in an order their Precedes allow (Kahn's, ties by path).
+        std::vector<std::string> ordered(const std::set<std::string> &leaves, const std::vector<schedule::Precedes> &precedes)
+        {
+            std::map<std::string, int> waiting;
+            for (const auto &leaf : leaves)
+                waiting[leaf] = 0;
+            for (const auto &p : precedes)
+                ++waiting[p.second];
+            std::set<std::string> ready;
+            for (const auto &[leaf, n] : waiting)
+                if (n == 0)
+                    ready.insert(leaf);
+            std::vector<std::string> found;
+            while (!ready.empty())
+            {
+                const auto leaf = *ready.begin();
+                ready.erase(ready.begin());
+                found.push_back(leaf);
+                for (const auto &p : precedes)
+                    if (p.first == leaf && --waiting[p.second] == 0)
+                        ready.insert(p.second);
+            }
+            return found;
+        }
+
+        const nlohmann::json *childNamed(const nlohmann::json &element, const std::string &id_short)
+        {
+            for (const auto &child : reading::children(element))
+                if (child.value("idShort", "") == id_short)
+                    return &child;
+            return nullptr;
+        }
+
+        /// A leaf as run on one instance: what its subjects are, and its Duration's Formula evaluated.
+        struct Run
+        {
+            const graph::Graph &graph;
+            const reading::Environment &line;
+            const std::map<std::string, std::vector<std::string>> &eligible;
+            const Positions &positions;
+            const graph::Process &process;
+            const reading::Capability &capability;
+            const std::string &instance;
+
+            std::string holder(const std::string &role) const
+            {
+                if (process.binding && role == process.binding->role)
+                    return instance;
+                const auto it = eligible.find(role);
+                if (it == eligible.end() || it->second.empty())
+                    throw std::runtime_error("no instance for the role " + role);
+                return it->second.front();
+            }
+
+            /// The identity of subject `index`: a fixed subject's, a place in the AAS of the role bound to it, or that
+            /// role's instance.
+            std::optional<std::string> subject(int index) const
+            {
+                if (index >= 0 && index < static_cast<int>(capability.subjects.size()) &&
+                    capability.subjects[index].kind == reading::Subject::Kind::Fixed)
+                    return capability.subjects[index].target;
+                if (!process.binding)
+                    return std::nullopt;
+                const auto given = process.binding->subjects.find(index);
+                if (given == process.binding->subjects.end())
+                    return std::nullopt;
+                const auto aas = holder(given->second.role);
+                if (!given->second.path)
+                    return aas;
+                const auto &path = *given->second.path;
+                const auto hash = path.find('#');
+                for (const auto *sm : line.submodelsOf(aas))
+                    if (sm->value("idShort", "") == path.substr(0, hash))
+                        return graph::elementIdentity((*sm)["id"], reading::pathParts(path.substr(hash + 1)));
+                throw std::runtime_error("no submodel " + path.substr(0, hash) + " in " + aas);
+            }
+
+            /// Where the leaf leaves the instance: the place its End effect `Location := <subject>` names, on the instance.
+            std::optional<std::string> leaves() const
+            {
+                for (const auto &term : capability.end)
+                    if (term.kind == reading::Term::Kind::Effect && term.property == LOCATION && term.op == "assign" &&
+                        term.operand.kind == reading::Operand::Kind::Subject && subject(term.subject) == instance)
+                        return subject(term.operand.index);
+                return std::nullopt;
+            }
+
+            /// The Duration's Formula, in ms, with the instance standing at `start` (meaning -> value) when it begins.
+            schedule::Time duration(const std::map<std::string, double> &start) const
+            {
+                const auto &formula = *capability.duration_formula;
+                const auto *text = childNamed(formula, "Text");
+                if (!text || !text->contains("value"))
+                    throw std::runtime_error("a Formula without its Text");
+                std::vector<double> values;
+                if (const auto *arguments = childNamed(formula, "Arguments"))
+                    for (const auto &argument : reading::children(*arguments))
+                    {
+                        const auto &keys = argument.value("first", nlohmann::json::object()).value("keys", nlohmann::json::array());
+                        if (keys.size() >= 2 && keys.back().value("type", "") == "ReferenceElement" &&
+                            keys[keys.size() - 2].value("value", "") == "Subjects")
+                        {
+                            const auto meanings = reading::supplemental(argument);
+                            if (meanings.empty())
+                                throw std::runtime_error("an Argument on a subject without its meaning");
+                            const auto who = subject(std::stoi(keys.back().value("value", "")));
+                            if (!who)
+                                throw std::runtime_error("an Argument on a subject bound to nothing");
+                            if (*who == instance && start.count(meanings[0]))
+                                values.push_back(start.at(meanings[0]));
+                            else
+                                values.push_back(positions.at(*who).at(meanings[0]));
+                        }
+                        else
+                        {
+                            const auto &element = argument.value("second", nlohmann::json::object()).value("keys", nlohmann::json::array());
+                            if (element.empty())
+                                throw std::runtime_error("an Argument reads nothing");
+                            std::vector<std::string> parts;
+                            for (std::size_t i = 1; i < element.size(); ++i)
+                                parts.push_back(element[i].value("value", ""));
+                            const auto *found = line.elementAt(graph::elementIdentity(element[0].value("value", ""), parts));
+                            if (!found)
+                                throw std::runtime_error("an Argument's element is not in " + instance);
+                            values.push_back(std::stod(found->value("value", "")));
+                        }
+                    }
+                return static_cast<schedule::Time>(std::llround(evaluateFormula((*text)["value"].get<std::string>(), values) * 1000.0));
+            }
+        };
 
         bool rejects(const graph::Graph &graph, const std::set<std::string> &leaves)
         {
@@ -98,9 +234,9 @@ namespace exec::scheduling
                            return it != outcome_of.end() && it->second == *edge.outcome; });
     }
 
-    schedule::Problem problem(const graph::Graph &graph, const reading::Reading &reading,
+    schedule::Problem problem(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
                               const std::map<std::string, std::vector<std::string>> &eligible,
-                              const std::vector<std::string> &tasks)
+                              const std::vector<std::string> &tasks, const Positions &positions)
     {
         schedule::Problem found;
         schedule::Process process;
@@ -151,6 +287,71 @@ namespace exec::scheduling
         for (const auto &edge : graph.edges)
             if (leaves.count(edge.first) && leaves.count(edge.second))
                 process.precedes.push_back({edge.first, edge.second, 0, std::nullopt});
+
+        // Formula Durations (D60): walked in order, each role's instance where the leaf before it left it.
+        const auto capabilityOf = [&](const std::string &instance, const std::string &meaning) -> const reading::Capability *
+        {
+            for (const auto &c : reading.capabilities)
+                if (c.aas == instance && c.meaning == meaning)
+                    return &c;
+            return nullptr;
+        };
+        const auto order = ordered(leaves, process.precedes);
+        std::map<std::string, std::map<std::string, std::string>> at; // role -> instance -> the place it stands at
+        std::map<std::string, std::set<std::string>> arrived;         // role -> the instances a leaf has moved already
+        for (const bool settle : {true, false}) // first where the path leaves each instance, then the durations
+            for (const auto &path : order)
+            {
+                const auto &p = graph.processes.at(path);
+                if (!p.binding)
+                    continue;
+                const auto it = eligible.find(p.binding->role);
+                auto scheduled = std::find_if(process.leaves.begin(), process.leaves.end(),
+                                              [&](const schedule::Leaf &l) { return l.path == path; });
+                bool first = true;
+                for (const auto &instance : it != eligible.end() ? it->second : std::vector<std::string>{})
+                {
+                    const auto *capability = capabilityOf(instance, p.capability);
+                    if (!capability)
+                        continue;
+                    const Run run{graph, line, eligible, positions, p, *capability, instance};
+                    try
+                    {
+                        const auto left = run.leaves();
+                        if (!settle && capability->duration_formula)
+                        {
+                            std::map<std::string, double> start;
+                            auto &stands = at[p.binding->role];
+                            if (const auto where = stands.find(instance); where != stands.end())
+                                start = positions.at(where->second);
+                            const auto d = run.duration(start);
+                            if (first)
+                                scheduled->duration = d;
+                            else if (d != scheduled->duration)
+                                scheduled->durations[instance] = d;
+                            // its first trip: from where the instance stands now, the rest of the way
+                            if (stands.count(instance) && positions.count(instance) && !arrived[p.binding->role].count(instance))
+                            {
+                                const auto now = run.duration(positions.at(instance));
+                                for (auto &listed : found.instances)
+                                    if (listed.id == instance)
+                                        listed.available = std::max<schedule::Time>(listed.available, now - d);
+                            }
+                        }
+                        if (left)
+                        {
+                            if (!settle)
+                                arrived[p.binding->role].insert(instance);
+                            at[p.binding->role][instance] = *left;
+                        }
+                    }
+                    catch (const std::exception &)
+                    {
+                        // no positions, or an Argument not found: the nominal Value stands
+                    }
+                    first = false;
+                }
+            }
 
         // Each Occupying's span: to the Releasing of the same role that it reaches on the assumed path.
         for (const auto &path : leaves)
