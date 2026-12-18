@@ -44,6 +44,7 @@ namespace bt_run
         record.task = record.ordinal <= options_.tasks.size() ? options_.tasks[record.ordinal - 1]
                                                               : taskIri(process_aas_id_, bt_utils::generateUuid());
         record.slot = slot;
+        turns_->admit(record.task);
         record.started = std::chrono::steady_clock::now();
 
         auto blackboard = BT::Blackboard::create(shared_); // its parent holds the turns (`@turns`)

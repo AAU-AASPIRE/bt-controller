@@ -3,6 +3,7 @@
 
 #include "BehaviorTreeController.h"
 
+#include <algorithm>
 #include <behaviortree_cpp/loggers/groot2_publisher.h>
 #include <behaviortree_cpp/xml_parsing.h>
 
@@ -139,6 +140,13 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
             std::cerr << std::endl;
         }
         unit_xml_ = std::move(trees);
+        // Admitted in the order the schedule starts them, not the order they were named in (18 Dec, Order0017).
+        std::map<std::string, schedule::Time> starts;
+        for (const auto &p : found.planned)
+            if (auto [at, fresh] = starts.emplace(p.task, p.start); !fresh && p.start < at->second)
+                at->second = p.start;
+        std::stable_sort(tasks.begin(), tasks.end(), [&](const std::string &a, const std::string &b)
+                         { return starts.count(a) && (!starts.count(b) || starts.at(a) < starts.at(b)); });
         options.tasks = tasks;
         if (found.n && *found.n > 0)
             options.instances = static_cast<std::size_t>(*found.n);

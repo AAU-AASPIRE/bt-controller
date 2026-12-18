@@ -173,7 +173,10 @@ TEST_F(Fixture, TheTreesTakeTheirTurnsFromTheBatchsLedgerAndAnEndedTaskLeavesIt)
     {
         tasks.push_back(unit.task);
         if (unit.ordinal == 1) // the schedule puts another task before the first on the shuttle
+        {
             batch.turns().set({{"urn:shuttle", {"urn:task:earlier", unit.task}}});
+            batch.turns().admit("urn:task:earlier"); // spawned elsewhere (a task's turn counts once it is)
+        }
     };
     for (int i = 0; i < 5; ++i)
         batch.tick();

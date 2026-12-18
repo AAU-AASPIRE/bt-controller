@@ -503,6 +503,8 @@ TEST(TurnLedger, ATaskMayOccupyInItsTurnOrWhenTheScheduleDidNotPlaceItThere)
 {
     TurnLedger ledger;
     ledger.set({{"urn:shuttle", {"urn:task:B", "urn:task:A"}}});
+    ledger.admit("urn:task:A");
+    ledger.admit("urn:task:B");
     EXPECT_TRUE(ledger.mayOccupy("urn:shuttle", "urn:task:B"));
     EXPECT_FALSE(ledger.mayOccupy("urn:shuttle", "urn:task:A"));
     EXPECT_TRUE(ledger.mayOccupy("urn:shuttle", "urn:task:C")) << "not in the order: an unplanned branch, the resource's queue";
@@ -514,12 +516,27 @@ TEST(TurnLedger, ATaskMayOccupyInItsTurnOrWhenTheScheduleDidNotPlaceItThere)
     EXPECT_EQ(ledger.next("urn:shuttle"), "urn:task:A") << "an ended task's turns pass on";
 }
 
+TEST(TurnLedger, ATaskNotYetAdmittedHoldsNoTurn)
+{
+    TurnLedger ledger;
+    ledger.set({{"urn:loading", {"urn:task:6", "urn:task:1", "urn:task:3"}}});
+    ledger.admit("urn:task:1");
+    ledger.admit("urn:task:3");
+    EXPECT_TRUE(ledger.mayOccupy("urn:loading", "urn:task:1")) << "task 6 is not spawned: waiting for it would never end";
+    EXPECT_FALSE(ledger.mayOccupy("urn:loading", "urn:task:3"));
+    ledger.admit("urn:task:6");
+    EXPECT_FALSE(ledger.mayOccupy("urn:loading", "urn:task:1")) << "spawned, it has its turn back";
+    EXPECT_EQ(ledger.next("urn:loading"), "urn:task:6");
+}
+
 TEST_F(Fixture, EachTasksTreeOccupiesInTheOrderOfTheSharedLedger)
 {
     auto shared = BT::Blackboard::create();
     auto ledger = std::make_shared<TurnLedger>();
     shared->set(TURNS_KEY, ledger);
     ledger->set({{"urn:shuttle", {"urn:task:B", "urn:task:A"}}});
+    ledger->admit("urn:task:A");
+    ledger->admit("urn:task:B");
     auto tree = [&](const std::string &task)
     {
         auto blackboard = BT::Blackboard::create(shared);
@@ -548,6 +565,8 @@ TEST_F(Fixture, AnOccupyLeafWaitingForItsTurnAsksAndWritesNothing)
     auto ledger = std::make_shared<TurnLedger>();
     shared->set(TURNS_KEY, ledger);
     ledger->set({{MODULE, {"urn:task:other", "urn:task:1"}}});
+    ledger->admit("urn:task:other");
+    ledger->admit("urn:task:1");
     auto t = factory.createTreeFromText(
         leafTree(fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{station}" retry_ms="1")")), BT::Blackboard::create(shared));
     for (int i = 0; i < 5; ++i)
