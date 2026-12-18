@@ -33,6 +33,7 @@ namespace exec::reading
         const std::string OUTCOME = EXECUTION + "OneOf/Outcome/1/0";
         const std::string OUTCOME_CONDITION = EXECUTION + "OneOf/Outcome/Condition/1/0";
         const std::string CALL = EXECUTION + "Call/1/0";
+        const std::string DURATION = EXECUTION + "Duration/1/0";
         const std::string CALL_INPUTS = EXECUTION + "Call/Inputs/1/0";
         const std::string CALL_VARIABLE = EXECUTION + "Call/Input/Variable/1/0";
         const std::string BASE = "https://smartproductionlab.aau.dk/";
@@ -426,6 +427,15 @@ namespace exec::reading
                     }
                 if (occupiable().count(found.aas))
                     implyOccupancy(found, relations_path);
+                if (const auto *duration = find(relations, DURATION))
+                    if (const auto *value = find(*duration, TERM_VALUE))
+                        try
+                        {
+                            found.duration = std::stod(value->value("value", ""));
+                        }
+                        catch (const std::exception &)
+                        {
+                        }
                 if (const auto *call = find(relations, CALL))
                 {
                     found.has_call = true;

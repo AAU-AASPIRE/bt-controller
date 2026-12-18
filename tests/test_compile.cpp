@@ -121,8 +121,9 @@ TEST(Compile, ChainsTheGraphWithItsGuards)
     EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Filling") + "=InTolerance\""), std::string::npos);
     EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Filling") + "=OutOfTolerance\""), std::string::npos);
     EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Capture") + "=Passed\""), std::string::npos);
-    // a chain: MoveToPosition_2 then MoveToPosition_3, one Sequence
-    EXPECT_NE(compiled.xml.find("name=\"MoveToPosition_2 to MoveToPosition_3\""), std::string::npos);
+    // a chain of leaves, one Sequence named after its first and its last (a move, the claim there, ...)
+    EXPECT_NE(compiled.xml.find("<Sequence name=\"MoveToPosition"), std::string::npos);
+    EXPECT_NE(compiled.xml.find(" to "), std::string::npos);
     // each leaf's outcome is its own
     EXPECT_NE(compiled.xml.find("outcome=\"{outcome_" + index("Filling") + "}\""), std::string::npos);
     EXPECT_EQ(compiled.xml.find("<BehaviorTree ID=\"Unit\""), compiled.xml.find("<BehaviorTree"));

@@ -127,6 +127,7 @@ namespace exec::reading
         std::vector<Term> pre, start, invariant, post, end;
         bool has_call = false;
         std::vector<CallInput> inputs;
+        std::optional<double> duration; // its Duration's nominal Value, seconds (a Formula is not read: none)
     };
 
     struct Knowledge

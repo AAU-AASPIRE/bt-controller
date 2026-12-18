@@ -1074,8 +1074,69 @@ namespace exec::compile
         return fitting.front();
     }
 
+    std::map<std::string, std::vector<std::string>> eligibleInstances(const graph::Graph &graph, const reading::Environment &line,
+                                                                      const reading::Reading &reading)
+    {
+        std::map<std::string, std::vector<std::string>> found;
+        std::vector<std::string> shells;
+        for (const auto &shell : line.shells())
+            shells.push_back(shell.value("id", ""));
+        std::sort(shells.begin(), shells.end());
+        const auto offers = [&](const std::string &aas, const std::string &meaning)
+        {
+            for (const auto &c : reading.capabilities)
+                if (c.aas == aas && c.meaning == meaning)
+                    return true;
+            return false;
+        };
+        for (const auto &[name, role] : graph.roles)
+        {
+            auto &eligible = found[name];
+            for (const auto &aas : shells)
+            {
+                const auto &shell = *line.shell(aas);
+                if (shell.value("assetInformation", nlohmann::json::object()).value("assetKind", "") != "Instance")
+                    continue;
+                const auto derived = shell.contains("derivedFrom") ? firstKey(shell["derivedFrom"]) : "";
+                if (!role.only.empty() ? std::find(role.only.begin(), role.only.end(), aas) == role.only.end()
+                                       : (!role.type || derived != *role.type))
+                    continue;
+                bool offering = true;
+                for (const auto &[_, p] : graph.processes)
+                    if (p.binding && p.binding->role == name && !offers(aas, p.capability))
+                        offering = false;
+                if (offering)
+                    eligible.push_back(aas);
+            }
+            // A role named after an instance (the exporter names it after the one it planned on) is filled by that
+            // instance or one interchangeable with it: of its type, offering the same capabilities, at least one
+            // (modorder's `representatives`, D58). The nests share a type but offer nothing: each keeps its own.
+            const auto named = std::find_if(eligible.begin(), eligible.end(), [&](const std::string &aas)
+                                            { return roleName(*line.shell(aas)) == name; });
+            if (named != eligible.end())
+            {
+                const auto offered = [&](const std::string &aas)
+                {
+                    std::set<std::string> meanings;
+                    for (const auto &c : reading.capabilities)
+                        if (c.aas == aas)
+                            meanings.insert(c.meaning);
+                    return meanings;
+                };
+                const auto own = offered(*named);
+                const std::string chosen = *named;
+                std::vector<std::string> kept;
+                for (const auto &aas : eligible)
+                    if (aas == chosen || (!own.empty() && offered(aas) == own))
+                        kept.push_back(aas);
+                eligible = std::move(kept);
+            }
+        }
+        return found;
+    }
+
     Compiled compile(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
-                     const std::string &product)
+                     const std::string &product, const std::map<std::string, std::string> &assigned)
     {
         if (!graph.findings.empty())
             throw Refused(graph.aas + "'s graph breaks its rules: " + join(graph.findings, ", "));
@@ -1091,7 +1152,8 @@ namespace exec::compile
             return found;
         };
 
-        // Grounding, until the scheduler's (step 8): the eligible instance the role is named after, else the first.
+        // Grounding: the instance the schedule assigned the role (step 8), else the eligible instance the role is named
+        // after, else the first.
         std::vector<std::string> shells;
         for (const auto &shell : line.shells())
             shells.push_back(shell.value("id", ""));
@@ -1123,6 +1185,13 @@ namespace exec::compile
             }
             if (eligible.empty())
                 throw Refused("no instance of the line for the role " + name);
+            if (auto given = assigned.find(name); given != assigned.end())
+            {
+                if (std::find(eligible.begin(), eligible.end(), given->second) == eligible.end())
+                    throw Refused("the role " + name + " is assigned " + given->second + ", which cannot fill it");
+                compiled.roles[name] = given->second;
+                continue;
+            }
             auto chosen = eligible.front();
             for (const auto &aas : eligible)
                 if (roleName(*line.shell(aas)) == name)

@@ -63,6 +63,14 @@ namespace exec::compile
 
     /// Compile `graph` on `line` (the line's AASs, the product's among them; `reading` theirs); throws Refused with the
     /// reason where it cannot (a finding of the graph, a role no instance fills, a term not compiled).
+    /// `assigned`: the instance the schedule gives a role (one unit's, step 8); a role it does not name is grounded as
+    /// before, to the eligible instance named after it, else the first. Refused where an assigned instance cannot fill
+    /// its role.
     Compiled compile(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
-                     const std::string &product);
+                     const std::string &product, const std::map<std::string, std::string> &assigned = {});
+
+    /// Each role of `graph` -> the line's instances that may fill it: of its type (or its Only), offering every
+    /// capability its leaves require. What the scheduler chooses among (step 8).
+    std::map<std::string, std::vector<std::string>> eligibleInstances(const graph::Graph &graph, const reading::Environment &line,
+                                                                      const reading::Reading &reading);
 }
