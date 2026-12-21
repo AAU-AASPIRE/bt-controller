@@ -3,6 +3,7 @@
 #include "exec/graph.h"
 #include "exec/reading.h"
 #include "schedule/schedule.h"
+#include "trace/trace.h"
 
 #include <deque>
 #include <map>
@@ -51,4 +52,14 @@ namespace exec::scheduling
 
     /// The schedule's order on each instance as the trees' turn ledger keeps it: instance -> its tasks, first first.
     std::map<std::string, std::deque<std::string>> turns(const schedule::Schedule &schedule);
+
+    /// The scheduler's records (plan 4.15 step 3; spec 17.10): one `exec_solve` span for the solve (its trigger, status,
+    /// objective, makespan, N, the input it assumed and, without a schedule, the conflicts), and one `exec_planned`
+    /// span per leaf of each unit as scheduled, at its planned start: the schedule's time 0 is `origin`, the solve ended
+    /// at `solved`. A planned span carries the instance and the duration assumed and the reason for its start; its node
+    /// tag is the leaf's idShort, as the controller's `exec_node` has it, so plan and run join on (task, node). Returns
+    /// the solve's span id, empty when the tracer writes nothing.
+    std::string record(const trace::Tracer &tracer, const graph::Graph &graph, const schedule::Problem &problem,
+                       const schedule::Schedule &schedule, trace::Clock::time_point solved,
+                       trace::Clock::time_point origin, const std::string &trigger);
 }

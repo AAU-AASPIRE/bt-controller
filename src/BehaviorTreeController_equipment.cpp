@@ -132,6 +132,7 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
                 std::cerr << "  " << instance.id << " available after " << instance.available / 1000.0 << " s" << std::endl;
         problem.time_limit = app_params_.schedule_time_limit;
         auto found = schedule::solve(problem);
+        pending_solve_ = PendingSolve{problem, found, std::chrono::system_clock::now()};
         std::cerr << pid << ": schedule " << found.status << " in " << found.solve_time << " s";
         if (found.makespan)
             std::cerr << ", makespan " << *found.makespan / 1000.0 << " s";
@@ -183,6 +184,16 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
     }
 }
 
+void BehaviorTreeController::recordSchedule()
+{
+    if (!pending_solve_ || !compiled_process_ || !tracer_)
+        return;
+    // The schedule's time 0 is now: the batch admits its first units next.
+    exec::scheduling::record(*tracer_, compiled_process_->graph, pending_solve_->problem, pending_solve_->schedule,
+                             pending_solve_->solved, std::chrono::system_clock::now(), "start");
+    pending_solve_.reset();
+}
+
 bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
 {
     try
@@ -191,6 +202,7 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
         capabilities_->clear();
         compiled_process_.reset();
         schedule_.reset();
+        pending_solve_.reset();
         unit_xml_.clear();
         tree_xml_ = compiledTree(*aas_client_, state_store_.get(), pid, compiled_process_);
         if (tree_xml_.empty())

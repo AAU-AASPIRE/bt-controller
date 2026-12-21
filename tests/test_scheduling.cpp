@@ -125,6 +125,59 @@ TEST(Scheduling, UnitsGetShuttlesOfTheirOwnAndTreesWithThem)
         EXPECT_EQ(std::set<std::string>(tasks.begin(), tasks.end()).size(), tasks.size()) << instance;
 }
 
+TEST(Scheduling, TheSolveAndEachPlannedLeafAreTraced)
+{
+    const auto &f = fixture();
+    const auto eligible = exec::compile::eligibleInstances(f.graph, f.line, f.reading);
+    const std::vector<std::string> tasks{"urn:task:1", "urn:task:2"};
+    auto problem = exec::scheduling::problem(f.graph, f.line, f.reading, eligible, tasks);
+    problem.time_limit = 5.0;
+    const auto found = schedule::solve(problem);
+    ASSERT_TRUE(found.solved()) << found.status;
+
+    auto sink = std::make_shared<trace::MemorySink>();
+    trace::Tracer tracer(sink);
+    tracer.setRun({f.graph.aas, "run-1", "production", "bt:test", "urn:batch:1"});
+    const auto origin = trace::Clock::now();
+    const auto id = exec::scheduling::record(tracer, f.graph, problem, found, origin, origin, "start");
+    ASSERT_FALSE(id.empty());
+
+    const auto points = sink->points();
+    std::vector<trace::Point> solves, planned;
+    for (const auto &p : points)
+        (p.measurement == "exec_solve" ? solves : planned).push_back(p);
+    ASSERT_EQ(solves.size(), 1u);
+    const auto &solve = solves[0];
+    EXPECT_EQ(solve.tags.at("trigger"), "start");
+    EXPECT_EQ(solve.tags.at("batch"), "urn:batch:1"); // the run's tags, as every span of the run
+    EXPECT_EQ(std::get<std::string>(solve.fields.at("span_id")), id);
+    EXPECT_EQ(std::get<std::string>(solve.fields.at("status")), found.status);
+    EXPECT_EQ(std::get<long long>(solve.fields.at("n")), *found.n);
+    const auto inputs = nlohmann::json::parse(std::get<std::string>(solve.fields.at("inputs")));
+    EXPECT_EQ(inputs["leaves"].size(), problem.processes.front().leaves.size());
+    EXPECT_EQ(inputs["instances"].size(), problem.instances.size());
+
+    // one planned span per (task, leaf), named as the compiled tree's Steps name their nodes, at origin + start
+    ASSERT_EQ(planned.size(), found.planned.size());
+    std::set<std::string> names;
+    for (const auto &[path, process] : f.graph.processes)
+        names.insert(process.name);
+    for (std::size_t i = 0; i < planned.size(); ++i)
+    {
+        const auto &p = planned[i];
+        const auto &s = found.planned[i];
+        EXPECT_EQ(p.measurement, "exec_planned");
+        EXPECT_EQ(p.tags.at("task"), s.task);
+        EXPECT_TRUE(names.count(p.tags.at("node"))) << p.tags.at("node");
+        EXPECT_EQ(p.time, origin + std::chrono::milliseconds(s.start));
+        EXPECT_EQ(std::get<std::string>(p.fields.at("parent_id")), id);
+        EXPECT_EQ(std::get<std::string>(p.fields.at("reason")), s.reason);
+        EXPECT_FALSE(s.reason.empty());
+        if (s.instance)
+            EXPECT_EQ(p.tags.at("resource"), *s.instance);
+    }
+}
+
 TEST(Scheduling, AnAssignedInstanceThatCannotFillItsRoleIsRefused)
 {
     const auto &f = fixture();

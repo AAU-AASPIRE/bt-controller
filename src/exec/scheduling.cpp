@@ -1,6 +1,7 @@
 #include "exec/scheduling.h"
 
 #include "exec/call.h"
+#include "utils.h"
 
 #include <algorithm>
 #include <cmath>
@@ -385,5 +386,108 @@ namespace exec::scheduling
                 if (found[instance].empty() || found[instance].back() != h.task)
                     found[instance].push_back(h.task);
         return found;
+    }
+
+    namespace
+    {
+        long long nanosOf(trace::Clock::time_point t)
+        {
+            return std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count();
+        }
+
+        std::string shortName(const std::string &iri)
+        {
+            const auto cut = iri.find_last_of("/#");
+            return cut == std::string::npos ? iri : iri.substr(cut + 1);
+        }
+    }
+
+    std::string record(const trace::Tracer &tracer, const graph::Graph &graph, const schedule::Problem &problem,
+                       const schedule::Schedule &schedule, trace::Clock::time_point solved,
+                       trace::Clock::time_point origin, const std::string &trigger)
+    {
+        if (!tracer.enabled())
+            return "";
+        const auto nodeOf = [&](const std::string &path) -> const graph::Process *
+        {
+            const auto it = graph.processes.find(path);
+            return it == graph.processes.end() ? nullptr : &it->second;
+        };
+        const auto name = [&](const std::string &path)
+        {
+            const auto *p = nodeOf(path);
+            return p ? p->name : path.substr(path.rfind('/') + 1);
+        };
+        // What the solve assumed: the instances, each leaf's durations, the outcomes taken at the guarded edges.
+        nlohmann::json inputs{{"instances", nlohmann::json::array()}, {"leaves", nlohmann::json::array()},
+                              {"assumed", nlohmann::json::array()}, {"time_limit_s", problem.time_limit}};
+        if (problem.wip)
+            inputs["wip"] = *problem.wip;
+        for (const auto &instance : problem.instances)
+            inputs["instances"].push_back({{"id", instance.id}, {"type", instance.type}, {"available_ms", instance.available}});
+        for (const auto &process : problem.processes)
+        {
+            for (const auto &leaf : process.leaves)
+            {
+                nlohmann::json item{{"node", name(leaf.path)}, {"capability", shortName(leaf.capability)},
+                                    {"duration_ms", leaf.duration}};
+                if (leaf.role)
+                    item["role"] = *leaf.role;
+                if (!leaf.durations.empty())
+                    item["durations_ms"] = leaf.durations;
+                inputs["leaves"].push_back(std::move(item));
+            }
+            for (const auto &[leaf, outcome] : process.assumed)
+                inputs["assumed"].push_back({{"node", name(leaf)}, {"outcome", shortName(outcome)}});
+        }
+        const auto solve_ms = static_cast<long long>(schedule.solve_time * 1000.0);
+        const auto started = solved - std::chrono::milliseconds(solve_ms);
+        const auto id = bt_utils::generateUuid();
+        std::map<std::string, trace::Field> fields{
+            {"span_id", id},
+            {"status", schedule.status},
+            {"duration_ms", static_cast<double>(solve_ms)},
+            {"end_ns", nanosOf(solved)},
+            {"origin_ns", nanosOf(origin)},
+            {"units", static_cast<long long>(problem.units.size())},
+            {"instances", static_cast<long long>(problem.instances.size())},
+            {"inputs", inputs.dump()}};
+        if (schedule.objective)
+            fields["objective"] = static_cast<long long>(*schedule.objective);
+        if (schedule.makespan)
+            fields["makespan_ms"] = static_cast<long long>(*schedule.makespan);
+        if (schedule.n)
+            fields["n"] = static_cast<long long>(*schedule.n);
+        if (!schedule.conflicts.empty())
+            fields["conflicts"] = nlohmann::json(schedule.conflicts).dump();
+        tracer.write({"exec_solve", {{"trigger", trigger}}, std::move(fields), started});
+
+        for (const auto &planned : schedule.planned)
+        {
+            const auto *p = nodeOf(planned.leaf);
+            std::map<std::string, std::string> tags{{"task", planned.task}, {"node", name(planned.leaf)}};
+            if (p)
+            {
+                tags["capability"] = shortName(p->capability);
+                if (p->binding)
+                    tags["role"] = p->binding->role;
+            }
+            if (planned.instance)
+                tags["resource"] = *planned.instance;
+            const auto at = origin + std::chrono::milliseconds(planned.start);
+            tracer.write({"exec_planned", std::move(tags),
+                          {{"span_id", bt_utils::generateUuid()},
+                           {"parent_id", id},
+                           {"status", std::string("planned")},
+                           {"start_ms", static_cast<long long>(planned.start)},
+                           {"end_ns", nanosOf(origin + std::chrono::milliseconds(planned.end))},
+                           {"duration_ms", static_cast<double>(planned.end - planned.start)},
+                           {"assumed_ms", static_cast<long long>(planned.duration)},
+                           {"reason", planned.reason},
+                           {"path", planned.leaf},
+                           {"solve_ns", nanosOf(solved)}},
+                          at});
+        }
+        return id;
     }
 }

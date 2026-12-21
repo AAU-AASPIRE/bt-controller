@@ -107,6 +107,15 @@ private:
     std::unique_ptr<bt_run::Batch> batch_;
     std::shared_ptr<CompiledProcess> compiled_process_;
     std::optional<schedule::Schedule> schedule_;   // the batch's, where one was found
+    // The batch's solve, recorded in the trace once the run's tags are set (plan 4.15 step 3).
+    struct PendingSolve
+    {
+        schedule::Problem problem;
+        schedule::Schedule schedule;
+        std::chrono::system_clock::time_point solved;
+    };
+    std::optional<PendingSolve> pending_solve_;
+    void recordSchedule();
     std::map<std::string, std::string> unit_xml_;  // task -> its tree, compiled with its instances by the schedule
     /// The batch's schedule: its tasks named, the scheduler's problem solved, each task's tree compiled with the
     /// instances it assigns and `options` given the tasks and the schedule's N. False, and nothing changed, where there
