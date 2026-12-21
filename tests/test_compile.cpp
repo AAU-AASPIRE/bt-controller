@@ -1,6 +1,7 @@
 // The compilation of a Process AAS's graph (exec/compile.h, plan 4.14 step 7): the lab's first planned order on its
-// line (tests/fixtures/line_envs.json), each leaf compiled to the strings pddl-planner's tree.py writes for the same
-// step (tests/fixtures/graph_tree.py, graph_tree.json), and the tree they make.
+// line (tests/fixtures/line_envs.json), each leaf and the tree they make held to graph_tree.json. pddl-planner's tree.py
+// first wrote it and is gone: a change to the compilation is checked by hand (COMPILE_DUMP writes the new one) and the
+// file replaced.
 #include "exec/compile.h"
 
 #include <gtest/gtest.h>

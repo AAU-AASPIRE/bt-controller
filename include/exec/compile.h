@@ -12,9 +12,8 @@
 
 /// The compilation of a Process AAS's graph into one unit's behaviour tree (plan 4.14 step 7), when the controller builds
 /// the run: each role grounded to an instance of the line, each leaf one of the leaf templates (`Leaf`, `OccupyLeaf`,
-/// schema/templates.xml) with its conditions and effects compiled to SPARQL over the state store, as pddl-planner's
-/// `tree.py` compiles a plan's steps (and the same strings for the same step: tests/fixtures/graph_tree.py checks it), the
-/// unit's admission first.
+/// schema/templates.xml) with its conditions and effects compiled to SPARQL over the state store (tests/test_compile.cpp
+/// holds the compilation of the lab's first order to graph_tree.json), the unit's admission first.
 ///
 /// The tree: the graph's maximal chains (a leaf whose one successor has it as its one predecessor, by an unguarded
 /// edge) each a Sequence, all in one Parallel; a chain starts once the chains before it have ended (`After`, on their
