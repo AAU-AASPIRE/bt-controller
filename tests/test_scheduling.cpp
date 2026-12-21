@@ -141,14 +141,14 @@ namespace
     {
         const std::string aas = "https://smartproductionlab.aau.dk/aas/";
         const auto point = [&](const std::string &station, const std::string &name)
-        { return aas + station + "AAS/submodels/Variables#Measurements.Coordinates." + name; };
+        { return aas + station + "/submodels/Variables#Measurements.Coordinates." + name; };
         const auto at = [&](double x, double y)
         { return std::map<std::string, double>{{LAB + "AbsoluteX", x}, {LAB + "AbsoluteY", y}}; };
-        return {{point("LoadingStation", "Process"), at(120, 120)}, {point("FillingModule", "Fill"), at(60, 600)},
-                {point("StopperingStation", "Process"), at(120, 900)}, {point("CappingStation", "Process"), at(600, 900)},
-                {point("InspectionStation", "Process"), at(660, 600)}, {point("UnloadingStation", "Process"), at(600, 120)},
-                {aas + "planarTableShuttle1AAS", at(540, 60)}, {aas + "planarTableShuttle2AAS", at(420, 60)},
-                {aas + "planarTableShuttle3AAS", at(600, 900)}};
+        return {{point("LoadingModule", "Process"), at(120, 120)}, {point("FillingModule", "Fill"), at(60, 600)},
+                {point("StopperingModule", "Process"), at(120, 900)}, {point("CappingModule", "Process"), at(600, 900)},
+                {point("InspectionModule", "Process"), at(660, 600)}, {point("UnloadingModule", "Process"), at(600, 120)},
+                {aas + "PlanarShuttle1", at(540, 60)}, {aas + "PlanarShuttle2", at(420, 60)},
+                {aas + "PlanarShuttle3", at(600, 900)}};
     }
 
     /// The shuttle's MoveToPosition Duration (D60): distance / 500 mm/s + 500 / 2000 s + 0.5 s, in ms.
@@ -168,13 +168,13 @@ TEST(Scheduling, AMoveTakesItsDistanceFromWhereTheLeafBeforeLeftTheShuttle)
             moves[binding.subjects.at(1).role] = leaf.duration;
             EXPECT_TRUE(leaf.durations.empty()) << leaf.path << ": the shuttles move alike";
         }
-    EXPECT_EQ(moves.at("LoadingStation"), travel(480, 0)) << "the first: from Unloading, where the unit before left it";
+    EXPECT_EQ(moves.at("LoadingModule"), travel(480, 0)) << "the first: from Unloading, where the unit before left it";
     EXPECT_EQ(moves.at("FillingModule"), travel(60, 480));
-    EXPECT_EQ(moves.at("StopperingStation"), travel(60, 300));
-    EXPECT_EQ(moves.at("UnloadingStation"), travel(60, 480));
+    EXPECT_EQ(moves.at("StopperingModule"), travel(60, 300));
+    EXPECT_EQ(moves.at("UnloadingModule"), travel(60, 480));
     // a shuttle standing farther than Unloading from Loading starts its first unit that much later
     for (const auto &instance : problem.instances)
-        if (instance.id == "https://smartproductionlab.aau.dk/aas/planarTableShuttle3AAS")
+        if (instance.id == "https://smartproductionlab.aau.dk/aas/PlanarShuttle3")
             EXPECT_EQ(instance.available, travel(480, 780) - travel(480, 0));
         else
             EXPECT_EQ(instance.available, 0) << instance.id;

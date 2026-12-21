@@ -222,7 +222,7 @@ TEST_F(Fixture, EachInstanceHasItsOwnBlackboard)
 TEST_F(Fixture, EachUnitIsMadeByATaskOfTheProcess)
 {
     // D50: the task occupies the resources, and its IRI is the Session of every call it makes
-    const std::string process = "https://smartproductionlab.aau.dk/aas/Vial2mLProcessAAS";
+    const std::string process = "https://smartproductionlab.aau.dk/aas/Vial2mLProcess";
     Batch batch(tree(1), {.quantity = 2, .instances = 2}, process);
     std::map<std::size_t, std::string> tasks;
     batch.on_admitted = [&](const bt_run::UnitRecord &unit, BT::Tree &t)

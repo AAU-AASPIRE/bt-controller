@@ -10,7 +10,7 @@
   ],
   "type": "ExternalReference"
  },
- "id": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure",
+ "id": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure",
  "description": [
   {
    "language": "en",
@@ -66,7 +66,7 @@
        "text": "A resource the process needs: its type; filled per unit by one instance, which every leaf referencing it runs on."
       }
      ],
-     "idShort": "CappingStation",
+     "idShort": "CappingModule",
      "value": [
       {
        "modelType": "ReferenceElement",
@@ -101,7 +101,7 @@
         "keys": [
          {
           "type": "AssetAdministrationShell",
-          "value": "https://smartproductionlab.aau.dk/aas/types/CappingStation"
+          "value": "https://smartproductionlab.aau.dk/aas/types/CappingModule"
          }
         ],
         "type": "ModelReference"
@@ -302,7 +302,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -337,7 +337,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -477,7 +477,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -512,7 +512,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -558,7 +558,7 @@
        "text": "A resource the process needs: its type; filled per unit by one instance, which every leaf referencing it runs on."
       }
      ],
-     "idShort": "InspectionStation",
+     "idShort": "InspectionModule",
      "value": [
       {
        "modelType": "ReferenceElement",
@@ -593,7 +593,7 @@
         "keys": [
          {
           "type": "AssetAdministrationShell",
-          "value": "https://smartproductionlab.aau.dk/aas/types/InspectionStation"
+          "value": "https://smartproductionlab.aau.dk/aas/types/InspectionModule"
          }
         ],
         "type": "ModelReference"
@@ -629,7 +629,7 @@
        "text": "A resource the process needs: its type; filled per unit by one instance, which every leaf referencing it runs on."
       }
      ],
-     "idShort": "LoadingStation",
+     "idShort": "LoadingModule",
      "value": [
       {
        "modelType": "ReferenceElement",
@@ -664,7 +664,7 @@
         "keys": [
          {
           "type": "AssetAdministrationShell",
-          "value": "https://smartproductionlab.aau.dk/aas/types/LoadingStation"
+          "value": "https://smartproductionlab.aau.dk/aas/types/LoadingModule"
          }
         ],
         "type": "ModelReference"
@@ -700,7 +700,7 @@
        "text": "A resource the process needs: its type; filled per unit by one instance, which every leaf referencing it runs on."
       }
      ],
-     "idShort": "PlanarTableShuttle",
+     "idShort": "PlanarShuttle",
      "value": [
       {
        "modelType": "ReferenceElement",
@@ -865,7 +865,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -900,7 +900,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -946,7 +946,7 @@
        "text": "A resource the process needs: its type; filled per unit by one instance, which every leaf referencing it runs on."
       }
      ],
-     "idShort": "StopperingStation",
+     "idShort": "StopperingModule",
      "value": [
       {
        "modelType": "ReferenceElement",
@@ -981,7 +981,7 @@
         "keys": [
          {
           "type": "AssetAdministrationShell",
-          "value": "https://smartproductionlab.aau.dk/aas/types/StopperingStation"
+          "value": "https://smartproductionlab.aau.dk/aas/types/StopperingModule"
          }
         ],
         "type": "ModelReference"
@@ -1017,7 +1017,7 @@
        "text": "A resource the process needs: its type; filled per unit by one instance, which every leaf referencing it runs on."
       }
      ],
-     "idShort": "UnloadingStation",
+     "idShort": "UnloadingModule",
      "value": [
       {
        "modelType": "ReferenceElement",
@@ -1052,7 +1052,7 @@
         "keys": [
          {
           "type": "AssetAdministrationShell",
-          "value": "https://smartproductionlab.aau.dk/aas/types/UnloadingStation"
+          "value": "https://smartproductionlab.aau.dk/aas/types/UnloadingModule"
          }
         ],
         "type": "ModelReference"
@@ -1272,7 +1272,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -1280,7 +1280,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "CappingStation"
+            "value": "CappingModule"
            }
           ],
           "type": "ModelReference"
@@ -1346,7 +1346,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -1354,7 +1354,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -1559,7 +1559,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -1567,7 +1567,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "InspectionStation"
+            "value": "InspectionModule"
            }
           ],
           "type": "ModelReference"
@@ -1633,7 +1633,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -1641,7 +1641,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -1846,7 +1846,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -1920,7 +1920,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -1928,7 +1928,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -2191,7 +2191,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -2199,7 +2199,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "LoadingStation"
+            "value": "LoadingModule"
            }
           ],
           "type": "ModelReference"
@@ -2265,7 +2265,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -2273,7 +2273,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -2431,7 +2431,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -2439,7 +2439,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -2505,7 +2505,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -2513,7 +2513,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "LoadingStation"
+                "value": "LoadingModule"
                }
               ],
               "type": "ModelReference"
@@ -2692,7 +2692,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -2700,7 +2700,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -2766,7 +2766,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -2774,7 +2774,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "UnloadingStation"
+                "value": "UnloadingModule"
                }
               ],
               "type": "ModelReference"
@@ -2953,7 +2953,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -2961,7 +2961,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -3027,7 +3027,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -3035,7 +3035,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "UnloadingStation"
+                "value": "UnloadingModule"
                }
               ],
               "type": "ModelReference"
@@ -3214,7 +3214,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -3222,7 +3222,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -3288,7 +3288,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -3296,7 +3296,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "UnloadingStation"
+                "value": "UnloadingModule"
                }
               ],
               "type": "ModelReference"
@@ -3475,7 +3475,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -3483,7 +3483,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -3549,7 +3549,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -3557,7 +3557,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "UnloadingStation"
+                "value": "UnloadingModule"
                }
               ],
               "type": "ModelReference"
@@ -3736,7 +3736,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -3744,7 +3744,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -3810,7 +3810,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -3997,7 +3997,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -4005,7 +4005,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -4071,7 +4071,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -4079,7 +4079,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "UnloadingStation"
+                "value": "UnloadingModule"
                }
               ],
               "type": "ModelReference"
@@ -4258,7 +4258,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -4266,7 +4266,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -4332,7 +4332,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -4340,7 +4340,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "StopperingStation"
+                "value": "StopperingModule"
                }
               ],
               "type": "ModelReference"
@@ -4519,7 +4519,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -4527,7 +4527,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -4593,7 +4593,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -4601,7 +4601,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "UnloadingStation"
+                "value": "UnloadingModule"
                }
               ],
               "type": "ModelReference"
@@ -4780,7 +4780,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -4788,7 +4788,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -4854,7 +4854,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -4862,7 +4862,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "CappingStation"
+                "value": "CappingModule"
                }
               ],
               "type": "ModelReference"
@@ -5041,7 +5041,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -5049,7 +5049,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -5115,7 +5115,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -5123,7 +5123,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "UnloadingStation"
+                "value": "UnloadingModule"
                }
               ],
               "type": "ModelReference"
@@ -5302,7 +5302,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -5310,7 +5310,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -5376,7 +5376,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -5384,7 +5384,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "InspectionStation"
+                "value": "InspectionModule"
                }
               ],
               "type": "ModelReference"
@@ -5447,7 +5447,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Occupying_CappingStation",
+     "idShort": "Occupying_CappingModule",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -5563,7 +5563,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -5571,7 +5571,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "CappingStation"
+            "value": "CappingModule"
            }
           ],
           "type": "ModelReference"
@@ -5637,7 +5637,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -5645,7 +5645,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -5803,7 +5803,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -5877,7 +5877,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -5885,7 +5885,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -5927,7 +5927,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Occupying_InspectionStation",
+     "idShort": "Occupying_InspectionModule",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -6043,7 +6043,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -6051,7 +6051,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "InspectionStation"
+            "value": "InspectionModule"
            }
           ],
           "type": "ModelReference"
@@ -6117,7 +6117,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -6125,7 +6125,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -6167,7 +6167,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Occupying_LoadingStation",
+     "idShort": "Occupying_LoadingModule",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -6283,7 +6283,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -6291,7 +6291,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "LoadingStation"
+            "value": "LoadingModule"
            }
           ],
           "type": "ModelReference"
@@ -6357,7 +6357,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -6407,7 +6407,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Occupying_StopperingStation",
+     "idShort": "Occupying_StopperingModule",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -6523,7 +6523,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -6531,7 +6531,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "StopperingStation"
+            "value": "StopperingModule"
            }
           ],
           "type": "ModelReference"
@@ -6597,7 +6597,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -6605,7 +6605,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -6647,7 +6647,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Occupying_UnloadingStation",
+     "idShort": "Occupying_UnloadingModule",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -6763,7 +6763,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -6771,7 +6771,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "UnloadingStation"
+            "value": "UnloadingModule"
            }
           ],
           "type": "ModelReference"
@@ -6837,7 +6837,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -6845,7 +6845,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -6887,7 +6887,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Occupying_UnloadingStation_2",
+     "idShort": "Occupying_UnloadingModule_2",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -7003,7 +7003,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -7011,7 +7011,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "UnloadingStation"
+            "value": "UnloadingModule"
            }
           ],
           "type": "ModelReference"
@@ -7077,7 +7077,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -7085,7 +7085,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -7127,7 +7127,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Occupying_UnloadingStation_3",
+     "idShort": "Occupying_UnloadingModule_3",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -7243,7 +7243,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -7251,7 +7251,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "UnloadingStation"
+            "value": "UnloadingModule"
            }
           ],
           "type": "ModelReference"
@@ -7317,7 +7317,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -7325,7 +7325,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -7367,7 +7367,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Occupying_planarTableShuttle1",
+     "idShort": "Occupying_PlanarShuttle1",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -7483,7 +7483,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -7491,7 +7491,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -7529,7 +7529,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Releasing_CappingStation",
+     "idShort": "Releasing_CappingModule",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -7645,7 +7645,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -7653,7 +7653,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "CappingStation"
+            "value": "CappingModule"
            }
           ],
           "type": "ModelReference"
@@ -7719,7 +7719,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -7727,7 +7727,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -7885,7 +7885,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -7959,7 +7959,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -7967,7 +7967,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -8125,7 +8125,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -8199,7 +8199,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -8207,7 +8207,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -8249,7 +8249,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Releasing_InspectionStation",
+     "idShort": "Releasing_InspectionModule",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -8365,7 +8365,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -8373,7 +8373,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "InspectionStation"
+            "value": "InspectionModule"
            }
           ],
           "type": "ModelReference"
@@ -8439,7 +8439,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -8447,7 +8447,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -8489,7 +8489,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Releasing_InspectionStation_2",
+     "idShort": "Releasing_InspectionModule_2",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -8605,7 +8605,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -8613,7 +8613,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "InspectionStation"
+            "value": "InspectionModule"
            }
           ],
           "type": "ModelReference"
@@ -8679,7 +8679,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -8687,7 +8687,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -8729,7 +8729,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Releasing_LoadingStation",
+     "idShort": "Releasing_LoadingModule",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -8845,7 +8845,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -8853,7 +8853,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "LoadingStation"
+            "value": "LoadingModule"
            }
           ],
           "type": "ModelReference"
@@ -8891,7 +8891,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Releasing_StopperingStation",
+     "idShort": "Releasing_StopperingModule",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -9007,7 +9007,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -9015,7 +9015,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "StopperingStation"
+            "value": "StopperingModule"
            }
           ],
           "type": "ModelReference"
@@ -9081,7 +9081,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -9089,7 +9089,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -9131,7 +9131,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Releasing_UnloadingStation",
+     "idShort": "Releasing_UnloadingModule",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -9247,7 +9247,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -9255,7 +9255,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "UnloadingStation"
+            "value": "UnloadingModule"
            }
           ],
           "type": "ModelReference"
@@ -9293,7 +9293,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Releasing_UnloadingStation_2",
+     "idShort": "Releasing_UnloadingModule_2",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -9409,7 +9409,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -9417,7 +9417,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "UnloadingStation"
+            "value": "UnloadingModule"
            }
           ],
           "type": "ModelReference"
@@ -9455,7 +9455,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Releasing_UnloadingStation_3",
+     "idShort": "Releasing_UnloadingModule_3",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -9571,7 +9571,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -9579,7 +9579,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "UnloadingStation"
+            "value": "UnloadingModule"
            }
           ],
           "type": "ModelReference"
@@ -9617,7 +9617,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Releasing_planarTableShuttle1",
+     "idShort": "Releasing_PlanarShuttle1",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -9733,7 +9733,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -9741,7 +9741,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -9779,7 +9779,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Releasing_planarTableShuttle1_2",
+     "idShort": "Releasing_PlanarShuttle1_2",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -9895,7 +9895,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -9903,7 +9903,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -9941,7 +9941,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Releasing_planarTableShuttle1_3",
+     "idShort": "Releasing_PlanarShuttle1_3",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -10057,7 +10057,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -10065,7 +10065,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "PlanarTableShuttle"
+            "value": "PlanarShuttle"
            }
           ],
           "type": "ModelReference"
@@ -10219,7 +10219,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -10227,7 +10227,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "UnloadingStation"
+            "value": "UnloadingModule"
            }
           ],
           "type": "ModelReference"
@@ -10293,7 +10293,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -10459,7 +10459,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -10467,7 +10467,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "UnloadingStation"
+            "value": "UnloadingModule"
            }
           ],
           "type": "ModelReference"
@@ -10533,7 +10533,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -10746,7 +10746,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -10754,7 +10754,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "StopperingStation"
+            "value": "StopperingModule"
            }
           ],
           "type": "ModelReference"
@@ -10820,7 +10820,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -10828,7 +10828,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "PlanarTableShuttle"
+                "value": "PlanarShuttle"
                }
               ],
               "type": "ModelReference"
@@ -10986,7 +10986,7 @@
           "keys": [
            {
             "type": "Submodel",
-            "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+            "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
            },
            {
             "type": "SubmodelElementCollection",
@@ -10994,7 +10994,7 @@
            },
            {
             "type": "SubmodelElementCollection",
-            "value": "UnloadingStation"
+            "value": "UnloadingModule"
            }
           ],
           "type": "ModelReference"
@@ -11060,7 +11060,7 @@
               "keys": [
                {
                 "type": "Submodel",
-                "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+                "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -11136,7 +11136,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11153,7 +11153,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11195,12 +11195,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Capping_Releasing_CappingStation",
+     "idShort": "Capping_Releasing_CappingModule",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11217,7 +11217,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11225,7 +11225,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_CappingStation"
+        "value": "Releasing_CappingModule"
        }
       ],
       "type": "ModelReference"
@@ -11305,7 +11305,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11322,7 +11322,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11410,7 +11410,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11427,7 +11427,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11510,12 +11510,12 @@
        "text": "First ends before second starts; second runs only if the guard held then."
       }
      ],
-     "idShort": "Inspection_Releasing_InspectionStation",
+     "idShort": "Inspection_Releasing_InspectionModule",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11532,7 +11532,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11540,7 +11540,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_InspectionStation"
+        "value": "Releasing_InspectionModule"
        }
       ],
       "type": "ModelReference"
@@ -11615,12 +11615,12 @@
        "text": "First ends before second starts; second runs only if the guard held then."
       }
      ],
-     "idShort": "Inspection_Releasing_InspectionStation_2",
+     "idShort": "Inspection_Releasing_InspectionModule_2",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11637,7 +11637,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11645,7 +11645,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_InspectionStation_2"
+        "value": "Releasing_InspectionModule_2"
        }
       ],
       "type": "ModelReference"
@@ -11725,7 +11725,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11742,7 +11742,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11830,7 +11830,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11847,7 +11847,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11930,12 +11930,12 @@
        "text": "First ends before second starts; second runs only if the guard held then."
       }
      ],
-     "idShort": "Filling_Occupying_CappingStation",
+     "idShort": "Filling_Occupying_CappingModule",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11952,7 +11952,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -11960,7 +11960,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_CappingStation"
+        "value": "Occupying_CappingModule"
        }
       ],
       "type": "ModelReference"
@@ -12035,12 +12035,12 @@
        "text": "First ends before second starts; second runs only if the guard held then."
       }
      ],
-     "idShort": "Filling_Occupying_InspectionStation",
+     "idShort": "Filling_Occupying_InspectionModule",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12057,7 +12057,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12065,7 +12065,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_InspectionStation"
+        "value": "Occupying_InspectionModule"
        }
       ],
       "type": "ModelReference"
@@ -12140,12 +12140,12 @@
        "text": "First ends before second starts; second runs only if the guard held then."
       }
      ],
-     "idShort": "Filling_Occupying_StopperingStation",
+     "idShort": "Filling_Occupying_StopperingModule",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12162,7 +12162,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12170,7 +12170,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_StopperingStation"
+        "value": "Occupying_StopperingModule"
        }
       ],
       "type": "ModelReference"
@@ -12250,7 +12250,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12267,7 +12267,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12355,7 +12355,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12372,7 +12372,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12419,7 +12419,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12436,7 +12436,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12483,7 +12483,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12500,7 +12500,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12542,12 +12542,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Loading_Releasing_LoadingStation",
+     "idShort": "Loading_Releasing_LoadingModule",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12564,7 +12564,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12572,7 +12572,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_LoadingStation"
+        "value": "Releasing_LoadingModule"
        }
       ],
       "type": "ModelReference"
@@ -12606,12 +12606,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "MoveToPosition_10_Occupying_UnloadingStation",
+     "idShort": "MoveToPosition_10_Occupying_UnloadingModule",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12628,7 +12628,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12636,7 +12636,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_UnloadingStation"
+        "value": "Occupying_UnloadingModule"
        }
       ],
       "type": "ModelReference"
@@ -12670,12 +12670,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "MoveToPosition_11_Occupying_UnloadingStation_2",
+     "idShort": "MoveToPosition_11_Occupying_UnloadingModule_2",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12692,7 +12692,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12700,7 +12700,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_UnloadingStation_2"
+        "value": "Occupying_UnloadingModule_2"
        }
       ],
       "type": "ModelReference"
@@ -12734,12 +12734,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "MoveToPosition_12_Occupying_UnloadingStation_3",
+     "idShort": "MoveToPosition_12_Occupying_UnloadingModule_3",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12756,7 +12756,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12764,7 +12764,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_UnloadingStation_3"
+        "value": "Occupying_UnloadingModule_3"
        }
       ],
       "type": "ModelReference"
@@ -12803,7 +12803,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12820,7 +12820,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12867,7 +12867,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12884,7 +12884,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12931,7 +12931,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12948,7 +12948,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -12995,7 +12995,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13012,7 +13012,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13059,7 +13059,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13076,7 +13076,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13123,7 +13123,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13140,7 +13140,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13187,7 +13187,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13204,7 +13204,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13251,7 +13251,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13268,7 +13268,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13315,7 +13315,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13332,7 +13332,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13374,12 +13374,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Occupying_CappingStation_Capping",
+     "idShort": "Occupying_CappingModule_Capping",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13387,7 +13387,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_CappingStation"
+        "value": "Occupying_CappingModule"
        }
       ],
       "type": "ModelReference"
@@ -13396,7 +13396,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13443,7 +13443,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13460,7 +13460,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13502,12 +13502,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Occupying_InspectionStation_Inspection",
+     "idShort": "Occupying_InspectionModule_Inspection",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13515,7 +13515,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_InspectionStation"
+        "value": "Occupying_InspectionModule"
        }
       ],
       "type": "ModelReference"
@@ -13524,7 +13524,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13566,12 +13566,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Occupying_LoadingStation_Loading",
+     "idShort": "Occupying_LoadingModule_Loading",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13579,7 +13579,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_LoadingStation"
+        "value": "Occupying_LoadingModule"
        }
       ],
       "type": "ModelReference"
@@ -13588,7 +13588,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13630,12 +13630,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Occupying_StopperingStation_Stoppering",
+     "idShort": "Occupying_StopperingModule_Stoppering",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13643,7 +13643,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_StopperingStation"
+        "value": "Occupying_StopperingModule"
        }
       ],
       "type": "ModelReference"
@@ -13652,7 +13652,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13694,12 +13694,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Occupying_UnloadingStation_2_Releasing_planarTableShuttle1_2",
+     "idShort": "Occupying_UnloadingModule_2_Releasing_PlanarShuttle1_2",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13707,7 +13707,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_UnloadingStation_2"
+        "value": "Occupying_UnloadingModule_2"
        }
       ],
       "type": "ModelReference"
@@ -13716,7 +13716,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13724,7 +13724,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_planarTableShuttle1_2"
+        "value": "Releasing_PlanarShuttle1_2"
        }
       ],
       "type": "ModelReference"
@@ -13758,12 +13758,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Occupying_UnloadingStation_2_Rejecting_2",
+     "idShort": "Occupying_UnloadingModule_2_Rejecting_2",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13771,7 +13771,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_UnloadingStation_2"
+        "value": "Occupying_UnloadingModule_2"
        }
       ],
       "type": "ModelReference"
@@ -13780,7 +13780,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13822,12 +13822,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Occupying_UnloadingStation_3_Releasing_planarTableShuttle1_3",
+     "idShort": "Occupying_UnloadingModule_3_Releasing_PlanarShuttle1_3",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13835,7 +13835,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_UnloadingStation_3"
+        "value": "Occupying_UnloadingModule_3"
        }
       ],
       "type": "ModelReference"
@@ -13844,7 +13844,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13852,7 +13852,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_planarTableShuttle1_3"
+        "value": "Releasing_PlanarShuttle1_3"
        }
       ],
       "type": "ModelReference"
@@ -13886,12 +13886,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Occupying_UnloadingStation_3_Unloading",
+     "idShort": "Occupying_UnloadingModule_3_Unloading",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13899,7 +13899,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_UnloadingStation_3"
+        "value": "Occupying_UnloadingModule_3"
        }
       ],
       "type": "ModelReference"
@@ -13908,7 +13908,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13950,12 +13950,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Occupying_UnloadingStation_Releasing_planarTableShuttle1",
+     "idShort": "Occupying_UnloadingModule_Releasing_PlanarShuttle1",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13963,7 +13963,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_UnloadingStation"
+        "value": "Occupying_UnloadingModule"
        }
       ],
       "type": "ModelReference"
@@ -13972,7 +13972,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -13980,7 +13980,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_planarTableShuttle1"
+        "value": "Releasing_PlanarShuttle1"
        }
       ],
       "type": "ModelReference"
@@ -14014,12 +14014,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Occupying_UnloadingStation_Rejecting",
+     "idShort": "Occupying_UnloadingModule_Rejecting",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14027,7 +14027,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_UnloadingStation"
+        "value": "Occupying_UnloadingModule"
        }
       ],
       "type": "ModelReference"
@@ -14036,7 +14036,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14078,12 +14078,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Occupying_planarTableShuttle1_MoveToPosition",
+     "idShort": "Occupying_PlanarShuttle1_MoveToPosition",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14091,7 +14091,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_planarTableShuttle1"
+        "value": "Occupying_PlanarShuttle1"
        }
       ],
       "type": "ModelReference"
@@ -14100,7 +14100,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14142,12 +14142,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Releasing_CappingStation_Inspection",
+     "idShort": "Releasing_CappingModule_Inspection",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14155,7 +14155,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_CappingStation"
+        "value": "Releasing_CappingModule"
        }
       ],
       "type": "ModelReference"
@@ -14164,7 +14164,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14206,12 +14206,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Releasing_FillingModule_2_Occupying_UnloadingStation",
+     "idShort": "Releasing_FillingModule_2_Occupying_UnloadingModule",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14228,7 +14228,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14236,7 +14236,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_UnloadingStation"
+        "value": "Occupying_UnloadingModule"
        }
       ],
       "type": "ModelReference"
@@ -14275,7 +14275,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14292,7 +14292,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14334,12 +14334,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Releasing_InspectionStation_2_Occupying_UnloadingStation_3",
+     "idShort": "Releasing_InspectionModule_2_Occupying_UnloadingModule_3",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14347,7 +14347,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_InspectionStation_2"
+        "value": "Releasing_InspectionModule_2"
        }
       ],
       "type": "ModelReference"
@@ -14356,7 +14356,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14364,7 +14364,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_UnloadingStation_3"
+        "value": "Occupying_UnloadingModule_3"
        }
       ],
       "type": "ModelReference"
@@ -14398,12 +14398,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Releasing_InspectionStation_Occupying_UnloadingStation_2",
+     "idShort": "Releasing_InspectionModule_Occupying_UnloadingModule_2",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14411,7 +14411,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_InspectionStation"
+        "value": "Releasing_InspectionModule"
        }
       ],
       "type": "ModelReference"
@@ -14420,7 +14420,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14428,7 +14428,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Occupying_UnloadingStation_2"
+        "value": "Occupying_UnloadingModule_2"
        }
       ],
       "type": "ModelReference"
@@ -14462,12 +14462,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Releasing_LoadingStation_Filling",
+     "idShort": "Releasing_LoadingModule_Filling",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14475,7 +14475,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_LoadingStation"
+        "value": "Releasing_LoadingModule"
        }
       ],
       "type": "ModelReference"
@@ -14484,7 +14484,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14526,12 +14526,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Releasing_StopperingStation_Inspection",
+     "idShort": "Releasing_StopperingModule_Inspection",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14539,7 +14539,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_StopperingStation"
+        "value": "Releasing_StopperingModule"
        }
       ],
       "type": "ModelReference"
@@ -14548,7 +14548,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14590,12 +14590,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Rejecting_2_Releasing_UnloadingStation_2",
+     "idShort": "Rejecting_2_Releasing_UnloadingModule_2",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14612,7 +14612,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14620,7 +14620,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_UnloadingStation_2"
+        "value": "Releasing_UnloadingModule_2"
        }
       ],
       "type": "ModelReference"
@@ -14654,12 +14654,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Rejecting_Releasing_UnloadingStation",
+     "idShort": "Rejecting_Releasing_UnloadingModule",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14676,7 +14676,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14684,7 +14684,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_UnloadingStation"
+        "value": "Releasing_UnloadingModule"
        }
       ],
       "type": "ModelReference"
@@ -14723,7 +14723,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14740,7 +14740,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14782,12 +14782,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Stoppering_Releasing_StopperingStation",
+     "idShort": "Stoppering_Releasing_StopperingModule",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14804,7 +14804,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14812,7 +14812,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_StopperingStation"
+        "value": "Releasing_StopperingModule"
        }
       ],
       "type": "ModelReference"
@@ -14846,12 +14846,12 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Unloading_Releasing_UnloadingStation_3",
+     "idShort": "Unloading_Releasing_UnloadingModule_3",
      "first": {
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14868,7 +14868,7 @@
       "keys": [
        {
         "type": "Submodel",
-        "value": "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS/submodels/ProcessStructure"
+        "value": "https://smartproductionlab.aau.dk/aas/Order0004Process/submodels/ProcessStructure"
        },
        {
         "type": "SubmodelElementCollection",
@@ -14876,7 +14876,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Releasing_UnloadingStation_3"
+        "value": "Releasing_UnloadingModule_3"
        }
       ],
       "type": "ModelReference"

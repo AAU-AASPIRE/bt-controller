@@ -74,7 +74,7 @@ The Call says what to send and how to read the answer (below); an outcome the mo
   <Predicate query="ASK {…Pre…}" bindings="unit={unit}"/>
   <Update update="…Start effects…" bindings="unit={unit}"/>
   <Skill capability='[{"type":"Submodel","value":"…/CapabilityDescription"},…]'
-         subjects='[{"id":"…FillingModuleAAS"},{"key":"unit"},{"id":"…FillVolume","value":2.0},…]'
+         subjects='[{"id":"…FillingModule"},{"key":"unit"},{"id":"…FillVolume","value":2.0},…]'
          call="<sha256>" parameters='{"InsertPosition":40.0}' results="a03_"
          outcomes='{"InTolerance":{"update":"…End effects…","awaits":["ASK {…observed effect…}"],
                     "bindings":"unit={unit};out_weight={a03_Weight};invocation={a03_invocation}"},"OutOfTolerance":{…}}'

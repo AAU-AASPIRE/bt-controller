@@ -70,7 +70,7 @@ namespace
     std::shared_ptr<const CallModel> fillingCall()
     {
         return resolveCapability(ch::fixture("filling_module.json"),
-                                 json::array({{{"type", "Submodel"}, {"value", "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/CapabilityDescription"}},
+                                 json::array({{{"type", "Submodel"}, {"value", "https://smartproductionlab.aau.dk/aas/FillingModule/submodels/CapabilityDescription"}},
                                               {{"type", "SubmodelElementCollection"}, {"value", "OfferedCapabilities"}},
                                               {{"type", "SubmodelElementCollection"}, {"value", "Filling"}}}))
             .call;

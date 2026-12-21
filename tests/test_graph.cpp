@@ -57,7 +57,7 @@ namespace
 TEST(Graph, ReadsAProcessStructureAsModplanDoes)
 {
     const auto graph = exec::graph::readGraph(load("process_structure.json"),
-                                              "https://smartproductionlab.aau.dk/aas/Order0004ProcessAAS");
+                                              "https://smartproductionlab.aau.dk/aas/Order0004Process");
     const auto expected = load("process_structure.reading.json");
     const auto found = reading(graph);
     for (const auto *key : {"aas", "name", "roles", "edges", "findings"})

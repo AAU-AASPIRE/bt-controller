@@ -17,7 +17,7 @@ using nlohmann::json;
 
 namespace
 {
-    const std::string STATION = "https://smartproductionlab.aau.dk/aas/FillingStation";
+    const std::string STATION = "https://smartproductionlab.aau.dk/aas/FillingModule";
 
     /// aas-model's Call of a station command (resource_template, stations/dispensing_station.py): the unit's uuid is
     /// sent as Uuid, and the command succeeded where State is SUCCESS.

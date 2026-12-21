@@ -12,7 +12,7 @@ using nlohmann::json;
 
 namespace
 {
-    const std::string AAS = "https://smartproductionlab.aau.dk/aas/FillingModuleAAS";
+    const std::string AAS = "https://smartproductionlab.aau.dk/aas/FillingModule";
     const std::string UNIT = "urn:uuid:7f3a9c2e-5b1d-4e8a-9f60-2d4c8b1a0e57";
     const std::string UNIT_UUID = "7f3a9c2e-5b1d-4e8a-9f60-2d4c8b1a0e57";
 

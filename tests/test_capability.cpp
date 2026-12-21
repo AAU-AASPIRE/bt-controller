@@ -10,7 +10,7 @@ using nlohmann::json;
 
 namespace
 {
-    const std::string AAS = "https://smartproductionlab.aau.dk/aas/FillingModuleAAS";
+    const std::string AAS = "https://smartproductionlab.aau.dk/aas/FillingModule";
 
     exec::SubmodelSource fixture() { return call_helpers::fixture("filling_module.json"); }
 
@@ -62,7 +62,7 @@ TEST(Capability, ResolvesFillingFromTheModulesAas)
     EXPECT_EQ(resolved.call_hash, exec::callHash(resolved.call->call));
     EXPECT_EQ(resolved.call_hash.size(), 64u);
     // what the planner pins in the tree (pddl-planner's execution.skill.call_hash, the same dump of the Call)
-    EXPECT_EQ(resolved.call_hash, "9c9a26b120bb28871d63b527f57594a144fc5ae5b5e10e7cbf2d251835ad2181");
+    EXPECT_EQ(resolved.call_hash, "96918cbfcc2a41045a2d135be1121ed6a7beb693b57b4e495ad7b73afb7e62a9");
 
     // the Call evaluates as aas-model's test expects
     const json rim = {{"https://smartproductionlab.aau.dk/semantics/RimHeight", 35.0}};

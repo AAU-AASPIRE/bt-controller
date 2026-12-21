@@ -71,8 +71,8 @@ TEST(Compile, WritesFloatsAsPythonDoes)
 
 TEST(Compile, ReadsWhatTheProcessIsFor)
 {
-    EXPECT_EQ(fixture().info.line, "https://smartproductionlab.aau.dk/aas/aauFillingLineAAS");
-    EXPECT_EQ(fixture().info.product, "https://smartproductionlab.aau.dk/aas/Vial2mLAAS");
+    EXPECT_EQ(fixture().info.line, "https://smartproductionlab.aau.dk/aas/AAUFillingLine");
+    EXPECT_EQ(fixture().info.product, "https://smartproductionlab.aau.dk/aas/Vial2mL");
     EXPECT_EQ(exec::compile::onLine(fixture().line, fixture().info.line).size(), fixture().line.shells().size());
 }
 
@@ -146,7 +146,7 @@ TEST(Compile, RefusesARoleNoInstanceFills)
 TEST(Compile, AdmitsAUnitIntoTheSupplyNestOfItsMaterial)
 {
     const auto &f = fixture();
-    EXPECT_EQ(exec::compile::supplyNest(f.line, f.reading, f.info.product), "https://smartproductionlab.aau.dk/aas/InputNestAAS");
+    EXPECT_EQ(exec::compile::supplyNest(f.line, f.reading, f.info.product), "https://smartproductionlab.aau.dk/aas/InputNest");
     auto reading = f.reading;                                 // the nest emptied: no unit can start
     for (auto &k : reading.knowledge)
         if (k.property == LAB + "Material")
@@ -160,14 +160,14 @@ TEST(Compile, ReleasesWhatAFailedTaskHoldsThroughTheReleasingsItsGraphPlanned)
     const auto &f = fixture();
     const auto compiled = exec::compile::compile(f.graph, f.line, f.reading, f.info.product);
     const std::string aas = "https://smartproductionlab.aau.dk/aas/";
-    const std::string shuttle = compiled.roles.at("PlanarTableShuttle"), station = aas + "StopperingStationAAS";
+    const std::string shuttle = compiled.roles.at("PlanarShuttle"), station = aas + "StopperingModule";
     const auto xml = exec::compile::releases(compiled, f.graph, {station, shuttle, "urn:planned:nothing"}, 4, 250);
     EXPECT_NE(xml.find("main_tree_to_execute=\"Release\""), std::string::npos);
     size_t leaves = 0;
     for (auto at = xml.find("ID=\"Leaf\""); at != std::string::npos; at = xml.find("ID=\"Leaf\"", at + 1))
         ++leaves;
     EXPECT_EQ(leaves, 2u) << "one per held resource its graph releases, once though its branches release it thrice\n" << xml;
-    EXPECT_NE(xml.find("Release StopperingStationAAS"), std::string::npos);
+    EXPECT_NE(xml.find("Release StopperingModule"), std::string::npos);
     EXPECT_NE(xml.find("num_attempts=\"4\""), std::string::npos);
     EXPECT_NE(xml.find("msec=\"250\""), std::string::npos);
     EXPECT_NE(xml.find("<Parallel"), std::string::npos) << "each resource released on its own, at once";

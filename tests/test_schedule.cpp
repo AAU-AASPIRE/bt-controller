@@ -11,7 +11,7 @@ using namespace schedule;
 
 namespace
 {
-    const std::string SHUTTLE = "PlanarShuttle", FILLER = "FillingModule", UNLOADER = "UnloadingStation";
+    const std::string SHUTTLE = "PlanarShuttle", FILLER = "FillingModule", UNLOADER = "UnloadingModule";
     const Time ONE_UNIT = 100 + 4000 + 100 + 20000 + 100 + 4000 + 100 + 5000 + 100;
 
     Process vial(std::vector<Precedes> extra = {}, std::map<std::string, std::map<std::string, Time>> durations = {},
@@ -153,7 +153,7 @@ TEST(Schedule, ARoleWithNoInstanceIsReportedBeforeSolving)
 {
     auto s = solve(problem(line(3, 1, 0), vial(), units(1)));
     EXPECT_EQ(s.status, "infeasible");
-    EXPECT_EQ(s.conflicts, (std::vector<std::string>{"vial: no instance for role unloader (UnloadingStation)"}));
+    EXPECT_EQ(s.conflicts, (std::vector<std::string>{"vial: no instance for role unloader (UnloadingModule)"}));
 }
 
 TEST(Schedule, ADeadlineThatCannotHoldIsNamed)
