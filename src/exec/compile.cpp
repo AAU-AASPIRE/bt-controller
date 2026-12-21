@@ -1075,8 +1075,105 @@ namespace exec::compile
         return fitting.front();
     }
 
+    namespace
+    {
+        // The PackML commands as capabilities (vocabulary 0.29, 0.30), what a takeout may run before ToMaintenance where
+        // the device offers one whose End is a state ToMaintenance takes (none offers Stopping yet: a plan would use it).
+        const std::set<std::string> COMMANDS = {LAB + "Clearing", LAB + "Resetting", LAB + "Starting", LAB + "Stopping"};
+        const std::string TO_MAINTENANCE = LAB + "ToMaintenance", PACKML_STATE = LAB + "PackMLState";
+
+        void literals(const std::vector<Term> &terms, const std::string &property, std::set<std::string> &out)
+        {
+            for (const auto &t : terms)
+            {
+                literals(t.terms, property, out);
+                if (t.property == property && t.operand.kind == reading::Operand::Kind::Literal && t.operand.value.is_string())
+                    out.insert(t.operand.value.get<std::string>());
+            }
+        }
+
+        /// A capability's subjects bound for a takeout: itself, the task, the unit; nullopt where it needs another
+        /// resource (a shuttle's Reset needs its table), which a takeout does not plan.
+        std::optional<std::map<int, std::string>> takeoutBound(const Capability &c)
+        {
+            std::map<int, std::string> bound;
+            for (size_t s = 0; s < c.subjects.size(); ++s)
+            {
+                const auto &subject = c.subjects[s];
+                if (subject.kind == Subject::Kind::Fixed)
+                    bound[s] = subject.target;
+                else if (subject.kind == Subject::Kind::Requirement)
+                    continue;
+                else if (subject.target == TASK)
+                    bound[s] = TASK_KEY;
+                else if (subject.target.size() >= 7 && subject.target.compare(subject.target.size() - 7, 7, "Product") == 0)
+                    bound[s] = UNIT_KEY;
+                else
+                    return std::nullopt;
+            }
+            return bound;
+        }
+    }
+
+    std::string takeouts(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &held)
+    {
+        TreeCompiler compiler(line, reading, "", {});
+        size_t index = 0;
+        const auto leaf = [&](const Capability &c, const std::map<int, std::string> &bound, const std::string &indent)
+        {
+            Step step{word(c.path.substr(c.path.rfind('/') + 1)), &c, bound, std::nullopt, {}, ""};
+            auto attrib = compiler.action(step, index);
+            attrib["outcome"] = "{takeout_outcome_" + two(index) + "}";
+            attrib["error"] = "{takeout_error_" + two(index) + "}";
+            ++index;
+            return element("SubTree", attrib, indent);
+        };
+        std::string inner;
+        for (const auto &resource : held)
+        {
+            const Capability *to_maintenance = nullptr;
+            std::vector<const Capability *> commands;
+            for (const auto &c : reading.capabilities)
+                if (c.aas == resource)
+                {
+                    if (c.meaning == TO_MAINTENANCE)
+                        to_maintenance = &c;
+                    else if (COMMANDS.count(c.meaning))
+                        commands.push_back(&c);
+                }
+            const auto bound = to_maintenance ? takeoutBound(*to_maintenance) : std::nullopt;
+            if (!bound)
+                continue;
+            // ToMaintenance where its Pre holds; else first one command whose End gives a state its Pre takes.
+            std::set<std::string> taken;
+            literals(to_maintenance->pre, PACKML_STATE, taken);
+            std::string ways = leaf(*to_maintenance, *bound, "            ");
+            std::sort(commands.begin(), commands.end(), [](const auto *a, const auto *b) { return a->path < b->path; });
+            for (const auto *c : commands)
+            {
+                std::set<std::string> leads;
+                literals(c->end, PACKML_STATE, leads);
+                const auto command_bound = takeoutBound(*c);
+                if (!command_bound || std::none_of(leads.begin(), leads.end(), [&](const auto &s) { return taken.count(s); }))
+                    continue;
+                ways += element("Sequence", {{"name", "After " + word(c->path.substr(c->path.rfind('/') + 1))}}, "            ",
+                                leaf(*c, *command_bound, "              ") + leaf(*to_maintenance, *bound, "              "));
+            }
+            const auto name = resource.substr(resource.rfind('/') + 1);
+            const auto serves = element("Predicate", {{"name", "Still serves the failed task"},
+                                                      {"query", "ASK { GRAPH <" + STATE + "> { <" + resource + "> <" + OCCUPIED_BY +
+                                                                    "> $task } }"},
+                                                      {"bindings", std::string("task=") + TASK_KEY}, {"check", "Pre"}},
+                                        "          ");
+            inner += element("ForceSuccess", {{"name", "Take " + name + " out of production"}}, "      ",
+                             element("Sequence", {}, "        ",
+                                     serves + element("Fallback", {{"name", "Into Maintenance"}}, "          ", ways)));
+        }
+        return inner;
+    }
+
     std::string releases(const Compiled &compiled, const graph::Graph &graph, const std::vector<std::string> &held,
-                         int attempts, int pause_ms)
+                         int attempts, int pause_ms, const std::string &takeout)
     {
         std::string inner;
         std::set<std::string> done;
@@ -1102,12 +1199,19 @@ namespace exec::compile
                              element("RetryUntilSuccessful", {{"name", "Tried again"}, {"num_attempts", std::to_string(attempts)}},
                                      "        ", attempt));
         }
-        if (inner.empty())
+        if (inner.empty() && takeout.empty())
             return "";
+        // What the planned Releasings leave held (the shuttle the vial is on): taken out of production by the failed task
+        // itself, the only one the device takes its commands from, and still held by it until the recovery (D64 (7)).
+        std::string body;
+        if (!inner.empty())
+            body += element("Parallel", {{"name", "Release what the failed task holds"}, {"success_count", "-1"},
+                                         {"failure_count", "1"}}, "    ", inner);
+        if (!takeout.empty())
+            body += element("Parallel", {{"name", "Take what it still holds out of production"}, {"success_count", "-1"},
+                                         {"failure_count", "1"}}, "    ", takeout);
         return "<root BTCPP_format=\"4\" main_tree_to_execute=\"Release\">\n  <BehaviorTree ID=\"Release\">\n" +
-               element("Parallel", {{"name", "Release what the failed task holds"}, {"success_count", "-1"},
-                                    {"failure_count", "1"}}, "    ", inner) +
-               "  </BehaviorTree>\n</root>\n";
+               element("Sequence", {{"name", "After the failure"}}, "    ", body) + "  </BehaviorTree>\n</root>\n";
     }
 
     std::map<std::string, std::vector<std::string>> eligibleInstances(const graph::Graph &graph, const reading::Environment &line,

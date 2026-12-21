@@ -236,8 +236,8 @@ void BehaviorTreeController::Starting()
         }
     };
     // Release on failure (spec 17.4, D62): what the failed task still holds, from the store, released by a tree built
-    // now; what the model does not let go (the shuttle the vial is still on) stays held by the task until an operator
-    // releases it.
+    // now; what the model does not let go in production (the shuttle the vial is still on) the task takes out of
+    // production (ToMaintenance, D64 (7)) and holds until an operator or the recovery releases it.
     const auto heldBy = [this](const std::string &task)
     {
         std::vector<std::string> held;
@@ -272,7 +272,8 @@ void BehaviorTreeController::Starting()
             if (auto it = schedule_->assignments.find(unit.task); it != schedule_->assignments.end())
                 assigned = it->second;
         const auto compiled = exec::compile::compile(process.graph, process.line, process.reading, process.product, assigned);
-        const auto xml = exec::compile::releases(compiled, process.graph, held);
+        const auto takeout = exec::compile::takeouts(process.line, process.reading, held);
+        const auto xml = exec::compile::releases(compiled, process.graph, held, 6, 5000, takeout);
         if (xml.empty())
             return std::nullopt;
         auto tree = bt_factory_->createTreeFromText(xml, std::move(blackboard));

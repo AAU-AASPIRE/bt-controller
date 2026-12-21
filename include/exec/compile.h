@@ -79,7 +79,15 @@ namespace exec::compile
     /// failed task until an operator releases it. A resource the graph plans no Releasing for is left out. Empty where
     /// nothing is left to release.
     std::string releases(const Compiled &compiled, const graph::Graph &graph, const std::vector<std::string> &held,
-                         int attempts = 6, int pause_ms = 5000);
+                         int attempts = 6, int pause_ms = 5000, const std::string &takeout = "");
+
+    /// D64 (7): what a failed task still holds after its Releasings, taken out of production by the task (the device
+    /// takes commands only from its occupant): for each of `held` that offers ToMaintenance, if it still serves the
+    /// task, its ToMaintenance where the Pre holds, else one of its PackML commands whose End gives a state that Pre takes
+    /// and then ToMaintenance. Each from the model's capability, compiled as a leaf. The task keeps holding it: its
+    /// Releasing needs the unit gone, which the recovery sees to. The fragment for `releases`' `takeout`; empty where none
+    /// of `held` offers ToMaintenance.
+    std::string takeouts(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &held);
 
     /// Each role of `graph` -> the line's instances that may fill it: of its type (or its Only), offering every
     /// capability its leaves require. What the scheduler chooses among (step 8).

@@ -51,7 +51,8 @@ namespace exec::reading
         // itself as Occupy and Release are, which a free device takes from anyone.
         const std::set<std::string> MODULE_COMMANDS = {
             std::string(LAB) + "Clearing", std::string(LAB) + "Resetting", std::string(LAB) + "Starting",
-            std::string(LAB) + "ChangingMode", std::string(LAB) + "ToMaintenance", std::string(LAB) + "ToProduction"};
+            std::string(LAB) + "Stopping", std::string(LAB) + "ChangingMode", std::string(LAB) + "ToMaintenance",
+            std::string(LAB) + "ToProduction"};
         const std::string TASK = std::string(LAB) + "Task";
         const std::string OCCUPIED_BY = std::string(LAB) + "OccupiedBy";
         // modplan's _product_types: the type AASs of Product and the kinds below it (aas-model's types, D39)

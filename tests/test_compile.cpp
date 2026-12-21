@@ -155,6 +155,78 @@ TEST(Compile, AdmitsAUnitIntoTheSupplyNestOfItsMaterial)
     EXPECT_THROW(exec::compile::supplyNest(f.line, reading, f.info.product), exec::compile::Refused);
 }
 
+namespace
+{
+    exec::reading::Term stateIs(const std::string &property, const std::string &value)
+    {
+        exec::reading::Term t;
+        t.kind = exec::reading::Term::Kind::Condition;
+        t.property = property;
+        t.subject = 0;
+        t.op = "eq";
+        t.operand.kind = exec::reading::Operand::Kind::Literal;
+        t.operand.type = "iri";
+        t.operand.value = value;
+        return t;
+    }
+
+    /// A PackML command's capability on `aas`, at the path of a container it has (`at`: the compiler reads its element).
+    exec::reading::Capability command(const std::string &aas, const std::string &at, const std::string &name,
+                                      std::vector<std::string> from, const std::string &property, const std::string &to)
+    {
+        exec::reading::Capability c;
+        c.aas = aas;
+        c.path = at;
+        c.meaning = LAB + name;
+        c.subjects = {{exec::reading::Subject::Kind::Fixed, "This shuttle", aas},
+                      {exec::reading::Subject::Kind::Runtime, "Task it is done for", LAB + "Task"}};
+        exec::reading::Term any;
+        any.kind = exec::reading::Term::Kind::Or;
+        for (const auto &state : from)
+            any.terms.push_back(stateIs(LAB + "PackMLState", LAB + "PackML" + state));
+        c.pre = {any};
+        auto end = stateIs(property, to);
+        end.kind = exec::reading::Term::Kind::Effect;
+        end.op = "assign";
+        c.end = {end};
+        return c;
+    }
+}
+
+TEST(Compile, TakesWhatAFailedTaskStillHoldsOutOfProductionByItsOwnCommands)
+{
+    // D64 (7): a resource the failed task still holds, put into Maintenance by that task, from the model's capabilities.
+    const auto &f = fixture();
+    const auto compiled = exec::compile::compile(f.graph, f.line, f.reading, f.info.product);
+    const std::string shuttle = compiled.roles.at("PlanarShuttle");
+    EXPECT_EQ(exec::compile::takeouts(f.line, f.reading, {shuttle}), "") << "a resource without ToMaintenance is left";
+    auto reading = f.reading;
+    std::map<std::string, std::string> at;                    // the shuttle's containers, by their meaning's name
+    for (const auto &c : f.reading.capabilities)
+        if (c.aas == shuttle)
+            at[c.meaning.substr(c.meaning.rfind('/') + 1)] = c.path;
+    ASSERT_TRUE(at.count("Occupying") && at.count("Releasing") && at.count("Transporting")) << at.size();
+    reading.capabilities.push_back(command(shuttle, at["Occupying"], "ToMaintenance", {"Stopped", "Idle", "Aborted"},
+                                           LAB + "UnitMode", LAB + "MaintenanceMode"));
+    reading.capabilities.push_back(command(shuttle, at["Releasing"], "Clearing", {"Aborted"}, LAB + "PackMLState",
+                                           LAB + "PackMLStopped"));
+    reading.capabilities.push_back(command(shuttle, at["Transporting"], "Starting", {"Idle"}, LAB + "PackMLState",
+                                           LAB + "PackMLExecute"));
+    const auto fragment = exec::compile::takeouts(f.line, reading, {shuttle});
+    EXPECT_NE(fragment.find("Still serves the failed task"), std::string::npos) << fragment;
+    EXPECT_NE(fragment.find("Into Maintenance"), std::string::npos);
+    const auto after = fragment.find("name=\"After ");
+    EXPECT_NE(after, std::string::npos) << "Clear leads to Stopped, which ToMaintenance takes\n" << fragment;
+    EXPECT_EQ(fragment.find("name=\"After ", after + 1), std::string::npos) << "Start leads to Execute, which it does not";
+    size_t leaves = 0;
+    for (auto i = fragment.find("ID=\"Leaf\""); i != std::string::npos; i = fragment.find("ID=\"Leaf\"", i + 1))
+        ++leaves;
+    EXPECT_EQ(leaves, 3u) << "ToMaintenance; Clear, then ToMaintenance; no Releasing: the task holds it until the recovery";
+    const auto xml = exec::compile::releases(compiled, f.graph, {shuttle}, 4, 250, fragment);
+    EXPECT_LT(xml.find("Release what the failed task holds"), xml.find("Take what it still holds out of production"))
+        << "the planned Releasings first\n" << xml;
+}
+
 TEST(Compile, ReleasesWhatAFailedTaskHoldsThroughTheReleasingsItsGraphPlanned)
 {
     // Release on failure (spec 17.4, D62): built when a unit fails, from what the store shows its task holding.
