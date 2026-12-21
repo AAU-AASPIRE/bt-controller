@@ -107,16 +107,23 @@ namespace trace
 
     // ── Sinks ────────────────────────────────────────────────────────
 
-    void MemorySink::write(Point point)
+    void MemorySink::write(Point point, const std::string &bucket)
     {
         std::lock_guard<std::mutex> lock(mutex_);
         points_.push_back(std::move(point));
+        buckets_.push_back(bucket);
     }
 
     std::vector<Point> MemorySink::points() const
     {
         std::lock_guard<std::mutex> lock(mutex_);
         return points_;
+    }
+
+    std::vector<std::string> MemorySink::buckets() const
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        return buckets_;
     }
 
     InfluxSink::InfluxSink(InfluxOptions options) : options_(std::move(options))
@@ -135,7 +142,7 @@ namespace trace
             thread_.join();
     }
 
-    void InfluxSink::write(Point point)
+    void InfluxSink::write(Point point, const std::string &bucket)
     {
         {
             std::lock_guard<std::mutex> lock(mutex_);
@@ -144,7 +151,7 @@ namespace trace
                 queue_.pop_front();
                 ++dropped_;
             }
-            queue_.push_back(std::move(point));
+            queue_.emplace_back(std::move(point), bucket.empty() ? options_.bucket : bucket);
             if (queue_.size() < options_.batch)
                 return;
         }
@@ -178,13 +185,17 @@ namespace trace
             const bool last = stopping_;
             while (!queue_.empty())
             {
+                // one request per bucket: a batch ends where the bucket changes
                 std::string body;
+                const std::string bucket = queue_.front().second;
                 std::size_t n = 0;
                 for (; n < options_.batch && n < queue_.size(); ++n)
                 {
+                    if (queue_[n].second != bucket)
+                        break;
                     try
                     {
-                        body += lineProtocol(queue_[n]) + '\n';
+                        body += lineProtocol(queue_[n].first) + '\n';
                     }
                     catch (const std::exception &e)
                     {
@@ -193,11 +204,11 @@ namespace trace
                 }
                 busy_ = true;
                 lock.unlock();
-                bool sent = body.empty() || send(body);
+                bool sent = body.empty() || send(body, bucket);
                 for (int attempt = 1; !sent && !last && attempt < options_.max_attempts; ++attempt)
                 {
                     std::this_thread::sleep_for(options_.retry_pause * attempt);
-                    sent = send(body);
+                    sent = send(body, bucket);
                 }
                 lock.lock();
                 busy_ = false;
@@ -217,10 +228,10 @@ namespace trace
         }
     }
 
-    bool InfluxSink::send(const std::string &body)
+    bool InfluxSink::send(const std::string &body, const std::string &bucket)
     {
         const std::string url = options_.url + "/api/v2/write?org=" + urlEncode(options_.org) +
-                                "&bucket=" + urlEncode(options_.bucket) + "&precision=ns";
+                                "&bucket=" + urlEncode(bucket) + "&precision=ns";
         const auto response = http::request("POST", url, body,
                                             {"Authorization: Token " + options_.token,
                                              "Content-Type: text/plain; charset=utf-8"},
@@ -257,7 +268,103 @@ namespace trace
         point.tags.emplace("task_kind", r.task_kind);
         point.tags.emplace("controller", r.controller);
         point.tags.emplace("batch", r.batch);
-        sink_->write(std::move(point));
+        std::string bucket;
+        if (const auto declared = r.series.find(point.measurement); declared != r.series.end())
+        {
+            const auto &series = declared->second;
+            bucket = series.bucket;
+            if (!series.measurement.empty())
+                point.measurement = series.measurement;
+            for (const auto &[key, value] : series.tags)
+                point.tags.insert_or_assign(key, value);
+        }
+        sink_->write(std::move(point), bucket);
+    }
+
+    nlohmann::json Tracer::status() const
+    {
+        if (!sink_)
+            return nlohmann::json::object();
+        auto out = sink_->status();
+        const auto r = run();
+        if (!r.series.empty())
+        {
+            auto &declared = out["declared"] = nlohmann::json::object();
+            for (const auto &[record, series] : r.series)
+                declared[record] = {{"bucket", series.bucket}, {"measurement", series.measurement}, {"tags", series.tags}};
+        }
+        return out;
+    }
+
+    // ── The order's declaration ──────────────────────────────────────
+
+    namespace
+    {
+        const nlohmann::json *child(const nlohmann::json &element, const std::string &id_short)
+        {
+            const auto *list = element.contains("submodelElements") ? &element["submodelElements"]
+                                                                     : element.contains("value") ? &element["value"] : nullptr;
+            if (!list || !list->is_array())
+                return nullptr;
+            for (const auto &e : *list)
+                if (e.is_object() && e.value("idShort", "") == id_short)
+                    return &e;
+            return nullptr;
+        }
+
+        const nlohmann::json *at(const nlohmann::json &element, std::initializer_list<const char *> path)
+        {
+            const nlohmann::json *here = &element;
+            for (const char *id_short : path)
+                if (!(here = child(*here, id_short)))
+                    return nullptr;
+            return here;
+        }
+
+        std::string text(const nlohmann::json *property)
+        {
+            return property && property->contains("value") && (*property)["value"].is_string()
+                       ? (*property)["value"].get<std::string>() : "";
+        }
+    }
+
+    std::map<std::string, Series> declaredSeries(const nlohmann::json &variables)
+    {
+        static const std::map<std::string, std::string> RECORDS = {
+            {"Tasks", "exec_task"}, {"Nodes", "exec_node"}, {"Steps", "exec_step"},
+            {"Checks", "exec_check"}, {"Solves", "exec_solve"}, {"Planned", "exec_planned"}};
+        std::map<std::string, Series> out;
+        try
+        {
+            const auto *log = at(variables, {"Log"});
+            if (!log)
+                return out;
+            for (const auto &[id_short, record] : RECORDS)
+            {
+                const auto *series = child(*log, id_short);
+                const auto *segments = series ? at(*series, {"Segments"}) : nullptr;
+                // the first segment with a target (the LinkedSegment Live) is where rows go
+                const nlohmann::json *target = nullptr;
+                if (segments && segments->contains("value") && (*segments)["value"].is_array())
+                    for (const auto &segment : (*segments)["value"])
+                        if ((target = child(segment, "InfluxDb2Target")))
+                            break;
+                if (!target)
+                    continue;
+                Series s;
+                s.bucket = text(child(*target, "Bucket"));
+                s.measurement = text(child(*target, "Measurement"));
+                if (const auto *tags = child(*target, "Tags"); tags && tags->contains("value") && (*tags)["value"].is_array())
+                    for (const auto &tag : (*tags)["value"])
+                        if (tag.is_object() && !tag.value("idShort", "").empty())
+                            s.tags[tag["idShort"].get<std::string>()] = text(&tag);
+                out[record] = std::move(s);
+            }
+        }
+        catch (const std::exception &)
+        {
+        }
+        return out;
     }
 
     // ── Evidence ─────────────────────────────────────────────────────

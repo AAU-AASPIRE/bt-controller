@@ -42,8 +42,9 @@ namespace trace
     {
     public:
         virtual ~Sink() = default;
-        /// Never blocks on the network and never throws.
-        virtual void write(Point point) = 0;
+        /// Never blocks on the network and never throws. bucket: where it goes, empty for the sink's own.
+        virtual void write(Point point, const std::string &bucket) = 0;
+        void write(Point point) { write(std::move(point), {}); }
         /// What the sink did, for /health.
         virtual nlohmann::json status() const { return nlohmann::json::object(); }
     };
@@ -52,12 +53,16 @@ namespace trace
     class MemorySink : public Sink
     {
     public:
-        void write(Point point) override;
+        using Sink::write;
+        void write(Point point, const std::string &bucket) override;
         std::vector<Point> points() const;
+        /// The bucket of each point, empty for the sink's own.
+        std::vector<std::string> buckets() const;
 
     private:
         mutable std::mutex mutex_;
         std::vector<Point> points_;
+        std::vector<std::string> buckets_;
     };
 
     struct InfluxOptions
@@ -84,7 +89,8 @@ namespace trace
         InfluxSink(const InfluxSink &) = delete;
         InfluxSink &operator=(const InfluxSink &) = delete;
 
-        void write(Point point) override;
+        using Sink::write;
+        void write(Point point, const std::string &bucket) override;
         nlohmann::json status() const override;
         /// Block until the queue is empty or the deadline passes; true if it emptied.
         bool flush(std::chrono::milliseconds deadline);
@@ -93,7 +99,7 @@ namespace trace
         InfluxOptions options_;
         mutable std::mutex mutex_;
         std::condition_variable wake_, drained_;
-        std::deque<Point> queue_;
+        std::deque<std::pair<Point, std::string>> queue_; // each point with its bucket
         bool stopping_ = false;
         bool busy_ = false;
         std::size_t written_ = 0, dropped_ = 0, failed_batches_ = 0;
@@ -101,8 +107,21 @@ namespace trace
         std::thread thread_;
 
         void run();
-        bool send(const std::string &body);
+        bool send(const std::string &body, const std::string &bucket);
     };
+
+    /// Where one record kind's rows go, as an Order AAS declares it (spec 17.10): its LinkedSegment's InfluxDb2Target.
+    struct Series
+    {
+        std::string bucket;                      // empty: the sink's
+        std::string measurement;                 // empty: the record's own (exec_node)
+        std::map<std::string, std::string> tags; // fixed tags: batch, the order's AAS id
+    };
+
+    /// The series an Order AAS's Variables submodel declares in its Log (spec 17.10, aas-model's execution_trace), by the
+    /// record's measurement (exec_task, exec_node, exec_step, exec_check, exec_solve, exec_planned). Only where the rows
+    /// go is read: the columns are the spec's. A series not declared, or not readable, is left out. Never throws.
+    std::map<std::string, Series> declaredSeries(const nlohmann::json &variables);
 
     /// The tags every point of a run carries.
     struct RunInfo
@@ -112,6 +131,7 @@ namespace trace
         std::string task_kind;  // ISA-95's operation type: production, maintenance, quality, inventory
         std::string controller; // the writer, bt:<id>
         std::string batch;      // the Batch AAS id, when the run names one
+        std::map<std::string, Series> series; // where the order declares its rows go, by record measurement
     };
 
     /// What the instances of a run share: the sink and the run's tags.
@@ -124,7 +144,8 @@ namespace trace
         RunInfo run() const;
         /// A point with the run's tags added; dropped when there is no sink.
         void write(Point point) const;
-        nlohmann::json status() const { return sink_ ? sink_->status() : nlohmann::json::object(); }
+        /// The sink's status, with the series the run's order declares.
+        nlohmann::json status() const;
 
     private:
         std::shared_ptr<Sink> sink_;

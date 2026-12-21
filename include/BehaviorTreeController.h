@@ -116,6 +116,8 @@ private:
     };
     std::optional<PendingSolve> pending_solve_;
     void recordSchedule();
+    /// Where the order declares its trace goes (its Variables/Log, spec 17.10); empty without an order or a declaration.
+    std::map<std::string, trace::Series> orderSeries(const std::string &order_aas_id);
     std::map<std::string, std::string> unit_xml_;  // task -> its tree, compiled with its instances by the schedule
     /// The batch's schedule: its tasks named, the scheduler's problem solved, each task's tree compiled with the
     /// instances it assigns and `options` given the tasks and the schedule's N. False, and nothing changed, where there

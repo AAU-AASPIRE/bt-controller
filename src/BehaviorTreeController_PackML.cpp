@@ -207,7 +207,7 @@ void BehaviorTreeController::Starting()
         batch_->turns().set(exec::scheduling::turns(*schedule_));
     metrics_.begin("", pid, app_params_.controller_id, options);
     task_traces_.clear();
-    tracer_->setRun({pid, metrics_.runId(), task_kind, nodes_->writer, batch_id});
+    tracer_->setRun({pid, metrics_.runId(), task_kind, nodes_->writer, batch_id, orderSeries(batch_id)});
     recordSchedule();
     batch_->on_admitted = [this, pid](const bt_run::UnitRecord &unit, BT::Tree &tree)
     {

@@ -194,6 +194,33 @@ void BehaviorTreeController::recordSchedule()
     pending_solve_.reset();
 }
 
+std::map<std::string, trace::Series> BehaviorTreeController::orderSeries(const std::string &order_aas_id)
+{
+    if (order_aas_id.empty() || !aas_client_ || !tracer_ || !tracer_->enabled())
+        return {};
+    try
+    {
+        const auto shell = aas_client_->fetchShell(order_aas_id);
+        for (const auto &ref : shell.value("submodels", nlohmann::json::array()))
+        {
+            const auto &keys = ref.value("keys", nlohmann::json::array());
+            if (keys.empty())
+                continue;
+            const auto id = keys.back().value("value", "");
+            if (id.size() < 10 || id.compare(id.size() - 10, 10, "/Variables") != 0)
+                continue;
+            auto series = trace::declaredSeries(aas_client_->fetchSubmodel(id));
+            std::cout << "The order " << order_aas_id << " declares " << series.size() << " trace series" << std::endl;
+            return series;
+        }
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "Cannot read the trace " << order_aas_id << " declares: " << e.what() << std::endl;
+    }
+    return {};
+}
+
 bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
 {
     try

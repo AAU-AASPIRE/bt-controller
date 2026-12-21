@@ -6,6 +6,7 @@
 #include <httplib.h>
 
 #include <atomic>
+#include <fstream>
 #include <mutex>
 #include <thread>
 
@@ -189,6 +190,37 @@ TEST(Influx, WritesBatchesAndRetriesAFailedOne)
     EXPECT_EQ(auth, "Token secret");
 }
 
+TEST(Influx, APointGoesToItsOwnBucket)
+{
+    httplib::Server server;
+    std::mutex mutex;
+    std::vector<std::string> buckets;
+    server.Post("/api/v2/write", [&](const httplib::Request &req, httplib::Response &res)
+                {
+        std::lock_guard<std::mutex> lock(mutex);
+        buckets.push_back(req.get_param_value("bucket") + ":" + std::to_string(std::count(req.body.begin(), req.body.end(), '\n')));
+        res.status = 204; });
+    const int port = server.bind_to_any_port("127.0.0.1");
+    std::thread thread([&] { server.listen_after_bind(); });
+    server.wait_until_ready();
+    {
+        InfluxOptions options;
+        options.url = "http://127.0.0.1:" + std::to_string(port);
+        options.bucket = "execution";
+        options.flush_interval = std::chrono::milliseconds(20);
+        InfluxSink sink(options);
+        const Point a{"exec_node", {}, {{"n", 1LL}}, at(1)};
+        sink.write(a);
+        sink.write(a, "orders");
+        sink.write(a);
+        ASSERT_TRUE(sink.flush(std::chrono::seconds(5)));
+    }
+    server.stop();
+    thread.join();
+    std::lock_guard<std::mutex> lock(mutex);
+    EXPECT_EQ(buckets, (std::vector<std::string>{"execution:1", "orders:1", "execution:1"}));
+}
+
 TEST(Influx, ABatchThatCannotBeWrittenIsAGapNotAJam)
 {
     InfluxOptions options;
@@ -231,4 +263,46 @@ TEST(Evidence, ReadsTheSubjectsStateWithProvenance)
     EXPECT_NE(store.query.find("GRAPH <urn:state/provenance>"), std::string::npos);
     // no IRI bound: nothing to read
     EXPECT_TRUE(collectEvidence(store, "urn:state", {{"w", state::Term::literal(1.0)}}).empty());
+}
+
+// ── Where an order's trace goes (spec 17.10: the Order AAS's Variables/Log) ──
+
+TEST(Declared, TheOrderSaysWhereEachRecordsRowsGo)
+{
+    std::ifstream in(std::string(FIXTURES_DIR) + "/order_variables.json"); // aas-model's example order
+    ASSERT_TRUE(in.good());
+    const auto series = trace::declaredSeries(nlohmann::json::parse(in));
+    ASSERT_EQ(series.size(), 6u);
+    const auto &nodes = series.at("exec_node");
+    EXPECT_EQ(nodes.bucket, "execution");
+    EXPECT_EQ(nodes.measurement, "exec_node");
+    EXPECT_EQ(nodes.tags.at("batch"), "https://smartproductionlab.aau.dk/aas/Vial2mLOrder");
+    EXPECT_EQ(series.at("exec_planned").measurement, "exec_planned");
+}
+
+TEST(Declared, NothingDeclaredOrNothingReadableIsLeftToTheConfiguration)
+{
+    EXPECT_TRUE(trace::declaredSeries(nlohmann::json::object()).empty());
+    EXPECT_TRUE(trace::declaredSeries(nlohmann::json::parse(R"({"submodelElements": [{"idShort": "Log", "value": 3}]})")).empty());
+}
+
+TEST(Declared, ARunWritesWhereItsOrderSays)
+{
+    auto sink = std::make_shared<trace::MemorySink>();
+    trace::Tracer tracer(sink);
+    trace::RunInfo run{"urn:process", "run-1", "production", "bt:test", "urn:order"};
+    run.series["exec_node"] = {"orders", "order_nodes", {{"batch", "https://lab/aas/Order0001"}, {"line", "A"}}};
+    tracer.setRun(run);
+    tracer.write({"exec_node", {{"task", "t"}}, {{"status", std::string("running")}}, trace::Clock::now()});
+    tracer.write({"exec_task", {{"task", "t"}}, {{"status", std::string("running")}}, trace::Clock::now()});
+    const auto points = sink->points();
+    ASSERT_EQ(points.size(), 2u);
+    EXPECT_EQ(points[0].measurement, "order_nodes");
+    EXPECT_EQ(sink->buckets()[0], "orders");
+    EXPECT_EQ(points[0].tags.at("batch"), "https://lab/aas/Order0001"); // the declaration's tag wins
+    EXPECT_EQ(points[0].tags.at("line"), "A");
+    EXPECT_EQ(points[1].measurement, "exec_task"); // not declared: as configured
+    EXPECT_TRUE(sink->buckets()[1].empty());
+    EXPECT_EQ(points[1].tags.at("batch"), "urn:order");
+    EXPECT_TRUE(tracer.status().contains("declared"));
 }

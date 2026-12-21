@@ -1,0 +1,3561 @@
+{
+ "description": [
+  {
+   "language": "en",
+   "text": "An asset's runtime data: time series of its state, measurements and logs, and its state as the knowledge graph keeps it."
+  }
+ ],
+ "id": "https://smartproductionlab.aau.dk/aas/Vial2mLOrder/submodels/Variables",
+ "idShort": "Variables",
+ "modelType": "Submodel",
+ "semanticId": {
+  "keys": [
+   {
+    "type": "GlobalReference",
+    "value": "https://smartproductionlab.aau.dk/submodels/Variables/1/0"
+   }
+  ],
+  "type": "ExternalReference"
+ },
+ "submodelElements": [
+  {
+   "idShort": "Log",
+   "modelType": "SubmodelElementCollection",
+   "semanticId": {
+    "keys": [
+     {
+      "type": "GlobalReference",
+      "value": "https://smartproductionlab.aau.dk/variables/Log/1/0"
+     }
+    ],
+    "type": "ExternalReference"
+   },
+   "value": [
+    {
+     "idShort": "Tasks",
+     "modelType": "SubmodelElementCollection",
+     "semanticId": {
+      "keys": [
+       {
+        "type": "GlobalReference",
+        "value": "https://smartproductionlab.aau.dk/variables/TimeSeries/1/0"
+       }
+      ],
+      "type": "ExternalReference"
+     },
+     "supplementalSemanticIds": [
+      {
+       "keys": [
+        {
+         "type": "GlobalReference",
+         "value": "https://admin-shell.io/idta/TimeSeries/1/1"
+        }
+       ],
+       "type": "ExternalReference"
+      }
+     ],
+     "value": [
+      {
+       "idShort": "Metadata",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://admin-shell.io/idta/TimeSeries/Metadata/1/1"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "value": [
+        {
+         "idShort": "Name",
+         "modelType": "MultiLanguageProperty",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Metadata/Name/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "language": "en",
+           "text": "Tasks"
+          }
+         ]
+        },
+        {
+         "idShort": "Record",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Record/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "Time",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/UtcTime/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:dateTime"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The task's IRI (D50)"
+            }
+           ],
+           "idShort": "task",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The Process AAS the task runs"
+            }
+           ],
+           "idShort": "process",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The executor's run (a batch started once)"
+            }
+           ],
+           "idShort": "run",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "ISA-95's operation type: production, maintenance, quality, inventory"
+            }
+           ],
+           "idShort": "task_kind",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The executor that wrote the row (bt:<id>)"
+            }
+           ],
+           "idShort": "controller",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The span's id"
+            }
+           ],
+           "idShort": "span_id",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The enclosing span's id"
+            }
+           ],
+           "idShort": "parent_id",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "running at the start; at the end how it ended"
+            }
+           ],
+           "idShort": "status",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Its end, ns since the epoch"
+            }
+           ],
+           "idShort": "end_ns",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "From start to end"
+            }
+           ],
+           "idShort": "duration_ms",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The unit the task makes"
+            }
+           ],
+           "idShort": "unit",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Why it failed"
+            }
+           ],
+           "idShort": "error",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The node that threw"
+            }
+           ],
+           "idShort": "error_node",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "idShort": "Segments",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://admin-shell.io/idta/TimeSeries/Segments/1/1"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "value": [
+        {
+         "idShort": "Live",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Segments/LinkedSegment/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "State",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Segment/State/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "InProgress",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "Endpoint",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Endpoint/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "http://influxdb:8086/api/v2/query?org=ap2030",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "Query",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Query/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "from(bucket: \"execution\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == \"exec_task\")\n  |> filter(fn: (r) => r[\"batch\"] == \"https://smartproductionlab.aau.dk/aas/Vial2mLOrder\")\n  |> filter(fn: (r) => r[\"_field\"] == \"{{y-value}}\")",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "InfluxDb2Target",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "idShort": "Bucket",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Bucket/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "execution",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Measurement",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Measurement/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "exec_task",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Tags",
+             "modelType": "SubmodelElementCollection",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tags/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": [
+              {
+               "idShort": "batch",
+               "modelType": "Property",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tag/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": "https://smartproductionlab.aau.dk/aas/Vial2mLOrder",
+               "valueType": "xs:string"
+              }
+             ]
+            },
+            {
+             "idShort": "WriteMode",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/WriteMode/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "Asynchronous",
+             "valueType": "xs:string"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "idShort": "Nodes",
+     "modelType": "SubmodelElementCollection",
+     "semanticId": {
+      "keys": [
+       {
+        "type": "GlobalReference",
+        "value": "https://smartproductionlab.aau.dk/variables/TimeSeries/1/0"
+       }
+      ],
+      "type": "ExternalReference"
+     },
+     "supplementalSemanticIds": [
+      {
+       "keys": [
+        {
+         "type": "GlobalReference",
+         "value": "https://admin-shell.io/idta/TimeSeries/1/1"
+        }
+       ],
+       "type": "ExternalReference"
+      }
+     ],
+     "value": [
+      {
+       "idShort": "Metadata",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://admin-shell.io/idta/TimeSeries/Metadata/1/1"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "value": [
+        {
+         "idShort": "Name",
+         "modelType": "MultiLanguageProperty",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Metadata/Name/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "language": "en",
+           "text": "Graph nodes"
+          }
+         ]
+        },
+        {
+         "idShort": "Record",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Record/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "Time",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/UtcTime/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:dateTime"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The task's IRI"
+            }
+           ],
+           "idShort": "task",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The node, as the compiled tree names it"
+            }
+           ],
+           "idShort": "node",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The capability's short name"
+            }
+           ],
+           "idShort": "capability",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The instance's AAS id"
+            }
+           ],
+           "idShort": "resource",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The role it runs on"
+            }
+           ],
+           "idShort": "role",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The Process AAS the task runs"
+            }
+           ],
+           "idShort": "process",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The executor's run (a batch started once)"
+            }
+           ],
+           "idShort": "run",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "ISA-95's operation type: production, maintenance, quality, inventory"
+            }
+           ],
+           "idShort": "task_kind",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The executor that wrote the row (bt:<id>)"
+            }
+           ],
+           "idShort": "controller",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The span's id"
+            }
+           ],
+           "idShort": "span_id",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The enclosing span's id"
+            }
+           ],
+           "idShort": "parent_id",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "running at the start; at the end how it ended"
+            }
+           ],
+           "idShort": "status",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Its end, ns since the epoch"
+            }
+           ],
+           "idShort": "end_ns",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "From start to end"
+            }
+           ],
+           "idShort": "duration_ms",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The outcome the call answered"
+            }
+           ],
+           "idShort": "outcome",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The skill's error"
+            }
+           ],
+           "idShort": "error",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The call's message"
+            }
+           ],
+           "idShort": "message",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The invocation's id"
+            }
+           ],
+           "idShort": "invocation",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The call's status"
+            }
+           ],
+           "idShort": "call_status",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The capability in its resource's AAS"
+            }
+           ],
+           "idShort": "capability_path",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "idShort": "Segments",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://admin-shell.io/idta/TimeSeries/Segments/1/1"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "value": [
+        {
+         "idShort": "Live",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Segments/LinkedSegment/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "State",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Segment/State/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "InProgress",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "Endpoint",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Endpoint/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "http://influxdb:8086/api/v2/query?org=ap2030",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "Query",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Query/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "from(bucket: \"execution\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == \"exec_node\")\n  |> filter(fn: (r) => r[\"batch\"] == \"https://smartproductionlab.aau.dk/aas/Vial2mLOrder\")\n  |> filter(fn: (r) => r[\"_field\"] == \"{{y-value}}\")",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "InfluxDb2Target",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "idShort": "Bucket",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Bucket/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "execution",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Measurement",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Measurement/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "exec_node",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Tags",
+             "modelType": "SubmodelElementCollection",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tags/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": [
+              {
+               "idShort": "batch",
+               "modelType": "Property",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tag/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": "https://smartproductionlab.aau.dk/aas/Vial2mLOrder",
+               "valueType": "xs:string"
+              }
+             ]
+            },
+            {
+             "idShort": "WriteMode",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/WriteMode/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "Asynchronous",
+             "valueType": "xs:string"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "idShort": "Steps",
+     "modelType": "SubmodelElementCollection",
+     "semanticId": {
+      "keys": [
+       {
+        "type": "GlobalReference",
+        "value": "https://smartproductionlab.aau.dk/variables/TimeSeries/1/0"
+       }
+      ],
+      "type": "ExternalReference"
+     },
+     "supplementalSemanticIds": [
+      {
+       "keys": [
+        {
+         "type": "GlobalReference",
+         "value": "https://admin-shell.io/idta/TimeSeries/1/1"
+        }
+       ],
+       "type": "ExternalReference"
+      }
+     ],
+     "value": [
+      {
+       "idShort": "Metadata",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://admin-shell.io/idta/TimeSeries/Metadata/1/1"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "value": [
+        {
+         "idShort": "Name",
+         "modelType": "MultiLanguageProperty",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Metadata/Name/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "language": "en",
+           "text": "Call-cycle phases"
+          }
+         ]
+        },
+        {
+         "idShort": "Record",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Record/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "Time",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/UtcTime/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:dateTime"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The task's IRI"
+            }
+           ],
+           "idShort": "task",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The node"
+            }
+           ],
+           "idShort": "node",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The phase: pre, start-effects, call, invoke, reply, end-effects, await, post, cond-wait"
+            }
+           ],
+           "idShort": "phase",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The Process AAS the task runs"
+            }
+           ],
+           "idShort": "process",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The executor's run (a batch started once)"
+            }
+           ],
+           "idShort": "run",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "ISA-95's operation type: production, maintenance, quality, inventory"
+            }
+           ],
+           "idShort": "task_kind",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The executor that wrote the row (bt:<id>)"
+            }
+           ],
+           "idShort": "controller",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The span's id"
+            }
+           ],
+           "idShort": "span_id",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The enclosing span's id"
+            }
+           ],
+           "idShort": "parent_id",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "running at the start; at the end how it ended"
+            }
+           ],
+           "idShort": "status",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Its end, ns since the epoch"
+            }
+           ],
+           "idShort": "end_ns",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "From start to end"
+            }
+           ],
+           "idShort": "duration_ms",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The invocation's id (invoke)"
+            }
+           ],
+           "idShort": "invocation",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "idShort": "Segments",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://admin-shell.io/idta/TimeSeries/Segments/1/1"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "value": [
+        {
+         "idShort": "Live",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Segments/LinkedSegment/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "State",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Segment/State/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "InProgress",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "Endpoint",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Endpoint/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "http://influxdb:8086/api/v2/query?org=ap2030",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "Query",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Query/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "from(bucket: \"execution\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == \"exec_step\")\n  |> filter(fn: (r) => r[\"batch\"] == \"https://smartproductionlab.aau.dk/aas/Vial2mLOrder\")\n  |> filter(fn: (r) => r[\"_field\"] == \"{{y-value}}\")",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "InfluxDb2Target",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "idShort": "Bucket",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Bucket/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "execution",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Measurement",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Measurement/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "exec_step",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Tags",
+             "modelType": "SubmodelElementCollection",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tags/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": [
+              {
+               "idShort": "batch",
+               "modelType": "Property",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tag/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": "https://smartproductionlab.aau.dk/aas/Vial2mLOrder",
+               "valueType": "xs:string"
+              }
+             ]
+            },
+            {
+             "idShort": "WriteMode",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/WriteMode/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "Asynchronous",
+             "valueType": "xs:string"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "idShort": "Checks",
+     "modelType": "SubmodelElementCollection",
+     "semanticId": {
+      "keys": [
+       {
+        "type": "GlobalReference",
+        "value": "https://smartproductionlab.aau.dk/variables/TimeSeries/1/0"
+       }
+      ],
+      "type": "ExternalReference"
+     },
+     "supplementalSemanticIds": [
+      {
+       "keys": [
+        {
+         "type": "GlobalReference",
+         "value": "https://admin-shell.io/idta/TimeSeries/1/1"
+        }
+       ],
+       "type": "ExternalReference"
+      }
+     ],
+     "value": [
+      {
+       "idShort": "Metadata",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://admin-shell.io/idta/TimeSeries/Metadata/1/1"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "value": [
+        {
+         "idShort": "Name",
+         "modelType": "MultiLanguageProperty",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Metadata/Name/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "language": "en",
+           "text": "Condition checks"
+          }
+         ]
+        },
+        {
+         "idShort": "Record",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Record/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "Time",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/UtcTime/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:dateTime"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The task's IRI"
+            }
+           ],
+           "idShort": "task",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The node"
+            }
+           ],
+           "idShort": "node",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Pre, Invariant, Post, Guard, Until, Await, Condition"
+            }
+           ],
+           "idShort": "check",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The Process AAS the task runs"
+            }
+           ],
+           "idShort": "process",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The executor's run (a batch started once)"
+            }
+           ],
+           "idShort": "run",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "ISA-95's operation type: production, maintenance, quality, inventory"
+            }
+           ],
+           "idShort": "task_kind",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The executor that wrote the row (bt:<id>)"
+            }
+           ],
+           "idShort": "controller",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The span's id"
+            }
+           ],
+           "idShort": "span_id",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The enclosing span's id"
+            }
+           ],
+           "idShort": "parent_id",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "running at the start; at the end how it ended"
+            }
+           ],
+           "idShort": "status",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Its end, ns since the epoch"
+            }
+           ],
+           "idShort": "end_ns",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "From start to end"
+            }
+           ],
+           "idShort": "duration_ms",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The condition's result"
+            }
+           ],
+           "idShort": "result",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:boolean"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "How often it was evaluated"
+            }
+           ],
+           "idShort": "polls",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The query as evaluated"
+            }
+           ],
+           "idShort": "query",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "On false: what the store held of its subjects (JSON)"
+            }
+           ],
+           "idShort": "evidence",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The store could not answer"
+            }
+           ],
+           "idShort": "error",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "idShort": "Segments",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://admin-shell.io/idta/TimeSeries/Segments/1/1"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "value": [
+        {
+         "idShort": "Live",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Segments/LinkedSegment/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "State",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Segment/State/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "InProgress",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "Endpoint",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Endpoint/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "http://influxdb:8086/api/v2/query?org=ap2030",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "Query",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Query/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "from(bucket: \"execution\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == \"exec_check\")\n  |> filter(fn: (r) => r[\"batch\"] == \"https://smartproductionlab.aau.dk/aas/Vial2mLOrder\")\n  |> filter(fn: (r) => r[\"_field\"] == \"{{y-value}}\")",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "InfluxDb2Target",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "idShort": "Bucket",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Bucket/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "execution",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Measurement",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Measurement/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "exec_check",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Tags",
+             "modelType": "SubmodelElementCollection",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tags/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": [
+              {
+               "idShort": "batch",
+               "modelType": "Property",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tag/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": "https://smartproductionlab.aau.dk/aas/Vial2mLOrder",
+               "valueType": "xs:string"
+              }
+             ]
+            },
+            {
+             "idShort": "WriteMode",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/WriteMode/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "Asynchronous",
+             "valueType": "xs:string"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "idShort": "Solves",
+     "modelType": "SubmodelElementCollection",
+     "semanticId": {
+      "keys": [
+       {
+        "type": "GlobalReference",
+        "value": "https://smartproductionlab.aau.dk/variables/TimeSeries/1/0"
+       }
+      ],
+      "type": "ExternalReference"
+     },
+     "supplementalSemanticIds": [
+      {
+       "keys": [
+        {
+         "type": "GlobalReference",
+         "value": "https://admin-shell.io/idta/TimeSeries/1/1"
+        }
+       ],
+       "type": "ExternalReference"
+      }
+     ],
+     "value": [
+      {
+       "idShort": "Metadata",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://admin-shell.io/idta/TimeSeries/Metadata/1/1"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "value": [
+        {
+         "idShort": "Name",
+         "modelType": "MultiLanguageProperty",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Metadata/Name/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "language": "en",
+           "text": "Scheduler solves"
+          }
+         ]
+        },
+        {
+         "idShort": "Record",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Record/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "Time",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/UtcTime/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:dateTime"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "start; later failure, outcome, drift"
+            }
+           ],
+           "idShort": "trigger",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The Process AAS the task runs"
+            }
+           ],
+           "idShort": "process",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The executor's run (a batch started once)"
+            }
+           ],
+           "idShort": "run",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "ISA-95's operation type: production, maintenance, quality, inventory"
+            }
+           ],
+           "idShort": "task_kind",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The executor that wrote the row (bt:<id>)"
+            }
+           ],
+           "idShort": "controller",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The span's id"
+            }
+           ],
+           "idShort": "span_id",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The enclosing span's id"
+            }
+           ],
+           "idShort": "parent_id",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "running at the start; at the end how it ended"
+            }
+           ],
+           "idShort": "status",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Its end, ns since the epoch"
+            }
+           ],
+           "idShort": "end_ns",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "From start to end"
+            }
+           ],
+           "idShort": "duration_ms",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The objective's value"
+            }
+           ],
+           "idShort": "objective",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The makespan"
+            }
+           ],
+           "idShort": "makespan_ms",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Units in progress at once"
+            }
+           ],
+           "idShort": "n",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Units scheduled"
+            }
+           ],
+           "idShort": "units",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Instances of the line"
+            }
+           ],
+           "idShort": "instances",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The wall-clock time of the schedule's time 0"
+            }
+           ],
+           "idShort": "origin_ns",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "What the solve assumed (JSON)"
+            }
+           ],
+           "idShort": "inputs",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Without a schedule: what cannot hold together (JSON)"
+            }
+           ],
+           "idShort": "conflicts",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "idShort": "Segments",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://admin-shell.io/idta/TimeSeries/Segments/1/1"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "value": [
+        {
+         "idShort": "Live",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Segments/LinkedSegment/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "State",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Segment/State/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "InProgress",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "Endpoint",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Endpoint/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "http://influxdb:8086/api/v2/query?org=ap2030",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "Query",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Query/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "from(bucket: \"execution\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == \"exec_solve\")\n  |> filter(fn: (r) => r[\"batch\"] == \"https://smartproductionlab.aau.dk/aas/Vial2mLOrder\")\n  |> filter(fn: (r) => r[\"_field\"] == \"{{y-value}}\")",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "InfluxDb2Target",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "idShort": "Bucket",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Bucket/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "execution",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Measurement",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Measurement/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "exec_solve",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Tags",
+             "modelType": "SubmodelElementCollection",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tags/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": [
+              {
+               "idShort": "batch",
+               "modelType": "Property",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tag/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": "https://smartproductionlab.aau.dk/aas/Vial2mLOrder",
+               "valueType": "xs:string"
+              }
+             ]
+            },
+            {
+             "idShort": "WriteMode",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/WriteMode/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "Asynchronous",
+             "valueType": "xs:string"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "idShort": "Planned",
+     "modelType": "SubmodelElementCollection",
+     "semanticId": {
+      "keys": [
+       {
+        "type": "GlobalReference",
+        "value": "https://smartproductionlab.aau.dk/variables/TimeSeries/1/0"
+       }
+      ],
+      "type": "ExternalReference"
+     },
+     "supplementalSemanticIds": [
+      {
+       "keys": [
+        {
+         "type": "GlobalReference",
+         "value": "https://admin-shell.io/idta/TimeSeries/1/1"
+        }
+       ],
+       "type": "ExternalReference"
+      }
+     ],
+     "value": [
+      {
+       "idShort": "Metadata",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://admin-shell.io/idta/TimeSeries/Metadata/1/1"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "value": [
+        {
+         "idShort": "Name",
+         "modelType": "MultiLanguageProperty",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Metadata/Name/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "language": "en",
+           "text": "Planned leaves"
+          }
+         ]
+        },
+        {
+         "idShort": "Record",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Record/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "Time",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/UtcTime/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:dateTime"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The task's IRI"
+            }
+           ],
+           "idShort": "task",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The leaf's idShort"
+            }
+           ],
+           "idShort": "node",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The capability's short name"
+            }
+           ],
+           "idShort": "capability",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The instance planned"
+            }
+           ],
+           "idShort": "resource",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The role"
+            }
+           ],
+           "idShort": "role",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The Process AAS the task runs"
+            }
+           ],
+           "idShort": "process",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The executor's run (a batch started once)"
+            }
+           ],
+           "idShort": "run",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "ISA-95's operation type: production, maintenance, quality, inventory"
+            }
+           ],
+           "idShort": "task_kind",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The executor that wrote the row (bt:<id>)"
+            }
+           ],
+           "idShort": "controller",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordTag/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The span's id"
+            }
+           ],
+           "idShort": "span_id",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The enclosing span's id"
+            }
+           ],
+           "idShort": "parent_id",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "running at the start; at the end how it ended"
+            }
+           ],
+           "idShort": "status",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Its end, ns since the epoch"
+            }
+           ],
+           "idShort": "end_ns",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "From start to end"
+            }
+           ],
+           "idShort": "duration_ms",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:double"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Its start from the schedule's time 0"
+            }
+           ],
+           "idShort": "start_ms",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The duration assumed"
+            }
+           ],
+           "idShort": "assumed_ms",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "What holds its start (the tight constraint)"
+            }
+           ],
+           "idShort": "reason",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "The leaf's path in the ProcessStructure"
+            }
+           ],
+           "idShort": "path",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:string"
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "When the solve that planned it ended"
+            }
+           ],
+           "idShort": "solve_ns",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/RecordField/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "valueType": "xs:long"
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "idShort": "Segments",
+       "modelType": "SubmodelElementCollection",
+       "semanticId": {
+        "keys": [
+         {
+          "type": "GlobalReference",
+          "value": "https://admin-shell.io/idta/TimeSeries/Segments/1/1"
+         }
+        ],
+        "type": "ExternalReference"
+       },
+       "value": [
+        {
+         "idShort": "Live",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/TimeSeries/Segments/LinkedSegment/1/1"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "idShort": "State",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Segment/State/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "InProgress",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "Endpoint",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Endpoint/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "http://influxdb:8086/api/v2/query?org=ap2030",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "Query",
+           "modelType": "Property",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/TimeSeries/Query/1/1"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": "from(bucket: \"execution\")\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\n  |> filter(fn: (r) => r[\"_measurement\"] == \"exec_planned\")\n  |> filter(fn: (r) => r[\"batch\"] == \"https://smartproductionlab.aau.dk/aas/Vial2mLOrder\")\n  |> filter(fn: (r) => r[\"_field\"] == \"{{y-value}}\")",
+           "valueType": "xs:string"
+          },
+          {
+           "idShort": "InfluxDb2Target",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "idShort": "Bucket",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Bucket/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "execution",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Measurement",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Measurement/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "exec_planned",
+             "valueType": "xs:string"
+            },
+            {
+             "idShort": "Tags",
+             "modelType": "SubmodelElementCollection",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tags/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": [
+              {
+               "idShort": "batch",
+               "modelType": "Property",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/Tag/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": "https://smartproductionlab.aau.dk/aas/Vial2mLOrder",
+               "valueType": "xs:string"
+              }
+             ]
+            },
+            {
+             "idShort": "WriteMode",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/timeseries/InfluxDb2Target/WriteMode/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": "Asynchronous",
+             "valueType": "xs:string"
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
