@@ -1,5 +1,5 @@
 {
- "source": "aas-model examples/aas/FillingModuleAAS.json at c1b1af8: the Filling capability, the Dispensing skill and the module's Variables (its coordinates)",
+ "source": "aas-model examples/aas/FillingModuleAAS.json at c1b1af8: the Filling capability, the Filling skill and the module's Variables (its coordinates)",
  "submodels": [
   {
    "description": [
@@ -384,7 +384,7 @@
              },
              {
               "type": "SubmodelElementCollection",
-              "value": "Dispensing"
+              "value": "Filling"
              }
             ],
             "type": "ModelReference"
@@ -1778,7 +1778,7 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "Dispensing"
+                    "value": "Filling"
                    },
                    {
                     "type": "SubmodelElementCollection",
@@ -1822,7 +1822,7 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "Dispensing"
+                    "value": "Filling"
                    },
                    {
                     "type": "SubmodelElementCollection",
@@ -2147,7 +2147,7 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "Dispensing"
+                    "value": "Filling"
                    },
                    {
                     "type": "SubmodelElementCollection",
@@ -3360,7 +3360,7 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "Dispensing"
+                    "value": "Filling"
                    },
                    {
                     "type": "SubmodelElementCollection",
@@ -3412,7 +3412,7 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "Dispensing"
+                    "value": "Filling"
                    },
                    {
                     "type": "SubmodelElementCollection",
@@ -3588,7 +3588,7 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "Dispensing"
+                    "value": "Filling"
                    },
                    {
                     "type": "SubmodelElementCollection",
@@ -3682,7 +3682,7 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "Dispensing"
+                    "value": "Filling"
                    },
                    {
                     "type": "SubmodelElementCollection",
@@ -4055,7 +4055,7 @@
                },
                {
                 "type": "SubmodelElementCollection",
-                "value": "Dispensing"
+                "value": "Filling"
                },
                {
                 "type": "SubmodelElementCollection",
@@ -10058,7 +10058,7 @@
        "text": "A named skill, an element of the Skills submodel itself, recognised by its semanticId (no idShort — the skill name is user-defined)."
       }
      ],
-     "idShort": "Dispensing",
+     "idShort": "Filling",
      "modelType": "SubmodelElementCollection",
      "semanticId": {
       "keys": [
@@ -10090,7 +10090,7 @@
        ],
        "idShort": "SemanticId",
        "modelType": "Property",
-       "value": "https://smartproductionlab.aau.dk/skills/Dispensing",
+       "value": "https://smartproductionlab.aau.dk/skills/Filling",
        "valueType": "xs:string"
       },
       {
@@ -10251,7 +10251,7 @@
           {
            "kind": "ConceptQualifier",
            "type": "invocationDelegation",
-           "value": "http://dmp:8080/submodels/aHR0cHM6Ly9zbWFydHByb2R1Y3Rpb25sYWIuYWF1LmRrL2Fhcy9GaWxsaW5nTW9kdWxlQUFTL3N1Ym1vZGVscy9Ta2lsbHM/submodel-elements/Dispensing.Start.Start/invoke",
+           "value": "http://dmp:8080/submodels/aHR0cHM6Ly9zbWFydHByb2R1Y3Rpb25sYWIuYWF1LmRrL2Fhcy9GaWxsaW5nTW9kdWxlQUFTL3N1Ym1vZGVscy9Ta2lsbHM/submodel-elements/Filling.Start.Start/invoke",
            "valueType": "xs:string"
           }
          ],
@@ -10561,7 +10561,7 @@
                        },
                        {
                         "type": "SubmodelElementCollection",
-                        "value": "Dispensing"
+                        "value": "Filling"
                        },
                        {
                         "type": "SubmodelElementCollection",
@@ -10818,7 +10818,7 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "Dispensing"
+                    "value": "Filling"
                    },
                    {
                     "type": "SubmodelElementCollection",

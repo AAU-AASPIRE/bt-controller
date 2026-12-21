@@ -120,7 +120,7 @@ TEST(Compile, ChainsTheGraphWithItsGuards)
     // the good branch after Filling waits for it and its outcome InTolerance; the scrap branch for OutOfTolerance
     EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Filling") + "=InTolerance\""), std::string::npos);
     EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Filling") + "=OutOfTolerance\""), std::string::npos);
-    EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Capture") + "=Passed\""), std::string::npos);
+    EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Inspection") + "=Passed\""), std::string::npos);
     // a chain of leaves, one Sequence named after its first and its last (a move, the claim there, ...)
     EXPECT_NE(compiled.xml.find("<Sequence name=\"MoveToPosition"), std::string::npos);
     EXPECT_NE(compiled.xml.find(" to "), std::string::npos);

@@ -17,34 +17,6 @@
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Capture",
-   "outcome": "https://smartproductionlab.aau.dk/semantics/Failed",
-   "path": "ProcessStructure/Precedes/Capture_MoveToPosition_11",
-   "second": "ProcessStructure/Processes/MoveToPosition_11"
-  },
-  {
-   "condition": null,
-   "first": "ProcessStructure/Processes/Capture",
-   "outcome": "https://smartproductionlab.aau.dk/semantics/Passed",
-   "path": "ProcessStructure/Precedes/Capture_MoveToPosition_12",
-   "second": "ProcessStructure/Processes/MoveToPosition_12"
-  },
-  {
-   "condition": null,
-   "first": "ProcessStructure/Processes/Capture",
-   "outcome": "https://smartproductionlab.aau.dk/semantics/Failed",
-   "path": "ProcessStructure/Precedes/Capture_Releasing_InspectionStation",
-   "second": "ProcessStructure/Processes/Releasing_InspectionStation"
-  },
-  {
-   "condition": null,
-   "first": "ProcessStructure/Processes/Capture",
-   "outcome": "https://smartproductionlab.aau.dk/semantics/Passed",
-   "path": "ProcessStructure/Precedes/Capture_Releasing_InspectionStation_2",
-   "second": "ProcessStructure/Processes/Releasing_InspectionStation_2"
-  },
-  {
-   "condition": null,
    "first": "ProcessStructure/Processes/Filling",
    "outcome": "https://smartproductionlab.aau.dk/semantics/OutOfTolerance",
    "path": "ProcessStructure/Precedes/Filling_MoveToPosition_10",
@@ -91,6 +63,34 @@
    "outcome": "https://smartproductionlab.aau.dk/semantics/OutOfTolerance",
    "path": "ProcessStructure/Precedes/Filling_Releasing_FillingModule_2",
    "second": "ProcessStructure/Processes/Releasing_FillingModule_2"
+  },
+  {
+   "condition": null,
+   "first": "ProcessStructure/Processes/Inspection",
+   "outcome": "https://smartproductionlab.aau.dk/semantics/Failed",
+   "path": "ProcessStructure/Precedes/Inspection_MoveToPosition_11",
+   "second": "ProcessStructure/Processes/MoveToPosition_11"
+  },
+  {
+   "condition": null,
+   "first": "ProcessStructure/Processes/Inspection",
+   "outcome": "https://smartproductionlab.aau.dk/semantics/Passed",
+   "path": "ProcessStructure/Precedes/Inspection_MoveToPosition_12",
+   "second": "ProcessStructure/Processes/MoveToPosition_12"
+  },
+  {
+   "condition": null,
+   "first": "ProcessStructure/Processes/Inspection",
+   "outcome": "https://smartproductionlab.aau.dk/semantics/Failed",
+   "path": "ProcessStructure/Precedes/Inspection_Releasing_InspectionStation",
+   "second": "ProcessStructure/Processes/Releasing_InspectionStation"
+  },
+  {
+   "condition": null,
+   "first": "ProcessStructure/Processes/Inspection",
+   "outcome": "https://smartproductionlab.aau.dk/semantics/Passed",
+   "path": "ProcessStructure/Precedes/Inspection_Releasing_InspectionStation_2",
+   "second": "ProcessStructure/Processes/Releasing_InspectionStation_2"
   },
   {
    "condition": null,
@@ -187,8 +187,8 @@
    "condition": null,
    "first": "ProcessStructure/Processes/MoveToPosition_9",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/MoveToPosition_9_Capture",
-   "second": "ProcessStructure/Processes/Capture"
+   "path": "ProcessStructure/Precedes/MoveToPosition_9_Inspection",
+   "second": "ProcessStructure/Processes/Inspection"
   },
   {
    "condition": null,
@@ -215,8 +215,8 @@
    "condition": null,
    "first": "ProcessStructure/Processes/Occupying_InspectionStation",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_InspectionStation_Capture",
-   "second": "ProcessStructure/Processes/Capture"
+   "path": "ProcessStructure/Precedes/Occupying_InspectionStation_Inspection",
+   "second": "ProcessStructure/Processes/Inspection"
   },
   {
    "condition": null,
@@ -236,15 +236,15 @@
    "condition": null,
    "first": "ProcessStructure/Processes/Occupying_UnloadingStation_2",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_UnloadingStation_2_Releasing_planarTableShuttle1_2",
-   "second": "ProcessStructure/Processes/Releasing_planarTableShuttle1_2"
+   "path": "ProcessStructure/Precedes/Occupying_UnloadingStation_2_Rejecting_2",
+   "second": "ProcessStructure/Processes/Rejecting_2"
   },
   {
    "condition": null,
    "first": "ProcessStructure/Processes/Occupying_UnloadingStation_2",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_UnloadingStation_2_Scrap_2",
-   "second": "ProcessStructure/Processes/Scrap_2"
+   "path": "ProcessStructure/Precedes/Occupying_UnloadingStation_2_Releasing_planarTableShuttle1_2",
+   "second": "ProcessStructure/Processes/Releasing_planarTableShuttle1_2"
   },
   {
    "condition": null,
@@ -264,15 +264,15 @@
    "condition": null,
    "first": "ProcessStructure/Processes/Occupying_UnloadingStation",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_UnloadingStation_Releasing_planarTableShuttle1",
-   "second": "ProcessStructure/Processes/Releasing_planarTableShuttle1"
+   "path": "ProcessStructure/Precedes/Occupying_UnloadingStation_Rejecting",
+   "second": "ProcessStructure/Processes/Rejecting"
   },
   {
    "condition": null,
    "first": "ProcessStructure/Processes/Occupying_UnloadingStation",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_UnloadingStation_Scrap",
-   "second": "ProcessStructure/Processes/Scrap"
+   "path": "ProcessStructure/Precedes/Occupying_UnloadingStation_Releasing_planarTableShuttle1",
+   "second": "ProcessStructure/Processes/Releasing_planarTableShuttle1"
   },
   {
    "condition": null,
@@ -283,10 +283,24 @@
   },
   {
    "condition": null,
+   "first": "ProcessStructure/Processes/Rejecting_2",
+   "outcome": null,
+   "path": "ProcessStructure/Precedes/Rejecting_2_Releasing_UnloadingStation_2",
+   "second": "ProcessStructure/Processes/Releasing_UnloadingStation_2"
+  },
+  {
+   "condition": null,
+   "first": "ProcessStructure/Processes/Rejecting",
+   "outcome": null,
+   "path": "ProcessStructure/Precedes/Rejecting_Releasing_UnloadingStation",
+   "second": "ProcessStructure/Processes/Releasing_UnloadingStation"
+  },
+  {
+   "condition": null,
    "first": "ProcessStructure/Processes/Releasing_CappingStation",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Releasing_CappingStation_Capture",
-   "second": "ProcessStructure/Processes/Capture"
+   "path": "ProcessStructure/Precedes/Releasing_CappingStation_Inspection",
+   "second": "ProcessStructure/Processes/Inspection"
   },
   {
    "condition": null,
@@ -299,8 +313,8 @@
    "condition": null,
    "first": "ProcessStructure/Processes/Releasing_FillingModule",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Releasing_FillingModule_Capture",
-   "second": "ProcessStructure/Processes/Capture"
+   "path": "ProcessStructure/Precedes/Releasing_FillingModule_Inspection",
+   "second": "ProcessStructure/Processes/Inspection"
   },
   {
    "condition": null,
@@ -327,22 +341,8 @@
    "condition": null,
    "first": "ProcessStructure/Processes/Releasing_StopperingStation",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Releasing_StopperingStation_Capture",
-   "second": "ProcessStructure/Processes/Capture"
-  },
-  {
-   "condition": null,
-   "first": "ProcessStructure/Processes/Scrap_2",
-   "outcome": null,
-   "path": "ProcessStructure/Precedes/Scrap_2_Releasing_UnloadingStation_2",
-   "second": "ProcessStructure/Processes/Releasing_UnloadingStation_2"
-  },
-  {
-   "condition": null,
-   "first": "ProcessStructure/Processes/Scrap",
-   "outcome": null,
-   "path": "ProcessStructure/Precedes/Scrap_Releasing_UnloadingStation",
-   "second": "ProcessStructure/Processes/Releasing_UnloadingStation"
+   "path": "ProcessStructure/Precedes/Releasing_StopperingStation_Inspection",
+   "second": "ProcessStructure/Processes/Inspection"
   },
   {
    "condition": null,
@@ -384,21 +384,6 @@
    "name": "Capping",
    "refines": "https://smartproductionlab.aau.dk/sm/process-plan/aHR0cHM6Ly9zbWFydHByb2R1Y3Rpb25sYWIuYWF1LmRrL2Fhcy9WaWFsMm1MQUFT#Steps.Step_0002"
   },
-  "ProcessStructure/Processes/Capture": {
-   "binding": {
-    "inputs": [],
-    "role": "InspectionStation",
-    "subjects": {
-     "3": {
-      "path": null,
-      "role": "PlanarTableShuttle"
-     }
-    }
-   },
-   "capability": "https://smartproductionlab.aau.dk/semantics/Inspection",
-   "name": "Capture",
-   "refines": "https://smartproductionlab.aau.dk/sm/process-plan/aHR0cHM6Ly9zbWFydHByb2R1Y3Rpb25sYWIuYWF1LmRrL2Fhcy9WaWFsMm1MQUFT#Steps.Step_0003"
-  },
   "ProcessStructure/Processes/Filling": {
    "binding": {
     "inputs": [
@@ -406,7 +391,7 @@
       "name": "InsertPosition",
       "source": [],
       "value": "40.0",
-      "variable": "Skills#Dispensing.Start.Start.InsertPosition"
+      "variable": "Skills#Filling.Start.Start.InsertPosition"
      }
     ],
     "role": "FillingModule",
@@ -420,6 +405,21 @@
    "capability": "https://smartproductionlab.aau.dk/semantics/Filling",
    "name": "Filling",
    "refines": "https://smartproductionlab.aau.dk/sm/process-plan/aHR0cHM6Ly9zbWFydHByb2R1Y3Rpb25sYWIuYWF1LmRrL2Fhcy9WaWFsMm1MQUFT#Steps.Step_0000"
+  },
+  "ProcessStructure/Processes/Inspection": {
+   "binding": {
+    "inputs": [],
+    "role": "InspectionStation",
+    "subjects": {
+     "3": {
+      "path": null,
+      "role": "PlanarTableShuttle"
+     }
+    }
+   },
+   "capability": "https://smartproductionlab.aau.dk/semantics/Inspection",
+   "name": "Inspection",
+   "refines": "https://smartproductionlab.aau.dk/sm/process-plan/aHR0cHM6Ly9zbWFydHByb2R1Y3Rpb25sYWIuYWF1LmRrL2Fhcy9WaWFsMm1MQUFT#Steps.Step_0003"
   },
   "ProcessStructure/Processes/Loading": {
    "binding": {
@@ -746,6 +746,36 @@
    "name": "Occupying_planarTableShuttle1",
    "refines": null
   },
+  "ProcessStructure/Processes/Rejecting": {
+   "binding": {
+    "inputs": [],
+    "role": "UnloadingStation",
+    "subjects": {
+     "3": {
+      "path": null,
+      "role": "RejectNest"
+     }
+    }
+   },
+   "capability": "https://smartproductionlab.aau.dk/semantics/Rejecting",
+   "name": "Rejecting",
+   "refines": null
+  },
+  "ProcessStructure/Processes/Rejecting_2": {
+   "binding": {
+    "inputs": [],
+    "role": "UnloadingStation",
+    "subjects": {
+     "3": {
+      "path": null,
+      "role": "RejectNest"
+     }
+    }
+   },
+   "capability": "https://smartproductionlab.aau.dk/semantics/Rejecting",
+   "name": "Rejecting_2",
+   "refines": null
+  },
   "ProcessStructure/Processes/Releasing_CappingStation": {
    "binding": {
     "inputs": [],
@@ -904,36 +934,6 @@
    },
    "capability": "https://smartproductionlab.aau.dk/semantics/Releasing",
    "name": "Releasing_planarTableShuttle1_3",
-   "refines": null
-  },
-  "ProcessStructure/Processes/Scrap": {
-   "binding": {
-    "inputs": [],
-    "role": "UnloadingStation",
-    "subjects": {
-     "3": {
-      "path": null,
-      "role": "RejectNest"
-     }
-    }
-   },
-   "capability": "https://smartproductionlab.aau.dk/semantics/Rejecting",
-   "name": "Scrap",
-   "refines": null
-  },
-  "ProcessStructure/Processes/Scrap_2": {
-   "binding": {
-    "inputs": [],
-    "role": "UnloadingStation",
-    "subjects": {
-     "3": {
-      "path": null,
-      "role": "RejectNest"
-     }
-    }
-   },
-   "capability": "https://smartproductionlab.aau.dk/semantics/Rejecting",
-   "name": "Scrap_2",
    "refines": null
   },
   "ProcessStructure/Processes/Stoppering": {

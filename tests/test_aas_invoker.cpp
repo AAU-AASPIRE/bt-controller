@@ -15,7 +15,7 @@ using nlohmann::json;
 
 namespace
 {
-    // Dispensing's Operation as aas-model publishes it (examples/aas/FillingModuleAAS.json), with an in-out Uuid
+    // Filling's Operation as aas-model publishes it (examples/aas/FillingModuleAAS.json), with an in-out Uuid
     // as a station's command has it.
     const json DISPENSING = json::parse(R"({"idShort":"Start","modelType":"Operation",
         "inputVariables":[{"value":{"idShort":"Volume","modelType":"Property","valueType":"xs:double","value":"1.0",
@@ -28,7 +28,7 @@ namespace
 
 TEST(IdShortPath, AsTheAasApiWritesIt)
 {
-    EXPECT_EQ(exec::idShortPath("Dispensing/Start/Start"), "Dispensing.Start.Start");
+    EXPECT_EQ(exec::idShortPath("Filling/Start/Start"), "Filling.Start.Start");
     EXPECT_EQ(exec::idShortPath("Steps/0/Value"), "Steps[0].Value");
     EXPECT_EQ(exec::idShortPath("Steps[0].Value"), "Steps[0].Value");
     EXPECT_EQ(exec::idShortPath("Matrix/1/2"), "Matrix[1][2]");
@@ -81,7 +81,7 @@ TEST(Invocation, ReadsTheOutputsByTheirTypes)
 TEST(AasInvoker, CallsTheRepositoryAndReadsTheDeclarationOnce)
 {
     const std::string submodel = "https://smartproductionlab.aau.dk/aas/FillingModuleAAS/submodels/Skills";
-    const std::string path = "/submodels/" + bt_utils::base64urlEncode(submodel) + "/submodel-elements/Dispensing.Start.Start";
+    const std::string path = "/submodels/" + bt_utils::base64urlEncode(submodel) + "/submodel-elements/Filling.Start.Start";
     httplib::Server server;
     std::atomic<int> declarations{0};
     json received;
@@ -97,7 +97,7 @@ TEST(AasInvoker, CallsTheRepositoryAndReadsTheDeclarationOnce)
     server.wait_until_ready();
 
     exec::AasInvoker invoker("http://127.0.0.1:" + std::to_string(port), std::chrono::seconds(5));
-    const exec::OperationRef operation{submodel, "Dispensing/Start/Start"};
+    const exec::OperationRef operation{submodel, "Filling/Start/Start"};
     EXPECT_EQ(invoker.invoke(operation, {{"Volume", 2.0}}), (json{{"ErrorID", 0}, {"Weight", 2.01}}));
     EXPECT_EQ(received["inputArguments"][0]["value"]["value"], "2.0");
     invoker.invoke(operation, {{"Volume", 1.0}});

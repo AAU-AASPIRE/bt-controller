@@ -1,5 +1,5 @@
 """An AAS repository for the end-to-end test: a process AAS whose Policy holds the tree as a Blob, and a station
-whose CapabilityDescription and Skills are laid out as aas-model publishes them (Occupying, Dispensing, Releasing,
+whose CapabilityDescription and Skills are laid out as aas-model publishes them (Occupying, Filling, Releasing,
 with aas-model's Calls, D40). Invoking a skill behaves like a station with a process queue: Occupy answers once the
 unit is at the head, a command for another unit is refused, Release takes the head out. GET /stats tells what the
 station saw. Standard library only."""
@@ -51,7 +51,7 @@ def call(name):
             {"idShort": "Value", "modelType": "Property", "valueType": "xs:string", "value": "SUCCESS"}]}]}
 
 
-COMMANDS = {"Occupying": "Occupy", "Dispensing": "Dispense", "Releasing": "Release"}
+COMMANDS = {"Occupying": "Occupy", "Filling": "Dispense", "Releasing": "Release"}
 
 
 def call_hash(name):
@@ -105,7 +105,7 @@ def update(triple):
 
 TREE = ('<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>'
         + update("$unit &lt;urn:test#admitted&gt; true")
-        + skill("Occupying") + skill("Dispensing")
+        + skill("Occupying") + skill("Filling")
         + update("$unit &lt;urn:test#filled&gt; true")
         + skill("Releasing")
         + f'<Predicate query="ASK {{ GRAPH &lt;{STATE}&gt; {{ $unit &lt;urn:test#filled&gt; true }} }}" bindings="unit={{unit}}"/>'

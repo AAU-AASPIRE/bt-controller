@@ -23,7 +23,7 @@ namespace
 
     exec::JournalSent sent(const std::string &call, const std::string &unit)
     {
-        return {call, unit, "bt:test", "OfferedCapabilities/Filling", "urn:skills#Dispensing/Start/Start",
+        return {call, unit, "bt:test", "OfferedCapabilities/Filling", "urn:skills#Filling/Start/Start",
                 {"https://example.org/aas/Module", unit}, {{"Volume", 2.0}}};
     }
 

@@ -1,5 +1,5 @@
 // Instances of a batch share a station through its process queue (plan D35, D37; phase 7: "two instances queue for
-// the module through Occupy"): real Skill nodes, aas-model's Calls for Occupying, Dispensing and Releasing,
+// the module through Occupy"): real Skill nodes, aas-model's Calls for Occupying, Filling and Releasing,
 // and a station of the test's that serves the unit at the head of its queue, as the simulated stations do.
 
 #include <gtest/gtest.h>
@@ -17,7 +17,7 @@ using nlohmann::json;
 
 namespace
 {
-    const std::string STATION = "https://smartproductionlab.aau.dk/aas/DispensingStation";
+    const std::string STATION = "https://smartproductionlab.aau.dk/aas/FillingStation";
 
     /// aas-model's Call of a station command (resource_template, stations/dispensing_station.py): the unit's uuid is
     /// sent as Uuid, and the command succeeded where State is SUCCESS.
@@ -115,7 +115,7 @@ TEST(BatchAtAStation, InstancesQueueForTheStationThroughOccupy)
     BT::BehaviorTreeFactory factory;
     bt_nodes::registerNodes(factory, context);
     const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>)" + skill("Occupying") +
-                            skill("Dispensing") + skill("Releasing") + R"(</Sequence></BehaviorTree></root>)";
+                            skill("Filling") + skill("Releasing") + R"(</Sequence></BehaviorTree></root>)";
 
     bt_run::Batch batch([&](BT::Blackboard::Ptr blackboard) { return factory.createTreeFromText(xml, blackboard); },
                         {.quantity = 4, .instances = 3}, "urn:process");

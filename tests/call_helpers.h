@@ -71,7 +71,7 @@ namespace call_helpers
     /// An input or output variable of the Operation.
     inline json variable(const std::string &name)
     {
-        return modelReference({key("Submodel", SKILLS), key("SubmodelElementCollection", "Dispensing"),
+        return modelReference({key("Submodel", SKILLS), key("SubmodelElementCollection", "Filling"),
                                key("SubmodelElementCollection", "Start"), key("Operation", "Start"), key("Property", name)});
     }
 

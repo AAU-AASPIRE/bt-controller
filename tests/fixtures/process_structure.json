@@ -1396,7 +1396,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Capture",
+     "idShort": "Inspection",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -2008,7 +2008,7 @@
               ],
               "type": "ExternalReference"
              },
-             "value": "Skills#Dispensing.Start.Start.InsertPosition",
+             "value": "Skills#Filling.Start.Start.InsertPosition",
              "valueType": "xs:string",
              "description": [
               {
@@ -10103,7 +10103,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Scrap",
+     "idShort": "Rejecting",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -10343,7 +10343,7 @@
        "text": "A process: requires one capability, run by a role; realises a product step where it refines one."
       }
      ],
-     "idShort": "Scrap_2",
+     "idShort": "Rejecting_2",
      "value": [
       {
        "modelType": "SubmodelElementCollection",
@@ -11300,7 +11300,7 @@
        "text": "First ends before second starts; second runs only if the guard held then."
       }
      ],
-     "idShort": "Capture_MoveToPosition_11",
+     "idShort": "Inspection_MoveToPosition_11",
      "first": {
       "keys": [
        {
@@ -11313,7 +11313,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Capture"
+        "value": "Inspection"
        }
       ],
       "type": "ModelReference"
@@ -11405,7 +11405,7 @@
        "text": "First ends before second starts; second runs only if the guard held then."
       }
      ],
-     "idShort": "Capture_MoveToPosition_12",
+     "idShort": "Inspection_MoveToPosition_12",
      "first": {
       "keys": [
        {
@@ -11418,7 +11418,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Capture"
+        "value": "Inspection"
        }
       ],
       "type": "ModelReference"
@@ -11510,7 +11510,7 @@
        "text": "First ends before second starts; second runs only if the guard held then."
       }
      ],
-     "idShort": "Capture_Releasing_InspectionStation",
+     "idShort": "Inspection_Releasing_InspectionStation",
      "first": {
       "keys": [
        {
@@ -11523,7 +11523,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Capture"
+        "value": "Inspection"
        }
       ],
       "type": "ModelReference"
@@ -11615,7 +11615,7 @@
        "text": "First ends before second starts; second runs only if the guard held then."
       }
      ],
-     "idShort": "Capture_Releasing_InspectionStation_2",
+     "idShort": "Inspection_Releasing_InspectionStation_2",
      "first": {
       "keys": [
        {
@@ -11628,7 +11628,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Capture"
+        "value": "Inspection"
        }
       ],
       "type": "ModelReference"
@@ -13246,7 +13246,7 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "MoveToPosition_9_Capture",
+     "idShort": "MoveToPosition_9_Inspection",
      "first": {
       "keys": [
        {
@@ -13276,7 +13276,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Capture"
+        "value": "Inspection"
        }
       ],
       "type": "ModelReference"
@@ -13502,7 +13502,7 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Occupying_InspectionStation_Capture",
+     "idShort": "Occupying_InspectionStation_Inspection",
      "first": {
       "keys": [
        {
@@ -13532,7 +13532,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Capture"
+        "value": "Inspection"
        }
       ],
       "type": "ModelReference"
@@ -13758,7 +13758,7 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Occupying_UnloadingStation_2_Scrap_2",
+     "idShort": "Occupying_UnloadingStation_2_Rejecting_2",
      "first": {
       "keys": [
        {
@@ -13788,7 +13788,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Scrap_2"
+        "value": "Rejecting_2"
        }
       ],
       "type": "ModelReference"
@@ -14014,7 +14014,7 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Occupying_UnloadingStation_Scrap",
+     "idShort": "Occupying_UnloadingStation_Rejecting",
      "first": {
       "keys": [
        {
@@ -14044,7 +14044,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Scrap"
+        "value": "Rejecting"
        }
       ],
       "type": "ModelReference"
@@ -14142,7 +14142,7 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Releasing_CappingStation_Capture",
+     "idShort": "Releasing_CappingStation_Inspection",
      "first": {
       "keys": [
        {
@@ -14172,7 +14172,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Capture"
+        "value": "Inspection"
        }
       ],
       "type": "ModelReference"
@@ -14270,7 +14270,7 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Releasing_FillingModule_Capture",
+     "idShort": "Releasing_FillingModule_Inspection",
      "first": {
       "keys": [
        {
@@ -14300,7 +14300,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Capture"
+        "value": "Inspection"
        }
       ],
       "type": "ModelReference"
@@ -14526,7 +14526,7 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Releasing_StopperingStation_Capture",
+     "idShort": "Releasing_StopperingStation_Inspection",
      "first": {
       "keys": [
        {
@@ -14556,7 +14556,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Capture"
+        "value": "Inspection"
        }
       ],
       "type": "ModelReference"
@@ -14590,7 +14590,7 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Scrap_2_Releasing_UnloadingStation_2",
+     "idShort": "Rejecting_2_Releasing_UnloadingStation_2",
      "first": {
       "keys": [
        {
@@ -14603,7 +14603,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Scrap_2"
+        "value": "Rejecting_2"
        }
       ],
       "type": "ModelReference"
@@ -14654,7 +14654,7 @@
        "text": "First ends before second starts."
       }
      ],
-     "idShort": "Scrap_Releasing_UnloadingStation",
+     "idShort": "Rejecting_Releasing_UnloadingStation",
      "first": {
       "keys": [
        {
@@ -14667,7 +14667,7 @@
        },
        {
         "type": "SubmodelElementCollection",
-        "value": "Scrap"
+        "value": "Rejecting"
        }
       ],
       "type": "ModelReference"

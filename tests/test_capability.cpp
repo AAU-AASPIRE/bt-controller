@@ -49,7 +49,7 @@ TEST(Capability, ResolvesFillingFromTheModulesAas)
 {
     const auto resolved = exec::resolveCapability(fixture(), filling());
     EXPECT_EQ(resolved.operation.submodel_id, AAS + "/submodels/Skills");
-    EXPECT_EQ(resolved.operation.id_short_path, "Dispensing/Start/Start");
+    EXPECT_EQ(resolved.operation.id_short_path, "Filling/Start/Start");
     EXPECT_EQ(resolved.outcomes, (std::set<std::string>{"InTolerance", "OutOfTolerance"}));
     EXPECT_EQ(resolved.errors, (std::map<long long, std::string>{{1, "NoContainer"}, {2, "AxisFault"}, {3, "PumpFault"}, {4, "ScaleUnstable"}}));
     ASSERT_EQ(resolved.subjects.size(), 6u);
@@ -62,7 +62,7 @@ TEST(Capability, ResolvesFillingFromTheModulesAas)
     EXPECT_EQ(resolved.call_hash, exec::callHash(resolved.call->call));
     EXPECT_EQ(resolved.call_hash.size(), 64u);
     // what the planner pins in the tree (pddl-planner's execution.skill.call_hash, the same dump of the Call)
-    EXPECT_EQ(resolved.call_hash, "d88a161768142d07247576cd2fa8b9e6e9348b55840ef724fa1a2b9285b97fb1");
+    EXPECT_EQ(resolved.call_hash, "9c9a26b120bb28871d63b527f57594a144fc5ae5b5e10e7cbf2d251835ad2181");
 
     // the Call evaluates as aas-model's test expects
     const json rim = {{"https://smartproductionlab.aau.dk/semantics/RimHeight", 35.0}};
@@ -112,7 +112,7 @@ TEST(Capability, TheCapabilityElementNamesItsContainer)
 {
     auto keys = filling();
     keys.push_back({{"type", "Capability"}, {"value", "Capability"}});
-    EXPECT_EQ(exec::resolveCapability(fixture(), keys).operation.id_short_path, "Dispensing/Start/Start");
+    EXPECT_EQ(exec::resolveCapability(fixture(), keys).operation.id_short_path, "Filling/Start/Start");
     EXPECT_EQ(exec::resolveCapability(fixture(), json{{"type", "ModelReference"}, {"keys", keys}}).outcomes.size(), 2u);
 }
 
@@ -122,7 +122,7 @@ TEST(Capability, RefusesWhatIsNotACapabilityTheTreeCanRun)
     missing[2]["value"] = "Capping";
     EXPECT_THROW(exec::resolveCapability(fixture(), missing), std::runtime_error);
     auto skill = json::array({{{"type", "Submodel"}, {"value", AAS + "/submodels/Skills"}},
-                              {{"type", "SubmodelElementCollection"}, {"value", "Dispensing"}}});
+                              {{"type", "SubmodelElementCollection"}, {"value", "Filling"}}});
     EXPECT_THROW(exec::resolveCapability(fixture(), skill), std::runtime_error);
     EXPECT_THROW(exec::resolveCapability(fixture(), json::array({{{"type", "AssetAdministrationShell"}, {"value", AAS}}})),
                  std::runtime_error);

@@ -12,7 +12,7 @@
 namespace exec
 {
     /// The Operation a capability is realized by: its submodel's id and the idShort path within it
-    /// ("Dispensing/Start/Start", or with dots).
+    /// ("Filling/Start/Start", or with dots).
     struct OperationRef
     {
         std::string submodel_id;

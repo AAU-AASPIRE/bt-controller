@@ -90,7 +90,7 @@ namespace
         spec.start = {"INSERT DATA { $module <" + LAB + "Filling> $unit }", {}};
         spec.call = std::move(call);
         spec.parameters = {{"InsertPosition", 40.0}}; // resolved by the planner: where the needle goes on its axis
-        spec.operation = {MODULE + "/submodels/Skills", "Dispensing/Start/Start"};
+        spec.operation = {MODULE + "/submodels/Skills", "Filling/Start/Start"};
         spec.outcomes["InTolerance"] = {"INSERT DATA { $unit <" + LAB + "FillResult> \"InTolerance\" . $unit <urn:p#source> $invocation }",
                                         {"ASK { $module <" + LAB + "Idle> true }"}};
         spec.outcomes["OutOfTolerance"] = {"INSERT DATA { $unit <" + LAB + "FillResult> \"OutOfTolerance\" }", {}};
