@@ -47,6 +47,11 @@ namespace exec::reading
             BASE + "aimc/ResponseSink/Sink/1/0"};
         const std::string OCCUPYING = std::string(LAB) + "Occupying";
         const std::string RELEASING = std::string(LAB) + "Releasing";
+        // modplan's MODULE_COMMANDS: the PackML commands as capabilities (vocabulary 0.29, D64 (4)), commands to the module
+        // itself as Occupy and Release are, which a free device takes from anyone.
+        const std::set<std::string> MODULE_COMMANDS = {
+            std::string(LAB) + "Clearing", std::string(LAB) + "Resetting", std::string(LAB) + "Starting",
+            std::string(LAB) + "ChangingMode", std::string(LAB) + "ToMaintenance", std::string(LAB) + "ToProduction"};
         const std::string TASK = std::string(LAB) + "Task";
         const std::string OCCUPIED_BY = std::string(LAB) + "OccupiedBy";
         // modplan's _product_types: the type AASs of Product and the kinds below it (aas-model's types, D39)
@@ -465,10 +470,10 @@ namespace exec::reading
 
             /// modplan's _implied_occupancy (D45, D50): `OccupiedBy(this resource) = occupant` as the Invariant's last
             /// term, the occupant added last where a capability with a unit subject has none. Not on Occupying nor on
-            /// Releasing, which ends the occupancy while it runs.
+            /// Releasing, which ends the occupancy while it runs, nor on the PackML commands (MODULE_COMMANDS).
             void implyOccupancy(Capability &c, const std::string &path)
             {
-                if (c.meaning == OCCUPYING || c.meaning == RELEASING)
+                if (c.meaning == OCCUPYING || c.meaning == RELEASING || MODULE_COMMANDS.count(c.meaning))
                     return;
                 int resource = -1, occupant = -1;
                 bool unit = false;
