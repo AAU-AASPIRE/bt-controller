@@ -866,3 +866,25 @@ TEST_F(Fixture, AMonitoredInvariantIsRecordedWhenItsResultChangesNotAtEveryTick)
         invariants += c.tags.at("check") == "Invariant" ? 1 : 0;
     EXPECT_EQ(invariants, 1u);
 }
+
+TEST(SkillTrace, ANodeCarriesWhatTheCallSentAnsweredAndRead)
+{
+    exec::CallResult result;
+    result.status = exec::CallStatus::Succeeded;
+    result.invoked = true;
+    result.invocation = "urn:uuid:c1";
+    result.inputs = {{"Position", {{"x", 120.0}, {"y", 360.0}}}};
+    result.outputs = {{"Weight", 2.01}};
+    result.subjects = nlohmann::json::array({{{"id", "urn:shuttle1"}, {"state", {{"urn:lab#X", 0.0}}}}});
+    auto fields = Skill::callFields(result, "urn:aas/CapabilityDescription/MoveToPosition");
+    EXPECT_EQ(nlohmann::json::parse(std::get<std::string>(fields.at("inputs"))), result.inputs);
+    EXPECT_EQ(nlohmann::json::parse(std::get<std::string>(fields.at("outputs"))), result.outputs);
+    EXPECT_EQ(nlohmann::json::parse(std::get<std::string>(fields.at("subjects"))), result.subjects);
+
+    exec::CallResult refused; // never sent: nothing was asked of the resource
+    refused.status = exec::CallStatus::PreconditionFailed;
+    refused.inputs = {{"Position", 1}};
+    fields = Skill::callFields(refused, "");
+    EXPECT_FALSE(fields.count("inputs"));
+    EXPECT_FALSE(fields.count("subjects"));
+}

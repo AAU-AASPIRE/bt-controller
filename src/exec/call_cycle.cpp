@@ -51,6 +51,7 @@ namespace exec
                         Timed timed(*this, "call");
                         subjects = readSubjects();
                         subjects_ = subjects;
+                        result_.subjects = subjects;
                         inputs();
                     }
                     {

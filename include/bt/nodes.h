@@ -155,6 +155,8 @@ namespace bt_nodes
     class Skill : public BT::StatefulActionNode
     {
     public:
+        /// A call's fields on its node's span: its status, outcome, invocation, and what it sent, answered and read (JSON).
+        static std::map<std::string, trace::Field> callFields(const exec::CallResult &result, const std::string &container);
         Skill(const std::string &name, const BT::NodeConfig &config, NodeContext &context);
         static BT::PortsList providedPorts();
         /// Resolve the capability and check the node against it; throws BT::RuntimeError when it does not fit.
@@ -188,7 +190,6 @@ namespace bt_nodes
         std::optional<exec::CallResult> last_;
         std::optional<trace::TaskTrace::NodeSpan> span_; // the node's span when the call started: for a late answer
         void traced(const exec::CallResult &result);
-        static std::map<std::string, trace::Field> callFields(const exec::CallResult &result, const std::string &container);
     };
 
     /// <Step node="Filling_1" capability="Filling" resource="..." role="Filler"> child </Step>: a leaf of the process

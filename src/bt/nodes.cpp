@@ -710,6 +710,14 @@ namespace bt_nodes
             fields["error"] = *result.error;
         if (!result.invocation.empty())
             fields["invocation"] = result.invocation;
+        // what was asked of the resource and what it answered, as sent (traceability, learned durations): JSON strings,
+        // since one field's type is fixed per measurement and inputs differ per capability
+        if (result.invoked && !result.inputs.is_null())
+            fields["inputs"] = result.inputs.dump();
+        if (!result.outputs.is_null())
+            fields["outputs"] = result.outputs.dump();
+        if (result.invoked && !result.subjects.is_null() && !result.subjects.empty())
+            fields["subjects"] = result.subjects.dump();
         if (result.status != exec::CallStatus::Succeeded && !result.message.empty())
             fields["message"] = result.message;
         return fields;

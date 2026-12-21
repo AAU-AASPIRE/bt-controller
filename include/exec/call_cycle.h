@@ -89,6 +89,7 @@ namespace exec
         std::string invocation;        // the call's IRI ($invocation)
         nlohmann::json inputs;         // what the Call sent
         nlohmann::json outputs;        // what the Operation answered
+        nlohmann::json subjects;       // the subjects' ids and state as read for the call (a Duration's Arguments among them)
         std::vector<std::string> steps; // what was done, in order, for the log (and the journal, phase 8)
         std::vector<trace::PhaseRecord> phases; // the cycle's phases as they ran, for the trace (D48)
         std::vector<trace::CheckRecord> checks; // its Pre, Post and awaits, a false one with its evidence
