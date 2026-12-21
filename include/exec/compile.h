@@ -4,6 +4,7 @@
 #include "exec/reading.h"
 
 #include <map>
+#include <optional>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -68,6 +69,17 @@ namespace exec::compile
     /// its role.
     Compiled compile(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
                      const std::string &product, const std::map<std::string, std::string> &assigned = {});
+
+    /// The tree "Release" that releases what a failed unit's task still holds (spec 17.4, plan D62), built when the unit
+    /// fails: for each resource of `held` (what the store shows OccupiedBy the task), the Releasing its graph planned for
+    /// it, as `compiled` (the unit's own compilation) has it, so with the subjects the plan bound (the first in the
+    /// leaves' order where the graph's branches release it more than once). They run at once, each tried `attempts` times
+    /// `pause_ms` apart (a device that restarts comes back), and whatever each ends with the tree goes on: its Pre decides,
+    /// from the model, and the resource that still has the unit (the shuttle the vial is on) is not released, held by the
+    /// failed task until an operator releases it. A resource the graph plans no Releasing for is left out. Empty where
+    /// nothing is left to release.
+    std::string releases(const Compiled &compiled, const graph::Graph &graph, const std::vector<std::string> &held,
+                         int attempts = 6, int pause_ms = 5000);
 
     /// Each role of `graph` -> the line's instances that may fill it: of its type (or its Only), offering every
     /// capability its leaves require. What the scheduler chooses among (step 8).

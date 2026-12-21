@@ -120,7 +120,7 @@ TEST(Compile, ChainsTheGraphWithItsGuards)
     // the good branch after Filling waits for it and its outcome InTolerance; the scrap branch for OutOfTolerance
     EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Filling") + "=InTolerance\""), std::string::npos);
     EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Filling") + "=OutOfTolerance\""), std::string::npos);
-    EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Capture") + "=Passed\""), std::string::npos);
+    EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Inspection") + "=Passed\""), std::string::npos);
     // a chain of leaves, one Sequence named after its first and its last (a move, the claim there, ...)
     EXPECT_NE(compiled.xml.find("<Sequence name=\"MoveToPosition"), std::string::npos);
     EXPECT_NE(compiled.xml.find(" to "), std::string::npos);
@@ -152,4 +152,31 @@ TEST(Compile, AdmitsAUnitIntoTheSupplyNestOfItsMaterial)
         if (k.property == LAB + "Material")
             k.initial.reset();
     EXPECT_THROW(exec::compile::supplyNest(f.line, reading, f.info.product), exec::compile::Refused);
+}
+
+TEST(Compile, ReleasesWhatAFailedTaskHoldsThroughTheReleasingsItsGraphPlanned)
+{
+    // Release on failure (spec 17.4, D62): built when a unit fails, from what the store shows its task holding.
+    const auto &f = fixture();
+    const auto compiled = exec::compile::compile(f.graph, f.line, f.reading, f.info.product);
+    const std::string aas = "https://smartproductionlab.aau.dk/aas/";
+    const std::string shuttle = compiled.roles.at("PlanarTableShuttle"), station = aas + "StopperingStationAAS";
+    const auto xml = exec::compile::releases(compiled, f.graph, {station, shuttle, "urn:planned:nothing"}, 4, 250);
+    EXPECT_NE(xml.find("main_tree_to_execute=\"Release\""), std::string::npos);
+    size_t leaves = 0;
+    for (auto at = xml.find("ID=\"Leaf\""); at != std::string::npos; at = xml.find("ID=\"Leaf\"", at + 1))
+        ++leaves;
+    EXPECT_EQ(leaves, 2u) << "one per held resource its graph releases, once though its branches release it thrice\n" << xml;
+    EXPECT_NE(xml.find("Release StopperingStationAAS"), std::string::npos);
+    EXPECT_NE(xml.find("num_attempts=\"4\""), std::string::npos);
+    EXPECT_NE(xml.find("msec=\"250\""), std::string::npos);
+    EXPECT_NE(xml.find("<Parallel"), std::string::npos) << "each resource released on its own, at once";
+    // the leaf as planned: the same attributes as the unit's tree has for it
+    for (const auto &[path, attrib] : compiled.leaves)
+        if (attrib.at("resource") == station && path.find("Releasing") != std::string::npos)
+        {
+            EXPECT_NE(xml.find("name=\"" + attrib.at("name") + "\""), std::string::npos) << attrib.at("name");
+            break;
+        }
+    EXPECT_EQ(exec::compile::releases(compiled, f.graph, {}), "") << "nothing to release";
 }

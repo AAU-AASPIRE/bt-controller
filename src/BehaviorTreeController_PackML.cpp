@@ -10,6 +10,7 @@
 
 #include "BehaviorTreeController.h"
 #include "bt/nodes.h"
+#include "exec/compile.h"
 #include "exec/journal.h"
 #include "exec/scheduling.h"
 
@@ -232,6 +233,62 @@ void BehaviorTreeController::Starting()
                 std::cerr << "Groot2 publisher not started: " << e.what() << std::endl;
             }
         }
+    };
+    // Release on failure (spec 17.4, D62): what the failed task still holds, from the store, released by a tree built
+    // now; what the model does not let go (the shuttle the vial is still on) stays held by the task until an operator
+    // releases it.
+    const auto heldBy = [this](const std::string &task)
+    {
+        std::vector<std::string> held;
+        if (state_store_)
+            for (const auto &row : state_store_->select(
+                     "SELECT ?r WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { ?r "
+                     "<https://smartproductionlab.aau.dk/semantics/OccupiedBy> <" + task + "> } } ORDER BY ?r"))
+                held.push_back(row.at("r").value);
+        return held;
+    };
+    batch_->make_release = [this, heldBy](const bt_run::UnitRecord &unit, BT::Blackboard::Ptr blackboard) -> std::optional<BT::Tree>
+    {
+        if (!compiled_process_ || !state_store_)
+            return std::nullopt;
+        const auto held = heldBy(unit.task);
+        std::optional<std::string> holder;
+        for (const auto &row : state_store_->select(
+                 "SELECT ?h WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { <" + unit.unit +
+                 "> <https://smartproductionlab.aau.dk/semantics/HeldBy> ?h } }"))
+            holder = row.at("h").value;
+        std::string names;
+        for (const auto &r : held)
+            names += " " + r.substr(r.rfind('/') + 1);
+        std::cerr << "unit " << unit.ordinal << " failed holding" << (names.empty() ? " nothing" : names)
+                  << (holder ? ", the unit held by " + holder->substr(holder->rfind('/') + 1) : "") << std::endl;
+        if (held.empty())
+            return std::nullopt;
+        // the unit's own compilation, with the instances the schedule gave its task: its planned Releasings
+        const auto &process = *compiled_process_;
+        std::map<std::string, std::string> assigned;
+        if (schedule_)
+            if (auto it = schedule_->assignments.find(unit.task); it != schedule_->assignments.end())
+                assigned = it->second;
+        const auto compiled = exec::compile::compile(process.graph, process.line, process.reading, process.product, assigned);
+        const auto xml = exec::compile::releases(compiled, process.graph, held);
+        if (xml.empty())
+            return std::nullopt;
+        auto tree = bt_factory_->createTreeFromText(xml, std::move(blackboard));
+        tree.applyVisitor([](BT::TreeNode *node)
+                          { if (auto *skill = dynamic_cast<bt_nodes::Skill *>(node)) skill->prepare(); });
+        return tree;
+    };
+    batch_->on_released = [heldBy](const bt_run::UnitRecord &unit, BT::NodeStatus)
+    {
+        std::string names;
+        for (const auto &r : heldBy(unit.task))
+            names += " " + r.substr(r.rfind('/') + 1);
+        if (!names.empty())
+            std::cerr << "unit " << unit.ordinal << " still holds" << names
+                      << ": held by the failed task until an operator releases it" << std::endl;
+        else
+            std::cerr << "unit " << unit.ordinal << " released everything it held" << std::endl;
     };
     batch_->on_ended = [this](const bt_run::UnitRecord &unit, BT::Tree &tree)
     {

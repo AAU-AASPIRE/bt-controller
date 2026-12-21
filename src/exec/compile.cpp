@@ -1074,6 +1074,41 @@ namespace exec::compile
         return fitting.front();
     }
 
+    std::string releases(const Compiled &compiled, const graph::Graph &graph, const std::vector<std::string> &held,
+                         int attempts, int pause_ms)
+    {
+        std::string inner;
+        std::set<std::string> done;
+        for (size_t i = 0; i < compiled.order.size(); ++i)
+        {
+            const auto &path = compiled.order[i];
+            const auto &process = graph.processes.at(path);
+            const auto leaf = compiled.leaves.find(path);
+            if (process.capability != LAB + "Releasing" || leaf == compiled.leaves.end())
+                continue;
+            const auto &resource = leaf->second.at("resource");
+            if (std::find(held.begin(), held.end(), resource) == held.end() || !done.insert(resource).second)
+                continue;
+            auto attrib = leaf->second;
+            attrib["outcome"] = "{release_outcome_" + two(i) + "}";
+            attrib["error"] = "{release_error_" + two(i) + "}";
+            const auto pause = element("Sequence", {{"name", "Pause before trying again"}}, "            ",
+                                       element("Sleep", {{"msec", std::to_string(pause_ms)}}, "              ") +
+                                           element("AlwaysFailure", {}, "              "));
+            const auto attempt = element("Fallback", {{"name", "Release attempt"}}, "          ",
+                                         element("SubTree", attrib, "            ") + pause);
+            inner += element("ForceSuccess", {{"name", "Release " + resource.substr(resource.rfind('/') + 1)}}, "      ",
+                             element("RetryUntilSuccessful", {{"name", "Tried again"}, {"num_attempts", std::to_string(attempts)}},
+                                     "        ", attempt));
+        }
+        if (inner.empty())
+            return "";
+        return "<root BTCPP_format=\"4\" main_tree_to_execute=\"Release\">\n  <BehaviorTree ID=\"Release\">\n" +
+               element("Parallel", {{"name", "Release what the failed task holds"}, {"success_count", "-1"},
+                                    {"failure_count", "1"}}, "    ", inner) +
+               "  </BehaviorTree>\n</root>\n";
+    }
+
     std::map<std::string, std::vector<std::string>> eligibleInstances(const graph::Graph &graph, const reading::Environment &line,
                                                                       const reading::Reading &reading)
     {
