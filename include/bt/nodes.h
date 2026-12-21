@@ -43,6 +43,10 @@ namespace bt_nodes
 
     /// The instance's trace, or null when there is none (no tracer, or a tree built without one).
     std::shared_ptr<trace::TaskTrace> taskTrace(const BT::TreeNode &node);
+    /// The span of the graph node (Step) `node` runs in: the leaf's SubTree keeps it as `_trace_span` (private, so
+    /// each leaf has its own while several run at once); empty outside a Step.
+    std::string traceSpan(const BT::TreeNode &node);
+    inline constexpr const char *TRACE_SPAN_KEY = "_trace_span";
 
     /// Parse a `bindings` port and resolve it against the blackboard.
     state::Bindings resolveBindings(const std::string &text, const BT::Blackboard &blackboard);
@@ -237,5 +241,7 @@ namespace bt_nodes
 
     private:
         std::shared_ptr<trace::TaskTrace> trace_; // while the step runs
+        std::string span_;                         // its span in trace_
+        void ended(const std::string &status);
     };
 }

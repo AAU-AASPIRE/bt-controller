@@ -265,6 +265,40 @@ TEST(Evidence, ReadsTheSubjectsStateWithProvenance)
     EXPECT_TRUE(collectEvidence(store, "urn:state", {{"w", state::Term::literal(1.0)}}).empty());
 }
 
+// ── Parallel branches: several nodes of one task open at once ──
+
+TEST(Task, NodesOpenAtOnceKeepTheirOwnSpansPhasesAndChecks)
+{
+    auto sink = std::make_shared<MemorySink>();
+    Tracer tracer(sink);
+    TaskTrace task(tracer, "urn:task");
+    task.begin(at(1));
+    const auto filling = task.beginNode({"06 Filling", "Filling", "urn:filling", "Filling"}, at(10));
+    const auto release = task.beginNode({"15 Releasing_LoadingModule", "Releasing", "urn:loading", "Loading"}, at(11));
+    task.phase(filling, {"invoke", at(12), at(100)});
+    task.phase(release, {"invoke", at(12), at(13)});
+    task.nodeField(filling, "outcome", std::string("InTolerance"));
+    task.endNode(release, "succeeded", at(14));
+    task.endNode(filling, "succeeded", at(101));
+    task.end("succeeded", at(102));
+
+    std::map<std::string, std::string> node_of_span;
+    for (const auto &p : sink->points())
+        if (p.measurement == "exec_node" && std::get<std::string>(p.fields.at("status")) == "succeeded")
+        {
+            node_of_span[std::get<std::string>(p.fields.at("span_id"))] = p.tags.at("node");
+            if (p.tags.at("node") == "06 Filling")
+            {
+                EXPECT_EQ(std::get<double>(p.fields.at("duration_ms")) * 1e6, 91.0); // 10 ns to 101 ns, not cut short
+                EXPECT_EQ(std::get<std::string>(p.fields.at("outcome")), "InTolerance");
+            }
+        }
+    ASSERT_EQ(node_of_span.size(), 2u); // neither ended the other
+    for (const auto &p : sink->points())
+        if (p.measurement == "exec_step")
+            EXPECT_EQ(node_of_span.at(std::get<std::string>(p.fields.at("parent_id"))), p.tags.at("node"));
+}
+
 // ── Where an order's trace goes (spec 17.10: the Order AAS's Variables/Log) ──
 
 TEST(Declared, TheOrderSaysWhereEachRecordsRowsGo)

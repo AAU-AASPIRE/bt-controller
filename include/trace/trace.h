@@ -203,17 +203,27 @@ namespace trace
             std::string resource;
             std::string role;
         };
-        void beginNode(NodeInfo info, Clock::time_point when = Clock::now());
+        /// A node's span begun; its id names it in the calls below. Several nodes of one task may be open at once: the
+        /// graph's parallel branches (a station released while the next one works).
+        std::string beginNode(NodeInfo info, Clock::time_point when = Clock::now());
         /// status: succeeded, failed, halted, skipped
-        void endNode(const std::string &status, Clock::time_point when = Clock::now());
-        bool inNode() const { return node_.has_value(); }
-        /// A field of the current node's span, written at its end (outcome, error, invocation, capability).
-        void nodeField(const std::string &key, Field value);
+        void endNode(const std::string &span, const std::string &status, Clock::time_point when = Clock::now());
+        bool inNode() const { return !nodes_.empty(); }
+        /// A field of the node's span, written at its end (outcome, error, invocation, capability).
+        void nodeField(const std::string &span, const std::string &key, Field value);
         /// The capability's short name as the node's tag, when the Step did not give one.
-        void nodeCapability(const std::string &capability);
+        void nodeCapability(const std::string &span, const std::string &capability);
+        /// A phase or check of the node `span` (empty or not open: of the task itself).
+        void phase(const std::string &span, const PhaseRecord &record, std::map<std::string, Field> fields = {});
+        void check(const std::string &span, const CheckRecord &record);
 
-        void phase(const PhaseRecord &record, std::map<std::string, Field> fields = {});
-        void check(const CheckRecord &record);
+        /// The same, of the one node open (tests, and code that runs one node at a time); none or several open: the
+        /// task's own.
+        void endNode(const std::string &status, Clock::time_point when = Clock::now()) { endNode(only(), status, when); }
+        void nodeField(const std::string &key, Field value) { nodeField(only(), key, std::move(value)); }
+        void nodeCapability(const std::string &capability) { nodeCapability(only(), capability); }
+        void phase(const PhaseRecord &record, std::map<std::string, Field> fields = {}) { phase(only(), record, std::move(fields)); }
+        void check(const CheckRecord &record) { check(only(), record); }
 
         /// Where the current node's span is, to record what comes after it has ended: a halted call's late answer.
         struct NodeSpan
@@ -222,7 +232,8 @@ namespace trace
             std::string span_id, parent_id;
             Clock::time_point start;
         };
-        std::optional<NodeSpan> nodeSpan() const;
+        std::optional<NodeSpan> nodeSpan(const std::string &span) const;
+        std::optional<NodeSpan> nodeSpan() const { return nodeSpan(only()); }
         /// A node's span, ended, completed by what came after (its point again, same series and time: the fields are
         /// added), and the phases and checks of it under the span. Only the tracer: from any thread.
         static void late(const Tracer &tracer, const NodeSpan &span, std::map<std::string, Field> fields,
@@ -239,10 +250,12 @@ namespace trace
             Clock::time_point start;
             std::map<std::string, Field> fields;
         };
-        std::optional<OpenNode> node_;
+        std::map<std::string, OpenNode> nodes_; // by span id
 
-        std::string parent() const { return node_ ? node_->span_id : span_id_; }
-        std::map<std::string, std::string> nodeTags() const;
+        std::string only() const { return nodes_.size() == 1 ? nodes_.begin()->first : std::string(); }
+        const OpenNode *open(const std::string &span) const;
+        std::string parent(const std::string &span) const { return open(span) ? span : span_id_; }
+        std::map<std::string, std::string> nodeTags(const std::string &span) const;
     };
 
     /// The last segment of an idShort path or IRI: "Filling" of ".../OfferedCapabilities/Filling".

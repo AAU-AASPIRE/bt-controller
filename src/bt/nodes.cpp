@@ -128,6 +128,21 @@ namespace bt_nodes
         }
     }
 
+    std::string traceSpan(const BT::TreeNode &node)
+    {
+        auto entry = node.config().blackboard->getAnyLocked(TRACE_SPAN_KEY);
+        if (!entry || entry->empty())
+            return {};
+        try
+        {
+            return entry->cast<std::string>();
+        }
+        catch (const std::exception &)
+        {
+            return {};
+        }
+    }
+
     namespace
     {
         nlohmann::json evidenceOf(NodeContext &context, const state::Bindings &bindings)
@@ -250,7 +265,7 @@ namespace bt_nodes
             record.polls = polls_;
             if (!holds && record.error.empty())
                 record.evidence = evidenceOf(context_, bindings);
-            trace->check(record);
+            trace->check(traceSpan(*this), record);
             polls_ = 0;
         }
         last_ = holds;
@@ -363,8 +378,9 @@ namespace bt_nodes
         std::map<std::string, trace::Field> fields;
         if (halted)
             fields["halted"] = true;
-        trace->phase({phase, record_.start, record_.end}, std::move(fields));
-        trace->check(record_);
+        const auto span = traceSpan(*this);
+        trace->phase(span, {phase, record_.start, record_.end}, std::move(fields));
+        trace->check(span, record_);
     }
 
     void AwaitQuery::onHalted() { traced(false, true); }
@@ -654,7 +670,7 @@ namespace bt_nodes
             { return trace::collectEvidence(*store, graph, bindings); };
         span_.reset();
         if (auto trace = context_.tracer ? taskTrace(*this) : nullptr)
-            span_ = trace->nodeSpan();
+            span_ = trace->nodeSpan(traceSpan(*this));
         call_ = std::make_unique<exec::AsyncCall>(std::move(spec), std::move(host));
         return BT::NodeStatus::RUNNING;
     }
@@ -667,18 +683,19 @@ namespace bt_nodes
         if (!trace)
             return;
         const std::string container = capability_ ? capability_->container : "";
-        trace->nodeCapability(trace::shortName(container));
+        const auto span = traceSpan(*this);
+        trace->nodeCapability(span, trace::shortName(container));
         for (auto &[key, value] : callFields(result, container))
-            trace->nodeField(key, std::move(value));
+            trace->nodeField(span, key, std::move(value));
         for (const auto &phase : result.phases)
         {
             std::map<std::string, trace::Field> fields;
             if (phase.phase == "invoke" && !result.invocation.empty())
                 fields["invocation"] = result.invocation;
-            trace->phase(phase, std::move(fields));
+            trace->phase(span, phase, std::move(fields));
         }
         for (const auto &check : result.checks)
-            trace->check(check);
+            trace->check(span, check);
     }
 
     std::map<std::string, trace::Field> Skill::callFields(const exec::CallResult &result, const std::string &container)
@@ -776,7 +793,7 @@ namespace bt_nodes
             passed_ = true;
             if (waited_)
                 if (auto trace = taskTrace(*this))
-                    trace->phase({"ready-wait", since_, trace::Clock::now()}, {{"waited_for", waited_for_}});
+                    trace->phase(traceSpan(*this), {"ready-wait", since_, trace::Clock::now()}, {{"waited_for", waited_for_}});
         }
         const auto status = child()->executeTick();
         if (BT::isStatusCompleted(status))
@@ -893,25 +910,33 @@ namespace bt_nodes
                     return value ? value.value() : std::string();
                 };
                 std::string node = text("node");
-                trace_->beginNode({node.empty() ? name() : node, text("capability"), text("resource"), text("role")});
+                span_ = trace_->beginNode({node.empty() ? name() : node, text("capability"), text("resource"), text("role")});
+                config().blackboard->set(TRACE_SPAN_KEY, span_);
             }
         }
         const auto status = child_node_->executeTick();
         if (BT::isStatusCompleted(status))
         {
-            if (trace_)
-                trace_->endNode(status == BT::NodeStatus::SUCCESS ? "succeeded" : "failed");
-            trace_.reset();
+            ended(status == BT::NodeStatus::SUCCESS ? "succeeded" : "failed");
             resetChild();
         }
         return status;
     }
 
-    void Step::halt()
+    void Step::ended(const std::string &status)
     {
         if (trace_)
-            trace_->endNode("halted");
+        {
+            trace_->endNode(span_, status);
+            config().blackboard->set(TRACE_SPAN_KEY, std::string());
+        }
         trace_.reset();
+        span_.clear();
+    }
+
+    void Step::halt()
+    {
+        ended("halted");
         BT::DecoratorNode::halt();
     }
 

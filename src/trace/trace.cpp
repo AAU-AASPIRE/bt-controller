@@ -421,11 +421,15 @@ namespace trace
 
     void TaskTrace::end(const std::string &result, std::map<std::string, Field> fields, Clock::time_point when)
     {
-        if (node_)
+        // the nodes still open end with the task, and carry why it failed
+        std::vector<std::string> open_spans;
+        for (const auto &[span, node] : nodes_)
+            open_spans.push_back(span);
+        for (const auto &span : open_spans)
         {
             for (const auto &[key, value] : fields)
-                node_->fields.emplace(key, value); // the node it failed in carries why
-            endNode(result == "halted" ? "halted" : "failed", when);
+                nodes_.at(span).fields.emplace(key, value);
+            endNode(span, result == "halted" ? "halted" : "failed", when);
         }
         fields["span_id"] = span_id_;
         fields["status"] = result;
@@ -436,48 +440,55 @@ namespace trace
         tracer_.write({"exec_task", {{"task", task_}}, fields, start_});
     }
 
-    std::map<std::string, std::string> TaskTrace::nodeTags() const
+    const TaskTrace::OpenNode *TaskTrace::open(const std::string &span) const
+    {
+        auto it = span.empty() ? nodes_.end() : nodes_.find(span);
+        return it == nodes_.end() ? nullptr : &it->second;
+    }
+
+    std::map<std::string, std::string> TaskTrace::nodeTags(const std::string &span) const
     {
         std::map<std::string, std::string> tags{{"task", task_}};
-        if (node_)
+        if (const auto *node = open(span))
         {
-            tags["node"] = node_->info.node;
-            tags["capability"] = node_->info.capability;
-            tags["resource"] = node_->info.resource;
-            tags["role"] = node_->info.role;
+            tags["node"] = node->info.node;
+            tags["capability"] = node->info.capability;
+            tags["resource"] = node->info.resource;
+            tags["role"] = node->info.role;
         }
         return tags;
     }
 
-    void TaskTrace::beginNode(NodeInfo info, Clock::time_point when)
+    std::string TaskTrace::beginNode(NodeInfo info, Clock::time_point when)
     {
-        if (node_)
-            endNode("failed", when); // a node left without its end: the tree moved on past it
-        node_ = OpenNode{std::move(info), newId(), when, {}};
-        tracer_.write({"exec_node", nodeTags(),
-                       {{"span_id", node_->span_id}, {"parent_id", span_id_}, {"status", std::string("running")}},
-                       when});
+        const auto span = newId();
+        nodes_[span] = OpenNode{std::move(info), span, when, {}};
+        tracer_.write({"exec_node", nodeTags(span),
+                       {{"span_id", span}, {"parent_id", span_id_}, {"status", std::string("running")}}, when});
+        return span;
     }
 
-    void TaskTrace::endNode(const std::string &status, Clock::time_point when)
+    void TaskTrace::endNode(const std::string &span, const std::string &status, Clock::time_point when)
     {
-        if (!node_)
+        const auto *node = open(span);
+        if (!node)
             return;
-        auto fields = node_->fields;
-        fields["span_id"] = node_->span_id;
+        auto fields = node->fields;
+        fields["span_id"] = span;
         fields["parent_id"] = span_id_;
         fields["status"] = status;
         fields["end_ns"] = nanos(when);
-        fields["duration_ms"] = millis(node_->start, when);
-        tracer_.write({"exec_node", nodeTags(), std::move(fields), node_->start});
-        node_.reset();
+        fields["duration_ms"] = millis(node->start, when);
+        tracer_.write({"exec_node", nodeTags(span), std::move(fields), node->start});
+        nodes_.erase(span);
     }
 
-    std::optional<TaskTrace::NodeSpan> TaskTrace::nodeSpan() const
+    std::optional<TaskTrace::NodeSpan> TaskTrace::nodeSpan(const std::string &span) const
     {
-        if (!node_)
+        const auto *node = open(span);
+        if (!node)
             return std::nullopt;
-        return NodeSpan{nodeTags(), node_->span_id, span_id_, node_->start};
+        return NodeSpan{nodeTags(span), span, span_id_, node->start};
     }
 
     void TaskTrace::late(const Tracer &tracer, const NodeSpan &span, std::map<std::string, Field> fields,
@@ -512,35 +523,35 @@ namespace trace
         }
     }
 
-    void TaskTrace::nodeField(const std::string &key, Field value)
+    void TaskTrace::nodeField(const std::string &span, const std::string &key, Field value)
     {
-        if (node_)
-            node_->fields[key] = std::move(value);
+        if (auto it = nodes_.find(span); it != nodes_.end())
+            it->second.fields[key] = std::move(value);
     }
 
-    void TaskTrace::nodeCapability(const std::string &capability)
+    void TaskTrace::nodeCapability(const std::string &span, const std::string &capability)
     {
-        if (node_ && node_->info.capability.empty())
-            node_->info.capability = capability;
+        if (auto it = nodes_.find(span); it != nodes_.end() && it->second.info.capability.empty())
+            it->second.info.capability = capability;
     }
 
-    void TaskTrace::phase(const PhaseRecord &record, std::map<std::string, Field> fields)
+    void TaskTrace::phase(const std::string &span, const PhaseRecord &record, std::map<std::string, Field> fields)
     {
-        auto tags = nodeTags();
+        auto tags = nodeTags(span);
         tags["phase"] = record.phase;
         fields["span_id"] = newId();
-        fields["parent_id"] = parent();
+        fields["parent_id"] = parent(span);
         fields["end_ns"] = nanos(record.end);
         fields["duration_ms"] = millis(record.start, record.end);
         tracer_.write({"exec_step", std::move(tags), std::move(fields), record.start});
     }
 
-    void TaskTrace::check(const CheckRecord &record)
+    void TaskTrace::check(const std::string &span, const CheckRecord &record)
     {
-        auto tags = nodeTags();
+        auto tags = nodeTags(span);
         tags["check"] = record.kind;
         std::map<std::string, Field> fields{{"span_id", newId()},
-                                            {"parent_id", parent()},
+                                            {"parent_id", parent(span)},
                                             {"result", record.result},
                                             {"polls", record.polls},
                                             {"end_ns", nanos(record.end)},
