@@ -61,6 +61,15 @@ namespace bt_run
         std::function<void(const UnitRecord &, BT::Tree &)> on_admitted;
         std::function<void(const UnitRecord &, BT::Tree &)> on_ended;
 
+        /// Release on failure (spec 17.4, plan D62): when a unit's tree fails, the tree that releases what its task still
+        /// holds, built then (just in time: what it holds is the store's, not the graph's) on the unit's blackboard;
+        /// nothing where there is nothing to release. The unit's slot runs it before the unit ends; the task's turns pass
+        /// on at once. A release tree that throws or fails ends the unit as well: what it did not release stays held.
+        using MakeRelease = std::function<std::optional<BT::Tree>(const UnitRecord &, BT::Blackboard::Ptr)>;
+        MakeRelease make_release;
+        /// Called when a failed unit's release tree has ended, before on_ended.
+        std::function<void(const UnitRecord &, BT::NodeStatus)> on_released;
+
         /// Admit units into free slots, then tick every running instance once; an instance that ends frees its slot.
         /// A node that throws fails its unit only (UnitRecord::error); a tree that cannot be built throws, since every
         /// unit's would fail the same way. RUNNING while units are running or to come; then SUCCESS if every unit
@@ -85,6 +94,8 @@ namespace bt_run
         {
             std::size_t unit; // index into units_
             BT::Tree tree;
+            BT::Blackboard::Ptr blackboard;
+            std::optional<BT::Tree> release; // running once the unit's tree failed (make_release)
         };
         MakeTree make_tree_;
         BatchOptions options_;
@@ -97,5 +108,9 @@ namespace bt_run
         std::size_t target() const; // units to admit, counting replacements
         void admit(std::size_t slot);
         void end(std::size_t slot, BT::NodeStatus status);
+        /// Tick a tree once; a node that throws fails it (the unit's record says what and where).
+        BT::NodeStatus tickTree(BT::Tree &tree, UnitRecord &record);
+        /// Start the failed unit's release tree; false where there is none.
+        bool startRelease(std::size_t slot);
     };
 }

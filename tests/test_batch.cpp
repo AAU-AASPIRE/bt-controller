@@ -284,3 +284,58 @@ TEST_F(Fixture, MetricsReportEachUnitAndTheNodesSummedOverUnits)
     EXPECT_EQ(report["by_node"][0]["failure"], 1);
     EXPECT_EQ(report["by_category"]["action"]["success"], 2);
 }
+
+TEST_F(Fixture, AFailedUnitsReleaseRunsInItsSlotBeforeItEndsAndItsTurnsPassAtOnce)
+{
+    // Release on failure (spec 17.4, D62): the tree is built when the unit fails, on its blackboard.
+    Batch batch(tree(2, /*fail ordinal*/ 1), {.quantity = 2, .instances = 1}, "urn:process");
+    std::vector<std::string> events;
+    batch.on_admitted = [&](const bt_run::UnitRecord &unit, BT::Tree &)
+    {
+        if (unit.ordinal == 1)
+            batch.turns().set({{"urn:station", {unit.task}}});
+    };
+    batch.make_release = [&](const bt_run::UnitRecord &unit, BT::Blackboard::Ptr blackboard) -> std::optional<BT::Tree>
+    {
+        events.push_back("release " + std::to_string(unit.ordinal));
+        EXPECT_TRUE(batch.turns().order().at("urn:station").empty()) << "its turns passed on when it failed";
+        EXPECT_EQ(blackboard->get<std::string>("unit"), unit.unit) << "on the unit's own blackboard";
+        return factory.createTreeFromText(R"(<root BTCPP_format="4"><BehaviorTree ID="Release">
+            <Work ticks="3" unit="{unit}" ordinal="{ordinal}"/></BehaviorTree></root>)", blackboard);
+    };
+    batch.on_released = [&](const bt_run::UnitRecord &unit, BT::NodeStatus status)
+    { events.push_back("released " + std::to_string(unit.ordinal) + " " + BT::toStr(status)); };
+    batch.on_ended = [&](const bt_run::UnitRecord &unit, BT::Tree &)
+    { events.push_back("ended " + std::to_string(unit.ordinal) + " " + BT::toStr(unit.status)); };
+    EXPECT_EQ(runToEnd(batch), BT::NodeStatus::FAILURE);
+    EXPECT_EQ(events, (std::vector<std::string>{"release 1", "released 1 SUCCESS", "ended 1 FAILURE", "ended 2 SUCCESS"}));
+    EXPECT_EQ(line.log.size(), 6u) << "the unit's work, its release's, then the next unit's: the slot was its until released";
+}
+
+TEST_F(Fixture, AFailedUnitWithNothingToReleaseEndsAtOnce)
+{
+    Batch batch(tree(1, 1), {.quantity = 1, .instances = 1}, "urn:process");
+    int asked = 0;
+    batch.make_release = [&](const bt_run::UnitRecord &, BT::Blackboard::Ptr) -> std::optional<BT::Tree> { ++asked; return std::nullopt; };
+    EXPECT_EQ(batch.tick(), BT::NodeStatus::RUNNING);
+    EXPECT_EQ(batch.tick(), BT::NodeStatus::FAILURE) << "ended on the tick it failed";
+    EXPECT_EQ(asked, 1);
+}
+
+TEST_F(Fixture, AReleaseThatFailsStillEndsTheUnitAndKeepsItsOwnError)
+{
+    const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit">
+        <Throws name="Resolve" ordinal="{ordinal}" at="1"/></BehaviorTree></root>)";
+    Batch batch([this, xml](BT::Blackboard::Ptr blackboard) { return factory.createTreeFromText(xml, blackboard); },
+                {.quantity = 1, .instances = 1}, "urn:process");
+    batch.make_release = [&](const bt_run::UnitRecord &, BT::Blackboard::Ptr blackboard) -> std::optional<BT::Tree>
+    {
+        return factory.createTreeFromText(R"(<root BTCPP_format="4"><BehaviorTree ID="Release">
+            <Throws name="Release" ordinal="1" at="1"/></BehaviorTree></root>)", blackboard);
+    };
+    BT::NodeStatus released = BT::NodeStatus::IDLE;
+    batch.on_released = [&](const bt_run::UnitRecord &, BT::NodeStatus status) { released = status; };
+    EXPECT_EQ(runToEnd(batch), BT::NodeStatus::FAILURE);
+    EXPECT_EQ(released, BT::NodeStatus::FAILURE);
+    EXPECT_NE(batch.units()[0].error_node.find("Resolve"), std::string::npos) << "the unit's own error, not its release's";
+}

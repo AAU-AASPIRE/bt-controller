@@ -52,7 +52,7 @@ namespace bt_run
         blackboard->set("task", record.task);
         blackboard->set("ordinal", static_cast<int>(record.ordinal));
         blackboard->set("ProcessAASId", process_aas_id_);
-        auto instance = std::make_unique<Instance>(Instance{units_.size(), make_tree_(blackboard)});
+        auto instance = std::make_unique<Instance>(Instance{units_.size(), make_tree_(blackboard), blackboard, std::nullopt});
         units_.push_back(record);
         BT_LOG_INFO("unit " << record.ordinal << "/" << options_.quantity << " admitted in slot " << slot << ": "
                             << record.unit << " (task " << record.task << ")");
@@ -74,6 +74,54 @@ namespace bt_run
         slots_[slot].reset();
     }
 
+    BT::NodeStatus Batch::tickTree(BT::Tree &tree, UnitRecord &record)
+    {
+        try
+        {
+            return tree.tickOnce();
+        }
+        catch (const std::exception &e)
+        {
+            if (const auto *node = dynamic_cast<const BT::NodeExecutionError *>(&e))
+            {
+                record.error = node->originalMessage();
+                record.error_node = node->failedNode().node_path;
+            }
+            else
+                record.error = e.what();
+            BT_LOG_ERROR("unit " << record.ordinal << ": " << (record.error_node.empty() ? "" : record.error_node + ": ")
+                                 << record.error);
+            try
+            {
+                tree.haltTree(); // what still runs: a call already sent finishes on its own thread
+            }
+            catch (const std::exception &halting)
+            {
+                BT_LOG_ERROR("unit " << record.ordinal << ": halting its tree: " << halting.what());
+            }
+            return BT::NodeStatus::FAILURE;
+        }
+    }
+
+    bool Batch::startRelease(std::size_t slot)
+    {
+        auto &instance = *slots_[slot];
+        auto &record = units_[instance.unit];
+        turns_->drop(record.task); // the units behind it need not wait for its release
+        if (!make_release)
+            return false;
+        try
+        {
+            instance.release = make_release(record, instance.blackboard);
+        }
+        catch (const std::exception &e)
+        {
+            BT_LOG_ERROR("unit " << record.ordinal << ": no release tree: " << e.what());
+            instance.release.reset();
+        }
+        return instance.release.has_value();
+    }
+
     BT::NodeStatus Batch::tick()
     {
         for (std::size_t slot = 0; slot < slots_.size(); ++slot)
@@ -82,33 +130,25 @@ namespace bt_run
                 admit(slot);
             if (!slots_[slot])
                 continue;
-            BT::NodeStatus status;
-            try
+            auto &instance = *slots_[slot];
+            auto &record = units_[instance.unit];
+            if (instance.release)
             {
-                status = slots_[slot]->tree.tickOnce();
+                // the failed unit's release (D62): the unit ends once it has
+                UnitRecord releasing = record; // a release that throws keeps the unit's own error
+                const auto released = tickTree(*instance.release, releasing);
+                if (BT::isStatusCompleted(released))
+                {
+                    BT_LOG_INFO("unit " << record.ordinal << ": release " << BT::toStr(released));
+                    if (on_released)
+                        on_released(record, released);
+                    end(slot, BT::NodeStatus::FAILURE);
+                }
+                continue;
             }
-            catch (const std::exception &e)
-            {
-                auto &record = units_[slots_[slot]->unit];
-                if (const auto *node = dynamic_cast<const BT::NodeExecutionError *>(&e))
-                {
-                    record.error = node->originalMessage();
-                    record.error_node = node->failedNode().node_path;
-                }
-                else
-                    record.error = e.what();
-                BT_LOG_ERROR("unit " << record.ordinal << ": " << (record.error_node.empty() ? "" : record.error_node + ": ")
-                                     << record.error);
-                try
-                {
-                    slots_[slot]->tree.haltTree(); // what still runs: a call already sent finishes on its own thread
-                }
-                catch (const std::exception &halting)
-                {
-                    BT_LOG_ERROR("unit " << record.ordinal << ": halting its tree: " << halting.what());
-                }
-                status = BT::NodeStatus::FAILURE;
-            }
+            const auto status = tickTree(instance.tree, record);
+            if (status == BT::NodeStatus::FAILURE && startRelease(slot))
+                continue; // its release runs from the next tick, in its slot
             if (BT::isStatusCompleted(status))
             {
                 end(slot, status);
@@ -123,8 +163,12 @@ namespace bt_run
     void Batch::halt()
     {
         for (auto &instance : slots_)
+        {
+            if (instance && instance->release && instance->release->rootNode())
+                instance->release->haltTree();
             if (instance && instance->tree.rootNode())
                 instance->tree.haltTree();
+        }
     }
 
     std::size_t Batch::running() const
