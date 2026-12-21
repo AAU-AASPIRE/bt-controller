@@ -38,6 +38,7 @@ namespace exec::compile
         const std::string BASE = "https://smartproductionlab.aau.dk/";
         const std::string CATALOG = BASE + "aas/types/";
         const std::string RESOURCE_TYPE = BASE + "Resource";
+        const std::string TASK_TYPE = BASE + "Task";       // a task AAS (D64 (4)): work that makes no unit
 
         std::string iri(const std::string &value) { return "<" + value + ">"; }
 
@@ -1260,16 +1261,22 @@ namespace exec::compile
         for (size_t i = 0; i < compiled.order.size(); ++i)
             index[compiled.order[i]] = i;
 
-        // The unit's initial values: its type's Knowledge.
+        // The unit's initial values: its type's Knowledge. A task's graph (the process is of a task AAS, D64 (4)) makes no
+        // unit: nothing is admitted.
+        const auto *shell = line.shell(product);
+        const bool task = shell && shell->value("assetInformation", nlohmann::json::object()).value("assetType", "") == TASK_TYPE;
         std::map<std::string, nlohmann::json> unit;
-        for (const auto &k : reading.knowledge)
-            if (!k.subject && k.initial && k.aas == product)
-                unit.emplace(k.property, *k.initial);
-
-        unit[BASE + "semantics/HeldBy"] = supplyNest(line, reading, product);
+        if (!task)
+        {
+            for (const auto &k : reading.knowledge)
+                if (!k.subject && k.initial && k.aas == product)
+                    unit.emplace(k.property, *k.initial);
+            unit[BASE + "semantics/HeldBy"] = supplyNest(line, reading, product);
+        }
 
         TreeCompiler compiler(line, reading, product, unit);
-        compiled.admit = compiler.admit();
+        if (!task)
+            compiled.admit = compiler.admit();
 
         const auto within = [&](const std::optional<std::string> &refines) -> std::optional<std::string>
         {
@@ -1406,11 +1413,12 @@ namespace exec::compile
                                         {"after", join(waits, ";")}, {"when", join(guards, ";")}, {"done", key("done_", tail)}},
                               "      ", inner);
         }
-        const auto sequence = element("Update", compiled.admit, "      ") +
+        const auto sequence = (compiled.admit.empty() ? std::string() : element("Update", compiled.admit, "      ")) +
                               element("Parallel", {{"name", "The graph"}, {"success_count", "-1"}, {"failure_count", "1"}},
                                       "      ", chains);
         compiled.xml = "<root BTCPP_format=\"4\" main_tree_to_execute=\"Unit\">\n  <BehaviorTree ID=\"Unit\">\n" +
-                       element("Sequence", {{"name", "One unit"}}, "    ", sequence) + "  </BehaviorTree>\n</root>\n";
+                       element("Sequence", {{"name", task ? "One task" : "One unit"}}, "    ", sequence) +
+                       "  </BehaviorTree>\n</root>\n";
         return compiled;
     }
 }
