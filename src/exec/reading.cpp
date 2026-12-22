@@ -402,6 +402,74 @@ namespace exec::reading
                 return found;
             }
 
+            /// The resource's LearnedDurations entry for the Duration at `relations_path` (from the submodel's idShort).
+            std::optional<LearnedDuration> learned(const nlohmann::json &submodel, const std::string &relations_path)
+            {
+                const auto slash = relations_path.find('/');
+                const auto wanted = (slash == std::string::npos ? relations_path : relations_path.substr(slash + 1)) + "/Duration";
+                const auto named = [](const nlohmann::json &element, const std::string &id_short) -> const nlohmann::json *
+                {
+                    for (const auto &child : children(element))
+                        if (child.value("idShort", "") == id_short)
+                            return &child;
+                    return nullptr;
+                };
+                const auto number = [](const nlohmann::json *element) -> std::optional<double>
+                {
+                    if (!element)
+                        return std::nullopt;
+                    try
+                    {
+                        return std::stod(element->value("value", ""));
+                    }
+                    catch (const std::exception &)
+                    {
+                        return std::nullopt;
+                    }
+                };
+                for (const auto *sm : env_.submodelsOf(env_.owner(submodel["id"])))
+                {
+                    if (semanticId(*sm) != LEARNED_DURATIONS)
+                        continue;
+                    for (const auto &entry : children(*sm))
+                    {
+                        const auto *duration = named(entry, "Duration");
+                        if (!duration || !duration->contains("value") || !(*duration)["value"].is_object())
+                            continue;
+                        const auto &keys = (*duration)["value"].value("keys", EMPTY);
+                        if (keys.empty() || keys[0].value("value", "") != submodel.value("id", ""))
+                            continue;
+                        std::string path;
+                        for (std::size_t i = 1; i < keys.size(); ++i)
+                            path += (i > 1 ? "/" : "") + keys[i].value("value", "");
+                        if (path != wanted)
+                            continue;
+                        LearnedDuration found;
+                        found.count = static_cast<long>(number(named(entry, "Count")).value_or(0));
+                        if (const auto *r = named(entry, "Residual"))
+                            found.residual = r->value("value", "Duration");
+                        if (const auto *f = named(entry, "FittedTo"))
+                            found.fitted_to = f->value("value", "");
+                        if (const auto *q = named(entry, "Quantiles"))
+                            found.p50 = number(named(*q, "P50")).value_or(0);
+                        if (const auto *listed = named(entry, "Parameters"))
+                            for (const auto &parameter : children(*listed))
+                            {
+                                const auto *replaces = named(parameter, "Replaces");
+                                const auto value = number(named(parameter, "Value"));
+                                if (!replaces || !value || !replaces->contains("value") || !(*replaces)["value"].is_object())
+                                    continue;
+                                std::string key;
+                                for (const auto &k : (*replaces)["value"].value("keys", EMPTY))
+                                    key += (key.empty() ? "" : "/") + k.value("value", "");
+                                found.parameters[key] = *value;
+                            }
+                        return found;
+                    }
+                }
+                return std::nullopt;
+            }
+
             Capability capability(const nlohmann::json &submodel, const nlohmann::json &container,
                                   const nlohmann::json &relations, const std::string &path)
             {
@@ -446,6 +514,9 @@ namespace exec::reading
                         {
                         }
                 }
+                if (found.duration_formula)
+                    found.duration_signature = formulaSignature(*found.duration_formula);
+                found.learned = learned(submodel, relations_path);
                 if (const auto *call = find(relations, CALL))
                 {
                     found.has_call = true;
@@ -803,6 +874,29 @@ namespace exec::reading
             element["value"].is_array())
             return element["value"];
         return EMPTY;
+    }
+
+    std::string formulaSignature(const nlohmann::json &formula)
+    {
+        const auto keysOf = [](const nlohmann::json &reference)
+        {
+            std::string joined;
+            if (reference.is_object())
+                for (const auto &k : reference.value("keys", EMPTY))
+                    joined += (joined.empty() ? "" : "/") + k.value("value", "");
+            return joined;
+        };
+        std::string text, arguments;
+        for (const auto &child : children(formula))
+        {
+            if (child.value("idShort", "") == "Text" && child.contains("value") && child["value"].is_string())
+                text = child["value"].get<std::string>();
+            else if (child.value("idShort", "") == "Arguments")
+                for (const auto &argument : children(child))
+                    arguments += "\n" + keysOf(argument.value("first", nlohmann::json::object())) + " -> " +
+                                 keysOf(argument.value("second", nlohmann::json::object()));
+        }
+        return text + arguments;
     }
 
     std::string semanticId(const nlohmann::json &element)

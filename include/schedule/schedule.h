@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 
 #include <map>
+#include <set>
 #include <optional>
 #include <string>
 #include <utility>
@@ -116,6 +117,7 @@ namespace schedule
         std::optional<int> wip;   // at most this many units started and not ended at once
         double time_limit = 10.0; // seconds for both solves together
         int workers = 0;          // CP-SAT's search workers; 0: its default
+        std::map<std::string, std::set<std::string>> learned; // leaf -> the instances whose duration was learned (D65)
     };
 
     /// A leaf of a unit as scheduled; `reason`: the constraint that holds its start ("after <leaf>", "after <task> on

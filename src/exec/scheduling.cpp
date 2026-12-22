@@ -68,7 +68,8 @@ namespace exec::scheduling
             return nullptr;
         }
 
-        /// A leaf as run on one instance: what its subjects are, and its Duration's Formula evaluated.
+        /// A leaf as run on one instance: what its subjects are, and its Duration's Formula evaluated (with what was
+        /// learned of it, `learned`, where that may be taken).
         struct Run
         {
             const graph::Graph &graph;
@@ -78,6 +79,7 @@ namespace exec::scheduling
             const graph::Process &process;
             const reading::Capability &capability;
             const std::string &instance;
+            const reading::LearnedDuration *learned;
 
             std::string holder(const std::string &role) const
             {
@@ -153,6 +155,15 @@ namespace exec::scheduling
                             const auto &element = argument.value("second", nlohmann::json::object()).value("keys", nlohmann::json::array());
                             if (element.empty())
                                 throw std::runtime_error("an Argument reads nothing");
+                            std::string key;
+                            for (const auto &k : element)
+                                key += (key.empty() ? "" : "/") + k.value("value", "");
+                            if (learned)
+                                if (const auto it = learned->parameters.find(key); it != learned->parameters.end())
+                                {
+                                    values.push_back(it->second); // the learned value instead of the authored one
+                                    continue;
+                                }
                             std::vector<std::string> parts;
                             for (std::size_t i = 1; i < element.size(); ++i)
                                 parts.push_back(element[i].value("value", ""));
@@ -162,7 +173,12 @@ namespace exec::scheduling
                             values.push_back(std::stod(found->value("value", "")));
                         }
                     }
-                return static_cast<schedule::Time>(std::llround(evaluateFormula((*text)["value"].get<std::string>(), values) * 1000.0));
+                double seconds = evaluateFormula((*text)["value"].get<std::string>(), values);
+                if (learned && learned->residual == "Difference")
+                    seconds += learned->p50;
+                else if (learned && learned->residual == "Ratio")
+                    seconds *= learned->p50;
+                return static_cast<schedule::Time>(std::llround(seconds * 1000.0));
             }
         };
 
@@ -171,6 +187,16 @@ namespace exec::scheduling
             return std::any_of(leaves.begin(), leaves.end(), [&](const std::string &path)
                                { return graph.processes.at(path).capability == REJECTING; });
         }
+    }
+
+    const reading::LearnedDuration *usableLearned(const reading::Capability &capability)
+    {
+        if (!capability.learned || capability.learned->count < MIN_LEARNED_RUNS)
+            return nullptr;
+        const auto &learned = *capability.learned;
+        if (capability.duration_formula)
+            return learned.residual != "Duration" && learned.fitted_to == capability.duration_signature ? &learned : nullptr;
+        return learned.residual == "Duration" ? &learned : nullptr;
     }
 
     std::vector<std::pair<std::string, std::string>> assumedOutcomes(const graph::Graph &graph)
@@ -257,11 +283,22 @@ namespace exec::scheduling
             process.roles.push_back(std::move(scheduled));
         }
 
-        const auto duration = [&](const std::string &instance, const std::string &meaning) -> std::optional<schedule::Time>
+        // A Value's duration: the learned median where it may be taken (also where no Value is authored: a Rate's
+        // capability, D65), else the nominal Value.
+        const auto duration = [&](const std::string &instance, const std::string &meaning, bool &learned) -> std::optional<schedule::Time>
         {
+            learned = false;
             for (const auto &c : reading.capabilities)
-                if (c.aas == instance && c.meaning == meaning && c.duration)
-                    return static_cast<schedule::Time>(std::llround(*c.duration * 1000.0));
+                if (c.aas == instance && c.meaning == meaning)
+                {
+                    if (const auto *l = usableLearned(c); l && !c.duration_formula)
+                    {
+                        learned = true;
+                        return static_cast<schedule::Time>(std::llround(l->p50 * 1000.0));
+                    }
+                    if (c.duration)
+                        return static_cast<schedule::Time>(std::llround(*c.duration * 1000.0));
+                }
             return std::nullopt;
         };
         for (const auto &path : leaves)
@@ -275,7 +312,10 @@ namespace exec::scheduling
                 bool first = true;
                 for (const auto &instance : it != eligible.end() ? it->second : std::vector<std::string>{})
                 {
-                    const auto d = duration(instance, p.capability).value_or(DEFAULT_DURATION);
+                    bool learned = false;
+                    const auto d = duration(instance, p.capability, learned).value_or(DEFAULT_DURATION);
+                    if (learned)
+                        found.learned[path].insert(instance);
                     if (first)
                         leaf.duration = d;
                     else if (d != leaf.duration)
@@ -315,7 +355,7 @@ namespace exec::scheduling
                     const auto *capability = capabilityOf(instance, p.capability);
                     if (!capability)
                         continue;
-                    const Run run{graph, line, eligible, positions, p, *capability, instance};
+                    const Run run{graph, line, eligible, positions, p, *capability, instance, usableLearned(*capability)};
                     try
                     {
                         const auto left = run.leaves();
@@ -326,6 +366,8 @@ namespace exec::scheduling
                             if (const auto where = stands.find(instance); where != stands.end())
                                 start = positions.at(where->second);
                             const auto d = run.duration(start);
+                            if (run.learned)
+                                found.learned[path].insert(instance);
                             if (first)
                                 scheduled->duration = d;
                             else if (d != scheduled->duration)
@@ -435,6 +477,8 @@ namespace exec::scheduling
                     item["role"] = *leaf.role;
                 if (!leaf.durations.empty())
                     item["durations_ms"] = leaf.durations;
+                if (const auto it = problem.learned.find(leaf.path); it != problem.learned.end())
+                    item["learned"] = it->second; // the instances whose duration was learned, not authored (D65)
                 inputs["leaves"].push_back(std::move(item));
             }
             for (const auto &[leaf, outcome] : process.assumed)

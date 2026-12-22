@@ -118,6 +118,22 @@ namespace exec::reading
         Operand operand;
     };
 
+    /// What the learner wrote of a capability's Duration on its resource (spec 17.11, D65): the resource AAS's
+    /// LearnedDurations entry whose Duration reference names this capability's Duration.
+    struct LearnedDuration
+    {
+        long count = 0;
+        std::string residual = "Duration"; // Duration (a Value), Difference or Ratio (a Formula's)
+        double p50 = 0;
+        std::string fitted_to;              // a Formula's signature when fitted
+        std::map<std::string, double> parameters; // by the replaced element's key values joined with '/'
+    };
+
+    inline constexpr const char *LEARNED_DURATIONS = "https://smartproductionlab.aau.dk/submodels/LearnedDurations/1/0";
+
+    /// A Formula's signature (spec 17.11): its Text, then per Argument `<first's key values>/… -> <second's>/…`, a line each.
+    std::string formulaSignature(const nlohmann::json &formula);
+
     struct Capability
     {
         std::string aas;
@@ -129,6 +145,8 @@ namespace exec::reading
         std::vector<CallInput> inputs;
         std::optional<double> duration; // its Duration's nominal Value, seconds
         std::optional<nlohmann::json> duration_formula; // its Duration's Formula (Text and Arguments), the scheduler's to evaluate
+        std::string duration_signature;                  // that Formula's signature
+        std::optional<LearnedDuration> learned;          // what was learned of it, where anything was
     };
 
     struct Knowledge

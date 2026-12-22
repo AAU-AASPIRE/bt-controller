@@ -232,3 +232,114 @@ TEST(Scheduling, AMoveTakesItsDistanceFromWhereTheLeafBeforeLeftTheShuttle)
         else
             EXPECT_EQ(instance.available, 0) << instance.id;
 }
+
+namespace
+{
+    /// The lab's line with a LearnedDurations submodel on each shuttle (a learned Speed and a residual for the move)
+    /// and on the loading module (its Loading), as modlearn writes it (spec 17.11).
+    exec::reading::Environment learnedLine(const std::string &fitted_to_suffix, long count)
+    {
+        const auto &f = fixture();
+        const auto element = [](const std::string &id_short, const std::string &value, const std::string &type = "xs:string")
+        { return nlohmann::json{{"idShort", id_short}, {"modelType", "Property"}, {"valueType", type}, {"value", value}}; };
+        const auto reference = [](const std::string &id_short, const nlohmann::json &keys)
+        { return nlohmann::json{{"idShort", id_short}, {"modelType", "ReferenceElement"}, {"value", {{"type", "ModelReference"}, {"keys", keys}}}}; };
+        const auto durationKeys = [](const exec::reading::Capability &c)
+        {
+            nlohmann::json keys = nlohmann::json::array({{{"type", "Submodel"}, {"value", c.aas + "/submodels/CapabilityDescription"}}});
+            std::string rest = c.path.substr(c.path.find('/') + 1) + "/CapabilityRelations/Duration";
+            for (std::size_t at = 0; at != std::string::npos;)
+            {
+                const auto next = rest.find('/', at);
+                keys.push_back({{"type", "SubmodelElementCollection"}, {"value", rest.substr(at, next - at)}});
+                at = next == std::string::npos ? next : next + 1;
+            }
+            return keys;
+        };
+        std::map<std::string, nlohmann::json> learned; // aas -> its LearnedDurations entries
+        for (const auto &c : f.reading.capabilities)
+        {
+            if (c.meaning == LAB + "Transporting" && c.duration_formula)
+            {
+                nlohmann::json speed;
+                for (const auto &child : exec::reading::children(*c.duration_formula))
+                    if (child.value("idShort", "") == "Arguments")
+                        for (const auto &argument : exec::reading::children(child))
+                        {
+                            const auto &keys = argument["second"]["keys"];
+                            if (keys.back().value("value", "") == "Value" && keys[keys.size() - 2].value("value", "") == "Speed")
+                                speed = keys;
+                        }
+                learned[c.aas].push_back({{"idShort", "MoveToPosition"}, {"modelType", "SubmodelElementCollection"}, {"value", {
+                    reference("Duration", durationKeys(c)), element("Residual", "Difference"),
+                    element("FittedTo", c.duration_signature + fitted_to_suffix),
+                    {{"idShort", "Parameters"}, {"modelType", "SubmodelElementList"}, {"value", {{{"modelType", "SubmodelElementCollection"}, {"value", {
+                        reference("Replaces", speed), element("Value", "400.0", "xs:double")}}}}}},
+                    {{"idShort", "Quantiles"}, {"modelType", "SubmodelElementCollection"}, {"value", {element("P50", "0.1", "xs:double")}}},
+                    element("Count", std::to_string(count), "xs:int")}}});
+            }
+            if (c.meaning == LAB + "Loading")
+                learned[c.aas].push_back({{"idShort", "Loading"}, {"modelType", "SubmodelElementCollection"}, {"value", {
+                    reference("Duration", durationKeys(c)), element("Residual", "Duration"),
+                    {{"idShort", "Quantiles"}, {"modelType", "SubmodelElementCollection"}, {"value", {element("P50", "2.05", "xs:double")}}},
+                    element("Count", std::to_string(count), "xs:int")}}});
+        }
+        auto envs = nlohmann::json::array();
+        for (auto env : load("line_envs.json"))
+        {
+            auto &shell = env["assetAdministrationShells"][0];
+            if (const auto it = learned.find(shell.value("id", "")); it != learned.end())
+            {
+                const std::string id = it->first + "/submodels/LearnedDurations";
+                env["submodels"].push_back({{"id", id}, {"idShort", "LearnedDurations"}, {"modelType", "Submodel"},
+                                            {"semanticId", {{"type", "ExternalReference"}, {"keys", {{{"type", "GlobalReference"}, {"value", exec::reading::LEARNED_DURATIONS}}}}}},
+                                            {"submodelElements", it->second}});
+                shell["submodels"].push_back({{"type", "ModelReference"}, {"keys", {{{"type", "Submodel"}, {"value", id}}}}});
+            }
+            if (env["assetAdministrationShells"][0]["assetInformation"].value("assetType", "") != "https://smartproductionlab.aau.dk/Process")
+                envs.push_back(env);
+        }
+        return exec::reading::Environment::fromEnvironments(envs);
+    }
+
+    std::map<std::string, long long> moveDurations(const schedule::Problem &problem)
+    {
+        std::map<std::string, long long> moves;
+        for (const auto &leaf : problem.processes[0].leaves)
+            if (leaf.capability == LAB + "Transporting")
+                moves[fixture().graph.processes.at(leaf.path).binding->subjects.at(1).role] = leaf.duration;
+        return moves;
+    }
+}
+
+TEST(Scheduling, LearnedDurationsReplaceTheAuthoredWhereEnoughRunsStandBehindThemAndTheFormulaIsStillTheirs)
+{
+    const auto &f = fixture();
+    const auto line = learnedLine("", 10);
+    const auto reading = exec::reading::read(line, {LAB + "Free", LAB + "Location"});
+    const auto eligible = exec::compile::eligibleInstances(f.graph, line, reading);
+    const auto problem = exec::scheduling::problem(f.graph, line, reading, eligible, {"urn:task:1"}, labPositions());
+    // the move: the learned Speed (400 mm/s) in the authored Formula, Acceleration and CallOverhead as authored, plus
+    // the residual's median (0.1 s)
+    EXPECT_EQ(moveDurations(problem).at("FillingModule"),
+              std::llround((std::hypot(60.0, 480.0) / 400.0 + 400.0 / 2000.0 + 0.5 + 0.1) * 1000.0));
+    bool loading = false;
+    for (const auto &leaf : problem.processes[0].leaves)
+        if (leaf.capability == LAB + "Loading")
+        {
+            loading = true;
+            EXPECT_EQ(leaf.duration, 2050);
+            EXPECT_TRUE(problem.learned.count(leaf.path)) << "the solve says it took a learned duration";
+        }
+    EXPECT_TRUE(loading);
+
+    // fitted to another Formula, or on too few runs: the authored durations stand
+    for (const auto &[suffix, count] : std::vector<std::pair<std::string, long>>{{" + 1", 10}, {"", 3}})
+    {
+        const auto other = learnedLine(suffix, count);
+        const auto r = exec::reading::read(other, {LAB + "Free", LAB + "Location"});
+        const auto p = exec::scheduling::problem(f.graph, other, r, exec::compile::eligibleInstances(f.graph, other, r),
+                                                 {"urn:task:1"}, labPositions());
+        EXPECT_EQ(moveDurations(p).at("FillingModule"), travel(60, 480)) << suffix << " " << count;
+    }
+}

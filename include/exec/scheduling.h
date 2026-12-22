@@ -22,6 +22,12 @@ namespace exec::scheduling
     inline constexpr const char *REJECTING = "https://smartproductionlab.aau.dk/semantics/Rejecting";
     /// A leaf whose capability states no nominal Duration: this long (ms).
     inline constexpr schedule::Time DEFAULT_DURATION = 1000;
+    /// A learned Duration (spec 17.11, D65) is taken from this many runs on; fewer, the authored one.
+    inline constexpr long MIN_LEARNED_RUNS = 5;
+
+    /// What was learned of a capability's Duration where it may be taken: enough runs, and for a Formula fitted to the
+    /// Formula the capability states now (its signature); else nullptr, and the authored Duration stands.
+    const reading::LearnedDuration *usableLearned(const reading::Capability &capability);
 
     /// Where things are, as the state store has it: identity (an AAS's id, a place's `<submodel id>#<path>`) ->
     /// meaning (lab:AbsoluteX, lab:AbsoluteY) -> value (mm, the line's frame).
