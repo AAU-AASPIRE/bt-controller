@@ -176,6 +176,11 @@ void BehaviorTreeController::Starting()
     }
     // The schedule (step 8): which instances each unit's roles get, the order on each, how many at once.
     const bool scheduled = scheduleBatch(pid, options);
+    if (!no_instance_.empty())
+    {
+        Aborting();
+        return;
+    }
 
     // What the journal holds of earlier runs of this process: units not ended, calls not settled (plan 4.9). They
     // are reported, not yet reconciled (phase 8): the batch admits new units beside them.

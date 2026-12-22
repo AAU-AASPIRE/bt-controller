@@ -99,6 +99,7 @@ namespace
 
 bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::BatchOptions &options)
 {
+    no_instance_.clear();
     if (!compiled_process_)
         return false;
     try
@@ -110,8 +111,12 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
         auto eligible = exec::compile::eligibleInstances(process.graph, process.line, process.reading);
         // Production only on what is in Production, serves no task and carries no unit (D64 (2), (7)): a resource the
         // store shows in another mode (a failed task took it out to Maintenance), still occupied (by a task that ended)
-        // or with a unit on it (a restart forgot the claim, not the vial) is left out.
-        if (state_store_)
+        // or with a unit on it (a restart forgot the claim, not the vial) is left out. Not for a task's graph (D64 (4)):
+        // a task is about resources out of production (the readiness task brings them up), and names its own.
+        const auto *product = process.line.shell(process.product);
+        const bool task = product && product->value("assetInformation", nlohmann::json::object()).value("assetType", "") ==
+                                         "https://smartproductionlab.aau.dk/Task";
+        if (state_store_ && !task)
         {
             std::set<std::string> out;
             for (const auto &row : state_store_->select(
@@ -136,6 +141,13 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
                     else
                         kept.push_back(instance);
                 instances = std::move(kept);
+                if (instances.empty())
+                    no_instance_ = role;
+            }
+            if (!no_instance_.empty())
+            {
+                std::cerr << pid << ": no instance in production for the role " << no_instance_ << ": not started" << std::endl;
+                return false;
             }
         }
         // Where the places and the shuttles are (D60): what the Formula Durations of moves read.

@@ -123,6 +123,9 @@ private:
     /// instances it assigns and `options` given the tasks and the schedule's N. False, and nothing changed, where there
     /// is no graph or no schedule: the batch then runs as compiled, every unit on the same instances.
     bool scheduleBatch(const std::string &process_id, bt_run::BatchOptions &options);
+    /// Set by scheduleBatch where a role has no instance in production (D64 (2)): the batch is not started at all, not
+    /// run on whatever instance unscheduled.
+    std::string no_instance_;
     bt_run::RunMetrics metrics_;
     std::unique_ptr<BT::Groot2Publisher> bt_publisher_; // follows the unit in slot 0
     mutable std::mutex status_mutex_;
