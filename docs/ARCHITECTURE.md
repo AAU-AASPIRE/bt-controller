@@ -39,7 +39,8 @@ again, beside the ticking trees, when a unit ends or fails, answers an outcome t
 planned end by more than a margin (the learned P95 over the median, else half the duration; at least `BT_LATE_MARGIN`,
 3 s) or passes ahead of one not admitted. What has run is taken from the task traces as fact and a running unit keeps its
 instances; the order on every instance and the instances of the units to come are free. An answer the line has meanwhile
-contradicted is not taken. After a failure no unit is admitted until a schedule read after it holds; where none runs and
+contradicted is not taken. Meanwhile the next unit in the order may start (D72, `nextUp`): where what it starts on is free
+or without another to choose, the new schedule keeps its instances and its place; the units after it wait for the answer. After a failure no unit is admitted until a schedule read after it holds; where none runs and
 none can be made, the batch ends (FAILURE) with those it has. `BT_RESCHEDULE_TIME_LIMIT` (3 s; 0: never, N spawned at once
 as before) bounds each solve. Every solve is in the trace with its trigger.
 

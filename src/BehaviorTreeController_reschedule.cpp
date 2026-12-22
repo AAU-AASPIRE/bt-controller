@@ -47,7 +47,9 @@ bool BehaviorTreeController::mayAdmit(const std::string &task)
 {
     if (!schedule_ || !compiled_process_)
         return true;
-    if (!agenda_.open() || batch_->working().size() != batch_->running())
+    const bool kept = resolving_ && agenda_.holds() &&
+                      std::find(resolving_->kept.begin(), resolving_->kept.end(), task) != resolving_->kept.end();
+    if ((!agenda_.open() && !kept) || batch_->working().size() != batch_->running())
         return false; // its instances may change, or be going out of production with the unit being released
     if (batch_->running() == 0)
         return true; // nothing left that could free what it waits for
@@ -115,18 +117,29 @@ void BehaviorTreeController::reschedule()
         auto problem = exec::scheduling::remaining(process->graph, process->line, process->reading, eligible, running, pending,
                                                    positionsNow(), now);
         problem.time_limit = app_params_.reschedule_time_limit;
-        for (auto &unit : problem.units) // none is admitted before the answer: planned from now, each would be late by the solve
-            if (std::find(pending.begin(), pending.end(), unit.task) != pending.end())
+        // The next goes on as it is and may start meanwhile (D72); the others wait for the answer, and planned from now,
+        // each would be late by the solve.
+        std::vector<std::string> kept;
+        if (agenda_.holds())
+            kept = exec::scheduling::nextUp(process->graph, *schedule_, order,
+                                            exec::scheduling::taken(process->graph, runningUnits(true)), eligible, pending);
+        exec::scheduling::keep(problem, process->graph, *schedule_, kept);
+        const auto in = [](const std::vector<std::string> &tasks, const std::string &task)
+        { return std::find(tasks.begin(), tasks.end(), task) != tasks.end(); };
+        for (auto &unit : problem.units)
+            if (in(pending, unit.task) && !in(kept, unit.task))
                 unit.release = now + static_cast<schedule::Time>(app_params_.reschedule_time_limit * 1000.0);
         problem.workers = static_cast<int>(std::max(1u, std::thread::hardware_concurrency() / 2)); // the trees go on
         batch_->turns().mark();
-        auto answer = std::async(std::launch::async, [process, problem, pending]
+        auto answer = std::async(std::launch::async, [process, problem, pending, kept, in]
                                  {
             Resolve::Answer found{schedule::solve(problem), {}, std::chrono::system_clock::now()};
             std::map<std::map<std::string, std::string>, std::string> compiled;
             if (found.schedule.solved())
                 for (const auto &task : pending)
                 {
+                    if (in(kept, task))
+                        continue; // its tree stands
                     const auto &assigned = found.schedule.assignments.at(task);
                     auto it = compiled.find(assigned);
                     if (it == compiled.end())
@@ -135,7 +148,7 @@ void BehaviorTreeController::reschedule()
                     found.trees[task] = it->second;
                 }
             return found; });
-        resolving_.emplace(Resolve{trigger, std::move(problem), pending, std::move(answer)});
+        resolving_.emplace(Resolve{trigger, std::move(problem), pending, kept, std::move(answer)});
     }
     catch (const std::exception &e)
     {
@@ -164,6 +177,8 @@ void BehaviorTreeController::applyResolve()
         auto &found = answer.schedule;
         std::cerr << "Rescheduled (" << resolve.trigger << "): " << found.status << " in " << found.solve_time << " s, "
                   << resolve.pending.size() << " unit(s) to come";
+        if (!resolve.kept.empty())
+            std::cerr << " (" << resolve.kept.size() << " kept)";
         if (found.makespan)
             std::cerr << ", the batch ends at " << *found.makespan / 1000.0 << " s";
         std::cerr << std::endl;
@@ -182,11 +197,12 @@ void BehaviorTreeController::applyResolve()
             return answered(Answer::Contradicted, resolve.trigger);
         }
         const auto working = batch_->working();
+        const auto waiting = batch_->pending(); // without those kept and admitted while it was solved
         for (const auto &unit : resolve.problem.units) // ended while it was solved
             if (std::find(working.begin(), working.end(), unit.task) == working.end() &&
-                std::find(resolve.pending.begin(), resolve.pending.end(), unit.task) == resolve.pending.end())
+                std::find(waiting.begin(), waiting.end(), unit.task) == waiting.end())
                 batch_->turns().drop(unit.task);
-        const auto pending = exec::scheduling::startOrder(found, resolve.pending);
+        const auto pending = exec::scheduling::startOrder(found, waiting);
         batch_->replan(pending);
         for (auto &[task, xml] : answer.trees)
             unit_xml_[task] = std::move(xml);

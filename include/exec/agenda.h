@@ -37,6 +37,9 @@ namespace exec::scheduling
         /// Whether units may be admitted on the schedule that stands.
         bool open() const { return wanted_.empty() && !solving_ && !blocked_; }
         bool failed() const { return wanted_ == "failure"; }
+        /// Whether what the schedule that stands names is still in production: a unit the new one keeps may be admitted
+        /// while it is made (D72).
+        bool holds() const { return !blocked_; }
         /// The trigger to solve for now, if any; the solve is under way until `answered` or `cancel`.
         std::optional<std::string> take(schedule::Time now)
         {

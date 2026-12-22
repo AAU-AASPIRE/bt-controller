@@ -153,6 +153,7 @@ private:
         std::string trigger;
         schedule::Problem problem;
         std::vector<std::string> pending;
+        std::vector<std::string> kept; // the first of them, left as they were: admitted meanwhile (D72)
         std::future<Answer> answer;
     };
     std::optional<Resolve> resolving_;
@@ -161,7 +162,8 @@ private:
     std::chrono::system_clock::time_point origin_;     // the schedule's time 0
     /// The units whose trees run, as the scheduler reads them; `failed`: those being released too.
     std::vector<exec::scheduling::Running> runningUnits(bool failed);
-    /// Whether the next unit may be admitted: what it starts on is free, and no new schedule is under way.
+    /// Whether the next unit may be admitted: what it starts on is free, and no new schedule is under way that
+    /// may change it.
     bool mayAdmit(const std::string &task);
     /// After each tick: ask for a new schedule where one is wanted, take the one that is ready.
     void reschedule();

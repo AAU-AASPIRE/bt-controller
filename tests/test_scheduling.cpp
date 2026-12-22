@@ -455,15 +455,29 @@ namespace
         std::string fails;                                 // "<task> <node>" that fails; the instances its unit holds are out
         std::set<std::string> out;                         // instances taken out
         std::vector<std::string> triggers, finished, failed;
+        schedule::Time solving = 0;                        // how long a solve takes, the line going on meanwhile
+        bool keeps = true;                                 // whether the next unit is kept, and admitted meanwhile (D72)
+        std::size_t kept_admitted = 0;                     // those admitted while it was solved
         schedule::Time waited = 0;                         // the longest a unit held one opening claim without the next
         std::map<std::string, std::map<std::string, std::string>> instances; // task -> role -> instance, as admitted
         std::map<std::string, schedule::Time> admitted_at;
+        std::map<std::string, schedule::Time> begun;       // "<task> <node>" -> how long it takes
         schedule::Schedule schedule;
         bt_nodes::TurnLedger turns;
         std::vector<Running> running;
         std::vector<std::string> pending;
         std::set<std::string> noticed;
         schedule::Time now = 0;
+        struct Answer
+        {
+            std::string trigger;
+            schedule::Problem problem;
+            schedule::Schedule schedule;
+            schedule::Time at; // when it is there
+        };
+        std::optional<Answer> answer;
+        std::vector<std::string> kept;
+        std::string wanted; // while one is solved
 
         const exec::scheduling::Ran *ran(const Running &unit, const std::string &path) const
         {
@@ -482,12 +496,34 @@ namespace
                 unit.passing = turns.passing(unit.task);
             auto problem = exec::scheduling::remaining(f.graph, f.line, f.reading, open, running, pending, positions, now);
             problem.time_limit = 1.0;
+            kept.clear();
+            if (keeps && solving > 0 && trigger != "start" && trigger != "failure")
+                kept = exec::scheduling::nextUp(f.graph, schedule, turns.order(), exec::scheduling::taken(f.graph, running), open,
+                                                pending);
+            exec::scheduling::keep(problem, f.graph, schedule, kept);
+            if (trigger != "start")
+                for (auto &unit : problem.units)
+                    if (std::count(pending.begin(), pending.end(), unit.task) && !std::count(kept.begin(), kept.end(), unit.task))
+                        unit.release = now + solving;
             turns.mark();
             auto found = schedule::solve(problem);
             ASSERT_TRUE(found.solved()) << trigger << " at " << now << ": " << found.status
                                         << (found.conflicts.empty() ? "" : " " + found.conflicts.front());
+            answer = {trigger, std::move(problem), std::move(found), trigger == "start" ? now : now + solving};
+            if (answer->at <= now)
+                apply();
+        }
+
+        void apply()
+        {
+            auto [trigger, problem, found, at] = std::move(*answer);
+            answer.reset();
+            kept.clear();
             ASSERT_TRUE(turns.replace(exec::scheduling::turns(found, problem))) << trigger;
             pending = exec::scheduling::startOrder(found, pending);
+            for (const auto &unit : problem.units) // ended while it was solved
+                if (std::count(finished.begin(), finished.end(), unit.task) || std::count(failed.begin(), failed.end(), unit.task))
+                    turns.drop(unit.task);
             for (const auto &unit : running)
                 for (const auto &[role, instance] : unit.assigned)
                     ASSERT_EQ(found.assignments.at(unit.task).at(role), instance) << "a running unit keeps its instances";
@@ -501,18 +537,22 @@ namespace
             solve("start");
             for (; (!pending.empty() || !running.empty()) && now < 1000000 && !::testing::Test::HasFatalFailure(); now += 100)
             {
-                std::string want;
+                if (answer && now >= answer->at)
+                    apply();
+                std::string want = answer ? "" : std::exchange(wanted, "");
                 const auto taken = [&]
                 {
                     for (auto &unit : running)
                         unit.passing = turns.passing(unit.task);
                     return exec::scheduling::taken(f.graph, running);
                 };
-                while (!pending.empty() &&
+                while (!pending.empty() && want.empty() &&
+                       (!answer || (wanted != "failure" && std::count(kept.begin(), kept.end(), pending.front()))) &&
                        (running.empty() || exec::scheduling::mayStart(f.graph, schedule, turns.order(),
                                                                       taken(), pending.front())))
                 {
                     const auto task = pending.front();
+                    kept_admitted += answer.has_value();
                     pending.erase(pending.begin());
                     instances[task] = schedule.assignments.at(task);
                     admitted_at[task] = now;
@@ -543,7 +583,7 @@ namespace
                     running.erase(running.begin() + static_cast<std::ptrdiff_t>(i));
                     want = state == "failed" ? "failure" : state;
                 }
-                if (want.empty())
+                if (want.empty() && !answer)
                     for (const auto &[why, what] : {std::pair{"outcome", exec::scheduling::unassumed(f.graph, f.reading, schedule, running, noticed)},
                                                     std::pair{"drift", exec::scheduling::late(f.graph, f.reading, schedule, running, now, noticed, 3000)}})
                         if (!what.empty())
@@ -551,7 +591,9 @@ namespace
                             noticed.insert(what);
                             want = why;
                         }
-                if (!want.empty() && (!pending.empty() || (want != "ended" && !running.empty())))
+                if (answer)
+                    wanted = want.empty() || wanted == "failure" ? wanted : want;
+                else if (!want.empty() && (!pending.empty() || (want != "ended" && !running.empty())))
                     solve(want);
             }
         }
@@ -593,7 +635,9 @@ namespace
                     else
                     {
                         const auto *planned = schedule.at(unit.task, path);
-                        const auto takes = (planned ? planned->duration : 1000) * (slower.count(key) ? slower.at(key) : 1.0);
+                        // as planned when it began: a schedule made meanwhile plans it as long as it already runs
+                        const auto usual = begun.try_emplace(key, planned ? planned->duration : 1000).first->second;
+                        const auto takes = usual * (slower.count(key) ? slower.at(key) : 1.0);
                         if (now - r.start < takes)
                             continue;
                         if (fails == key)
@@ -650,6 +694,36 @@ namespace
         }
     };
 
+    /// claimsFirst's line with six carriers: the first place holds the units up, not the carriers.
+    const Fixture &sixCarriers()
+    {
+        static const Fixture found = []
+        {
+            Fixture f = claimsFirst();
+            auto line = nlohmann::json::array();
+            for (const auto &env : load("line_envs.json"))
+            {
+                const auto &shell = env["assetAdministrationShells"][0];
+                if (shell["assetInformation"].value("assetType", "") == "https://smartproductionlab.aau.dk/Process")
+                    continue;
+                line.push_back(env);
+                const std::string name = "PlanarShuttle3";
+                if (last(shell.value("id", "")) == name)
+                    for (const std::string copy : {"PlanarShuttle4", "PlanarShuttle5", "PlanarShuttle6"})
+                    {
+                        auto text = env.dump();
+                        for (auto at = text.find(name); at != std::string::npos; at = text.find(name, at + copy.size()))
+                            text.replace(at, name.size(), copy);
+                        line.push_back(nlohmann::json::parse(text));
+                    }
+            }
+            f.line = exec::reading::Environment::fromEnvironments(line);
+            f.reading = exec::reading::read(f.line, {LAB + "Free", LAB + "Location"});
+            return f;
+        }();
+        return found;
+    }
+
     const std::vector<std::string> FIVE{"urn:t:1", "urn:t:2", "urn:t:3", "urn:t:4", "urn:t:5"};
 }
 
@@ -692,6 +766,49 @@ TEST(Rescheduling, AUnitTakesAllItStartsWithOrWaitsWithNone)
         at_once += at == 0;
     EXPECT_EQ(at_once, 1u) << "the others wait for the first place without a carrier";
     EXPECT_LE(line.waited, 300) << "none holds a carrier while another is in the first place";
+}
+
+TEST(Rescheduling, TheNextUnitStartsWhileAScheduleIsMade)
+{
+    std::map<bool, schedule::Time> took;
+    for (const bool keeps : {false, true})
+    {
+        Line line(sixCarriers());
+        ASSERT_EQ(line.eligible.at(line.sharedRole()).size(), 6u);
+        line.solving = 4000;
+        line.keeps = keeps;
+        std::vector<std::string> tasks;
+        for (int i = 1; i <= 12; ++i)
+            tasks.push_back("urn:t:" + std::to_string(i));
+        line.run(tasks);
+        ASSERT_FALSE(HasFatalFailure());
+        EXPECT_EQ(line.finished.size(), tasks.size());
+        EXPECT_EQ(line.kept_admitted > 0, keeps);
+        took[keeps] = line.now;
+    }
+    EXPECT_LT(took.at(true), took.at(false));
+}
+
+TEST(Rescheduling, OnlyAUnitThatCanStartAsItIsIsKept)
+{
+    const auto &f = claimsFirst();
+    Line line(f);
+    line.pending = FIVE;
+    line.solve("start");
+    ASSERT_FALSE(HasFatalFailure());
+    const auto first = line.pending.front();
+    const auto carrier = line.schedule.assignments.at(first).at(line.sharedRole());
+    std::string place; // what else it starts on, of which there is one
+    for (const auto &path : exec::scheduling::openingClaims(f.graph))
+        if (const auto &role = f.graph.processes.at(path).binding->role; role != line.sharedRole())
+            place = line.schedule.assignments.at(first).at(role);
+    const auto next = [&](const std::map<std::string, std::string> &held)
+    { return exec::scheduling::nextUp(f.graph, line.schedule, line.turns.order(), held, line.eligible, line.pending); };
+    EXPECT_EQ(next({}), std::vector<std::string>{first}) << "the second is not first in the place they share";
+    EXPECT_EQ(next({{place, "urn:t:0"}}), std::vector<std::string>{first}) << "there is no other to wait for";
+    EXPECT_TRUE(next({{carrier, "urn:t:0"}}).empty()) << "another may be free: the new schedule decides";
+    std::erase(line.eligible.at(line.sharedRole()), carrier);
+    EXPECT_TRUE(next({}).empty()) << "its carrier is out of production";
 }
 
 TEST(Rescheduling, AFailedUnitFreesWhatTheNextStartsWithAndTheOthersFinish)
@@ -764,7 +881,9 @@ TEST(Rescheduling, AfterAFailureNoUnitIsAdmittedUntilAScheduleReadAfterItHolds)
     agenda.want("ended");
     ASSERT_EQ(agenda.take(0), "ended");
     EXPECT_FALSE(agenda.open()) << "a solve is under way";
+    EXPECT_TRUE(agenda.holds()) << "a unit the new schedule keeps may start";
     agenda.want("failure"); // while it is solved
+    EXPECT_FALSE(agenda.holds());
     agenda.want("ended");
     EXPECT_TRUE(agenda.failed());
     EXPECT_FALSE(agenda.answered(Answer::Superseded, "ended", true, 1000));

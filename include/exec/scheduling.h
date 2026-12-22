@@ -125,6 +125,21 @@ namespace exec::scheduling
                   const std::map<std::string, std::deque<std::string>> &order,
                   const std::map<std::string, std::string> &held, const std::string &task);
 
+    /// The first of `pending` (in the order they are to start) that a new schedule leaves as they are, so that they may
+    /// be admitted while it is made (D72): on eligible instances, first in the `order` on what their opening claims occupy,
+    /// and that free (`held`: what is `taken`) or without another to choose: none is kept waiting for an instance where
+    /// the new schedule may give it a free one. Not by their planned start: admission goes by the order alone, and a
+    /// schedule not proven optimal may plan a start long after the unit can.
+    std::vector<std::string> nextUp(const graph::Graph &graph, const schedule::Schedule &schedule,
+                                    const std::map<std::string, std::deque<std::string>> &order,
+                                    const std::map<std::string, std::string> &held,
+                                    const std::map<std::string, std::vector<std::string>> &eligible,
+                                    const std::vector<std::string> &pending);
+
+    /// Leave `tasks` in `problem` as `schedule` has them: their instances, and first on what they start with.
+    void keep(schedule::Problem &problem, const graph::Graph &graph, const schedule::Schedule &schedule,
+              const std::vector<std::string> &tasks);
+
     /// The schedule's order on each instance as the trees' turn ledger keeps it: instance -> its tasks, first first;
     /// without the turns that are over (`problem`: an Occupying that has run).
     std::map<std::string, std::deque<std::string>> turns(const schedule::Schedule &schedule);

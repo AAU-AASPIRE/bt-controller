@@ -707,6 +707,58 @@ namespace exec::scheduling
         return true;
     }
 
+    std::vector<std::string> nextUp(const graph::Graph &graph, const schedule::Schedule &schedule,
+                                    const std::map<std::string, std::deque<std::string>> &order,
+                                    const std::map<std::string, std::string> &held,
+                                    const std::map<std::string, std::vector<std::string>> &eligible,
+                                    const std::vector<std::string> &pending)
+    {
+        const auto claims = openingClaims(graph);
+        const auto kept = [&](const std::string &task)
+        {
+            const auto assigned = schedule.assignments.find(task);
+            if (assigned == schedule.assignments.end())
+                return false;
+            for (const auto &[role, instance] : assigned->second)
+                if (const auto it = eligible.find(role);
+                    it != eligible.end() && std::find(it->second.begin(), it->second.end(), instance) == it->second.end())
+                    return false;
+            for (const auto &path : claims)
+            {
+                const auto &role = graph.processes.at(path).binding->role;
+                const auto instance = assigned->second.find(role);
+                if (instance == assigned->second.end())
+                    return false;
+                const auto queue = order.find(instance->second);
+                if (queue == order.end() || queue->second.empty() || queue->second.front() != task)
+                    return false;
+                const auto others = eligible.find(role);
+                if (held.count(instance->second) && (others == eligible.end() || others->second.size() > 1))
+                    return false;
+            }
+            return true;
+        };
+        std::vector<std::string> found;
+        for (const auto &task : pending)
+        {
+            if (!kept(task))
+                break; // they are admitted in this order
+            found.push_back(task);
+        }
+        return found;
+    }
+
+    void keep(schedule::Problem &problem, const graph::Graph &graph, const schedule::Schedule &schedule,
+              const std::vector<std::string> &tasks)
+    {
+        for (auto &unit : problem.units)
+            if (std::find(tasks.begin(), tasks.end(), unit.task) != tasks.end())
+            {
+                unit.assigned = schedule.assignments.at(unit.task);
+                unit.committed = openingClaims(graph);
+            }
+    }
+
     std::map<std::string, std::deque<std::string>> turns(const schedule::Schedule &schedule)
     {
         return turns(schedule, schedule::Problem{});
