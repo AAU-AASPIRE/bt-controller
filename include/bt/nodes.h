@@ -115,7 +115,7 @@ namespace bt_nodes
         NodeContext &context_;
     };
 
-    /// <AwaitQuery query="ASK ..." bindings="..." timeout_ms="30000" poll_ms="200" phase="await" check="Await"/>:
+    /// <AwaitQuery query="ASK ..." bindings="..." timeout_ms="30000" poll_ms="50" phase="await" check="Await"/>:
     /// RUNNING until the ASK holds (SUCCESS) or the timeout passes (FAILURE): an effect on an observed or derived
     /// variable the store must show (D36), or a condition waited for (an Occupying's wait for its resource: phase
     /// cond-wait, check Pre). Traced as one phase and one check episode with its polls; a timeout with its evidence.
@@ -134,7 +134,7 @@ namespace bt_nodes
         std::size_t index_ = 0;
         std::string query_;
         std::chrono::steady_clock::time_point deadline_, next_poll_;
-        std::chrono::milliseconds poll_{200};
+        std::chrono::milliseconds poll_{50};
         state::Bindings bindings_;
         trace::CheckRecord record_;
         BT::NodeStatus poll();

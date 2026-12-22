@@ -355,7 +355,7 @@ namespace bt_nodes
                 BT::InputPort<std::string>("queries", "", "ASKs, a JSON array, awaited in turn after query"),
                 BT::InputPort<std::string>("bindings"),
                 BT::InputPort<unsigned>("timeout_ms", 30000, "how long to wait, for all of them"),
-                BT::InputPort<unsigned>("poll_ms", 200, "how often to ask"),
+                BT::InputPort<unsigned>("poll_ms", 50, "how often to ask"),
                 BT::InputPort<std::string>("phase", "await", "the phase in the trace: await, or cond-wait"),
                 BT::InputPort<std::string>("check", "", "the check's kind in the trace (Await)")};
     }
@@ -411,7 +411,7 @@ namespace bt_nodes
         record_.start = trace::Clock::now();
         const auto now = std::chrono::steady_clock::now();
         deadline_ = now + std::chrono::milliseconds(getInput<unsigned>("timeout_ms").value_or(30000));
-        poll_ = std::chrono::milliseconds(getInput<unsigned>("poll_ms").value_or(200));
+        poll_ = std::chrono::milliseconds(getInput<unsigned>("poll_ms").value_or(50));
         next_poll_ = now;
         return poll();
     }

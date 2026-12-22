@@ -200,7 +200,7 @@
         <xs:attribute name="bindings" type="stringOrBlackboardType" use="required"/>
         <xs:attribute name="check" type="stringOrBlackboardType" default=""/>
         <xs:attribute name="phase" type="stringOrBlackboardType" default="await"/>
-        <xs:attribute name="poll_ms" type="integerOrBlackboardType" default="200"/>
+        <xs:attribute name="poll_ms" type="integerOrBlackboardType" default="50"/>
         <xs:attribute name="queries" type="stringOrBlackboardType" default=""/>
         <xs:attribute name="query" type="stringOrBlackboardType" default=""/>
         <xs:attribute name="timeout_ms" type="integerOrBlackboardType" default="30000"/>

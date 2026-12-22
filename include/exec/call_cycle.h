@@ -62,7 +62,7 @@ namespace exec
         std::map<std::string, EffectPhase> outcomes;      // End effects by Outcome idShort; "" without a OneOf
         std::string post;                                 // ASK of the Post conditions; empty: none
         std::chrono::milliseconds await_timeout{30000};
-        std::chrono::milliseconds poll_interval{200};
+        std::chrono::milliseconds poll_interval{50};
     };
 
     enum class CallStatus
