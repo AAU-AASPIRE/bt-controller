@@ -96,7 +96,8 @@ namespace schedule
 
     /// A task of the order (D50: its IRI) running `process`. `release`: not before; `due`: wanted by (tardiness is
     /// minimised); `deadline`: required by; `assigned`: roles already given an instance (a unit holding a shuttle
-    /// keeps it); `progress`: the leaves that have started.
+    /// keeps it); `progress`: the leaves that have started; `committed`: Occupying leaves whose turn has passed but
+    /// which have not ended (the unit is next on the instance, waiting for the one on it): before any other's.
     struct Unit
     {
         std::string task;
@@ -106,6 +107,7 @@ namespace schedule
         std::optional<Time> deadline;
         std::map<std::string, std::string> assigned;
         std::vector<Progress> progress;
+        std::vector<std::string> committed;
     };
 
     struct Problem

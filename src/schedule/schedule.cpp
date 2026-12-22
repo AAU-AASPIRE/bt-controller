@@ -12,7 +12,9 @@
 /// chosen instance's; per span an optional interval on each eligible instance, present where the role got it, and no
 /// overlap per instance (two roles of one type held at once get different instances by that alone, D47). Precedes with
 /// their delays; release, due and deadline per unit; at most `wip` units in progress at once where given. A
-/// rescheduling fixes what has run and starts the rest at `now`.
+/// rescheduling fixes what has run and starts the rest at `now`. What has run is a fact, not constrained: a leaf that
+/// has started need not come after its predecessors, and a span whose last leaf has started no longer excludes others
+/// (the line hands over within milliseconds, which would make the facts infeasible).
 ///
 /// Two solves, lexicographic: the tardiness, then the makespan; then, with those held and the first solution as hint,
 /// the sum of the starts, so that every leaf starts as early as the order allows and its reason is a tight constraint
@@ -143,6 +145,9 @@ namespace schedule
             sat::IntVar start;
             sat::IntVar end;
             sat::BoolVar present;
+            bool leaving = false;   // its last leaf has started: no longer in the others' way
+            bool started = false;   // its first leaf has
+            bool committed = false; // next on the instance (Unit::committed)
         };
 
         using Key = std::pair<std::string, std::string>; // (task, leaf or role)
@@ -254,8 +259,13 @@ namespace schedule
                 {
                     std::vector<sat::IntervalVar> intervals;
                     for (const auto &span : spans)
-                        intervals.push_back(span.interval);
+                        if (!span.leaving)
+                            intervals.push_back(span.interval);
                     cp_.AddNoOverlap(intervals);
+                    for (const auto &next : spans)
+                        for (const auto &other : spans)
+                            if (next.committed && !other.committed && !other.started && next.task != other.task)
+                                cp_.AddLessOrEqual(next.end, other.start).OnlyEnforceIf({next.present, other.present});
                 }
                 if (problem_.wip && !problem_.units.empty())
                 {
@@ -345,6 +355,8 @@ namespace schedule
                 }
                 for (const auto &p : process.precedes)
                 {
+                    if (progress.count(p.second))
+                        continue;
                     auto first = end_.at({task, p.first});
                     auto second = start_.at({task, p.second});
                     cp_.AddGreaterOrEqual(second, first + p.min_delay);
@@ -356,13 +368,15 @@ namespace schedule
                 {
                     auto s = start_.at({task, span.first});
                     auto e = end_.at({task, span.last});
-                    const bool started = progress.count(span.first) > 0;
+                    const bool started = progress.count(span.first) > 0, leaving = progress.count(span.last) > 0;
+                    const bool committed = !started && std::find(unit.committed.begin(), unit.committed.end(),
+                                                                 span.first) != unit.committed.end();
                     auto size = newTime(task + " " + span.role + " held");
                     cp_.AddEquality(size, e - s);
                     for (const auto &[instance, present] : choice_.at({task, span.role}))
                     {
                         auto interval = cp_.NewOptionalIntervalVar(s, size, e, present);
-                        on_[instance].push_back({interval, task, span.role, s, e, present});
+                        on_[instance].push_back({interval, task, span.role, s, e, present, leaving, started, committed});
                         const Time available = instances_.at(instance)->available;
                         if (available > now && !started)
                             cp_.AddGreaterOrEqual(s, available)
@@ -681,6 +695,8 @@ namespace schedule
                 optional_to(ran, "end", r.end);
                 progress.push_back(ran);
             }
+            if (!u.committed.empty())
+                unit["committed"] = u.committed;
             units.push_back(unit);
         }
         j["now"] = problem.now;
@@ -732,6 +748,7 @@ namespace schedule
                 unit.assigned[role] = instance;
             for (const auto &r : u.value("progress", nlohmann::json::array()))
                 unit.progress.push_back({r.at("leaf"), r.at("start").get<Time>(), optional_from<Time>(r, "end")});
+            unit.committed = u.value("committed", std::vector<std::string>{});
             problem.units.push_back(unit);
         }
         problem.now = valueOr<Time>(j, "now", 0);

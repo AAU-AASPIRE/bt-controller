@@ -416,7 +416,7 @@ namespace exec::scheduling
         }
         found.processes.push_back(std::move(process));
         for (const auto &task : tasks)
-            found.units.push_back({task, graph.aas, 0, std::nullopt, std::nullopt, {}, {}});
+            found.units.push_back({task, graph.aas, 0, std::nullopt, std::nullopt, {}, {}, {}});
         return found;
     }
 

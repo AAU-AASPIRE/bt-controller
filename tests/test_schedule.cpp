@@ -202,6 +202,38 @@ TEST(Schedule, ARescheduleKeepsWhatRanAndStartsTheRestNow)
     EXPECT_GE(s.at(task(2), "OccupyFiller")->start, now + 100); // after the first releases it
 }
 
+TEST(Schedule, WhatRanIsAFactEvenWhereTheHandoverOverlapped)
+{
+    // the first is leaving the filler while the second is on it already, and its move began before the release ended
+    Unit first{task(1), "vial"}, second{task(2), "vial"};
+    first.assigned = {{"shuttle", "shuttle1"}, {"filler", "filler1"}};
+    first.progress = {{"OccupyShuttle", 0, 100}, {"MoveToFiller", 100, 4100}, {"OccupyFiller", 4100, 4200},
+                      {"Fill", 4200, 24200}, {"ReleaseFiller", 24200, std::nullopt}, {"MoveToUnloader", 24190, std::nullopt}};
+    second.assigned = {{"shuttle", "shuttle2"}, {"filler", "filler1"}};
+    second.progress = {{"OccupyShuttle", 0, 100}, {"MoveToFiller", 100, 4100}, {"OccupyFiller", 24250, 24260}};
+    auto p = problem(line(), vial(), {first, second});
+    p.now = 24300;
+    auto s = solve(p);
+    ASSERT_TRUE(s.solved()) << s.status;
+    EXPECT_EQ(s.at(task(2), "Fill")->start, p.now);
+}
+
+TEST(Schedule, AUnitNextOnAnInstanceKeepsItsPlaceThere)
+{
+    // the second is due at once and would go first, but the first's turn has passed: it waits at the filler
+    Unit first{task(1), "vial"}, second{task(2), "vial", 0, 1};
+    first.assigned = {{"shuttle", "shuttle1"}, {"filler", "filler1"}};
+    first.progress = {{"OccupyShuttle", 0, 100}, {"MoveToFiller", 100, 4100}};
+    second.assigned = {{"shuttle", "shuttle2"}, {"filler", "filler1"}};
+    second.progress = first.progress;
+    auto p = problem(line(), vial(), {first, second});
+    p.now = 5000;
+    EXPECT_EQ(solve(p).order["filler1"][0].task, task(2));
+    p.units[0].committed = {"OccupyFiller"};
+    EXPECT_EQ(solve(p).order["filler1"][0].task, task(1));
+    EXPECT_EQ(nlohmann::json(p).get<Problem>().units[0].committed, p.units[0].committed);
+}
+
 TEST(Schedule, AReferenceToNothingIsRefused)
 {
     auto s = solve(problem(line(), vial({{"Fill", "Stopper"}}), units(1)));
