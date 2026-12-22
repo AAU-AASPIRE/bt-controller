@@ -218,6 +218,50 @@ TEST(Schedule, TheFirstUnitOnAnInstanceTakesItsOwnTimeTheNextTheUsual)
     EXPECT_EQ(nlohmann::json(problem(line(2), process, units(1))).get<Problem>().processes[0].leaves[1].first, process.leaves[1].first);
 }
 
+TEST(Schedule, OfInstancesOneUnitEachWillTakeTheEarlierUnitGetsTheNearer)
+{
+    // The carrier is taken when the filler is free, so each unit's trip to it delays the ones behind it alike: in which
+    // order the carriers are used changes neither the makespan nor the sum of the starts by itself.
+    for (const auto &near : {"shuttle1", "shuttle2", "shuttle3"})
+    {
+        std::map<std::string, Time> first;
+        for (const auto &id : {"shuttle1", "shuttle2", "shuttle3"})
+            first[id] = std::string(id) == near ? 1000 : 3000;
+        Process process{"vial"};
+        process.roles = {{"shuttle", SHUTTLE, {}}, {"loader", UNLOADER, {}}, {"filler", FILLER, {}}};
+        process.leaves = {{"Move", "shuttle", 2000, {}, "", first}, {"Load", "loader", 2000}, {"Fill", "filler", 20000}};
+        process.precedes = {{"Move", "Load"}, {"Load", "Fill"}};
+        process.spans = {{"shuttle", "Move", "Fill"}, {"loader", "Move", "Load"}, {"filler", "Fill", "Fill"}};
+        auto s = solve(problem(line(3), process, units(3)));
+        ASSERT_EQ(s.status, "optimal");
+        std::vector<std::pair<Time, std::string>> moves;
+        for (int i = 1; i <= 3; ++i)
+            moves.emplace_back(s.at(task(i), "Move")->start, s.assignments[task(i)]["shuttle"]);
+        std::sort(moves.begin(), moves.end());
+        EXPECT_EQ(moves[0].second, near);
+    }
+    // One is far nearer than the usual, one a little; the third unit's turn comes after both.
+    for (const bool swapped : {false, true})
+    {
+        const std::map<std::string, Time> first{{"shuttle1", 900}, {swapped ? "shuttle3" : "shuttle2", 1100},
+                                                {swapped ? "shuttle2" : "shuttle3", 1600}};
+        Process process{"vial"};
+        process.roles = {{"shuttle", SHUTTLE, {}}, {"loader", UNLOADER, {}}, {"filler", FILLER, {}}};
+        process.leaves = {{"Move", "shuttle", 1700, {}, "", first}, {"Load", "loader", 2000}, {"Wait", "loader", 100}, {"Fill", "filler", 20000}};
+        process.precedes = {{"Move", "Load"}, {"Load", "Wait"}, {"Wait", "Fill", 0, 0}};
+        process.spans = {{"shuttle", "Move", "Fill"}, {"loader", "Move", "Wait"}, {"filler", "Fill", "Fill"}};
+        auto s = solve(problem(line(3), process, units(3)));
+        ASSERT_EQ(s.status, "optimal");
+        std::vector<std::pair<Time, std::string>> moves;
+        for (int i = 1; i <= 3; ++i)
+            moves.emplace_back(s.at(task(i), "Move")->start, s.assignments[task(i)]["shuttle"]);
+        std::sort(moves.begin(), moves.end());
+        EXPECT_EQ(moves[0].second, "shuttle1");
+        EXPECT_EQ(moves[1].second, swapped ? "shuttle3" : "shuttle2");
+        EXPECT_EQ(moves[2].second, swapped ? "shuttle2" : "shuttle3");
+    }
+}
+
 TEST(Schedule, WhatRanIsAFactEvenWhereTheHandoverOverlapped)
 {
     // the first is leaving the filler while the second is on it already, and its move began before the release ended

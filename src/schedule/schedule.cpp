@@ -18,7 +18,9 @@
 ///
 /// Two solves, lexicographic: the tardiness, then the makespan; then, with those held and the first solution as hint,
 /// the sum of the starts, so that every leaf starts as early as the order allows and its reason is a tight constraint
-/// (one objective of all three proved optimality far later). The status is the first's.
+/// (one objective of all three proved optimality far later). Where the instances differ, a third: with that sum held too,
+/// what an earlier unit does comes first, so of two instances one unit each will take it gets the nearer (Order0050: the
+/// farther one drove round it). The status is the first's.
 ///
 /// The constraints that may be given up (a deadline, a timing limit, an instance's availability) are each guarded by a
 /// literal, true outright; when no schedule exists, the model is built again with those literals assumed, and CP-SAT's
@@ -194,6 +196,11 @@ namespace schedule
                 const sat::CpSolverResponse &final = second ? *second : first;
                 if (second)
                     wall += second->wall_time();
+                if (auto third = second ? earlierFirst(*second, budget - wall) : std::nullopt)
+                {
+                    wall += third->wall_time();
+                    return answer(*third, name, objective, wall, assumed);
+                }
                 return answer(final, name, objective, wall, assumed);
             }
 
@@ -466,6 +473,55 @@ namespace schedule
                 if (!tardiness_.empty())
                     cp_.AddLessOrEqual(sat::LinearExpr::Sum(tardiness_), value(sat::LinearExpr::Sum(tardiness_)));
                 cp_.AddLessOrEqual(makespan_, value(makespan_));
+                hint(first);
+                std::vector<sat::IntVar> starts;
+                for (const auto &[_, s] : start_)
+                    starts.push_back(s);
+                cp_.Minimize(sat::LinearExpr::Sum(starts));
+                auto second = run(seconds);
+                if (second.status() != sat::CpSolverStatus::OPTIMAL && second.status() != sat::CpSolverStatus::FEASIBLE)
+                    return std::nullopt;
+                return second;
+            }
+
+            /// The third solve: the sum of the starts held as well, an earlier unit's leaves before a later one's. None
+            /// where every instance takes the same time, one unit is left or `seconds` are over.
+            std::optional<sat::CpSolverResponse> earlierFirst(const sat::CpSolverResponse &second, double seconds)
+            {
+                const bool differ = std::any_of(problem_.processes.begin(), problem_.processes.end(), [](const auto &p)
+                                                { return std::any_of(p.leaves.begin(), p.leaves.end(), [](const auto &l)
+                                                                     { return !l.durations.empty() || !l.first.empty(); }); });
+                if (!differ || problem_.units.size() < 2 || seconds <= 0)
+                    return std::nullopt;
+                std::vector<std::pair<Time, std::string>> units;
+                for (const auto &[task, start] : unit_start_)
+                    units.emplace_back(sat::SolutionIntegerValue(second, start), task);
+                std::sort(units.begin(), units.end());
+                std::map<std::string, Time> weight;
+                for (std::size_t i = 0; i < units.size(); ++i)
+                    weight[units[i].second] = static_cast<Time>(units.size() - i);
+                sat::LinearExpr starts, weighted;
+                Time sum = 0;
+                for (const auto &[key, s] : start_)
+                {
+                    starts += s;
+                    sum += sat::SolutionIntegerValue(second, s);
+                    weighted += sat::LinearExpr::Term(s, weight.at(key.first));
+                }
+                cp_.AddLessOrEqual(starts, sum);
+                hint(second);
+                cp_.Minimize(weighted);
+                auto third = run(seconds);
+                if (third.status() != sat::CpSolverStatus::OPTIMAL && third.status() != sat::CpSolverStatus::FEASIBLE)
+                    return std::nullopt;
+                return third;
+            }
+
+            /// Where the next solve starts looking: `found`.
+            void hint(const sat::CpSolverResponse &found)
+            {
+                auto value = [&](const sat::IntVar &x) { return sat::SolutionIntegerValue(found, x); };
+                cp_.ClearHints();
                 std::vector<sat::IntVar> all{makespan_};
                 for (const auto *vars : {&start_, &end_})
                     for (const auto &[_, v] : *vars)
@@ -478,15 +534,7 @@ namespace schedule
                     cp_.AddHint(v, value(v));
                 for (const auto &[_, literals] : choice_)
                     for (const auto &[__, literal] : literals)
-                        cp_.AddHint(literal, sat::SolutionBooleanValue(first, literal));
-                std::vector<sat::IntVar> starts;
-                for (const auto &[_, s] : start_)
-                    starts.push_back(s);
-                cp_.Minimize(sat::LinearExpr::Sum(starts));
-                auto second = run(seconds);
-                if (second.status() != sat::CpSolverStatus::OPTIMAL && second.status() != sat::CpSolverStatus::FEASIBLE)
-                    return std::nullopt;
-                return second;
+                        cp_.AddHint(literal, sat::SolutionBooleanValue(found, literal));
             }
 
             std::vector<std::string> conflicts(const sat::CpSolverResponse &response) const
