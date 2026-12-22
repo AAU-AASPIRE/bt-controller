@@ -5,14 +5,18 @@
 #include <memory>
 #include <optional>
 #include <chrono>
+#include <future>
 #include <map>
+#include <set>
 #include <unordered_map>
 
 #include <behaviortree_cpp/bt_factory.h>
 #include <behaviortree_cpp/basic_types.h>
 #include "bt/batch.h"
+#include "exec/agenda.h"
 #include "exec/graph.h"
 #include "exec/reading.h"
+#include "exec/scheduling.h"
 #include "schedule/schedule.h"
 #include "bt/run_metrics.h"
 #include "controller_config.h"
@@ -129,6 +133,41 @@ private:
     /// Set by scheduleBatch where a role has no instance in production (D64 (2)): the batch is not started at all, not
     /// run on whatever instance unscheduled.
     std::string no_instance_;
+    /// The instances each role may get now: those able to, less what the store shows out of production, serving a task
+    /// that is not one of `running` or holding a unit no running task holds. no_instance_ names a role left with none.
+    std::map<std::string, std::vector<std::string>> instancesNow(const std::set<std::string> &running);
+    /// Where the places and the instances are (D60).
+    exec::scheduling::Positions positionsNow();
+
+    // ── Rescheduling (D67, BehaviorTreeController_reschedule.cpp) ──
+    /// A solve that runs beside the trees: the problem read at its start, its answer and the trees of the units it may
+    /// still give other instances.
+    struct Resolve
+    {
+        struct Answer
+        {
+            schedule::Schedule schedule;
+            std::map<std::string, std::string> trees;
+            std::chrono::system_clock::time_point solved;
+        };
+        std::string trigger;
+        schedule::Problem problem;
+        std::vector<std::string> pending;
+        std::future<Answer> answer;
+    };
+    std::optional<Resolve> resolving_;
+    exec::scheduling::Agenda agenda_;                  // when to solve again, and whether to admit meanwhile
+    std::set<std::string> noticed_;                    // the late leaves and unassumed outcomes answered already
+    std::chrono::system_clock::time_point origin_;     // the schedule's time 0
+    /// The units whose trees run, as the scheduler reads them; `failed`: those being released too.
+    std::vector<exec::scheduling::Running> runningUnits(bool failed);
+    /// Whether the next unit may be admitted: what it starts on is free, and no new schedule is under way.
+    bool mayAdmit(const std::string &task);
+    /// After each tick: ask for a new schedule where one is wanted, take the one that is ready.
+    void reschedule();
+    void applyResolve();
+    /// Tell the agenda what came of a solve; close the batch where no unit to come can be made.
+    void answered(exec::scheduling::Agenda::Answer answer, const std::string &trigger);
     bt_run::RunMetrics metrics_;
     std::unique_ptr<BT::Groot2Publisher> bt_publisher_; // follows the unit in slot 0
     mutable std::mutex status_mutex_;

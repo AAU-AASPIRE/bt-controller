@@ -31,6 +31,17 @@ Occupy answers once it is at the head (D37). Run metrics (`$BT_METRICS_DIR/<run>
 its status and time, each node's transitions summed over the units by its path. Groot2 follows the instance in
 slot 0.
 
+**Rescheduling** (plan D67; `src/BehaviorTreeController_reschedule.cpp`, `exec/scheduling`, `exec/agenda`). With a
+schedule, the number spawned at once is not fixed: the next unit in the schedule's order is admitted once the instances
+its first leaves occupy are free and theirs is the turn. Until then its instances can still change. The schedule is solved
+again, beside the ticking trees, when a unit ends or fails, answers an outcome the schedule did not assume, runs past its
+planned end by more than a margin (the learned P95 over the median, else half the duration; at least `BT_LATE_MARGIN`,
+3 s) or passes ahead of one not admitted. What has run is taken from the task traces as fact and a running unit keeps its
+instances; the order on every instance and the instances of the units to come are free. An answer the line has meanwhile
+contradicted is not taken. After a failure no unit is admitted until a schedule read after it holds; where none runs and
+none can be made, the batch ends (FAILURE) with those it has. `BT_RESCHEDULE_TIME_LIMIT` (3 s; 0: never, N spawned at once
+as before) bounds each solve. Every solve is in the trace with its trigger.
+
 ## The Process AAS
 
 The controller needs one thing from it: the tree, in the Policy submodel's element with semanticId

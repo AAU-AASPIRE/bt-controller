@@ -97,6 +97,80 @@ namespace
     }
 }
 
+std::map<std::string, std::vector<std::string>> BehaviorTreeController::instancesNow(const std::set<std::string> &running)
+{
+    no_instance_.clear();
+    const auto &process = *compiled_process_;
+    auto eligible = exec::compile::eligibleInstances(process.graph, process.line, process.reading);
+    // Production only on what is in Production, serves no task and carries no unit (D64 (2), (7)): a resource the
+    // store shows in another mode (a failed task took it out to Maintenance), still occupied (by a task that ended)
+    // or with a unit on it (a restart forgot the claim, not the unit) is left out. Not for a task's graph (D64 (4)):
+    // a task is about resources out of production (the readiness task brings them up), and names its own.
+    const auto *product = process.line.shell(process.product);
+    const bool task = product && product->value("assetInformation", nlohmann::json::object()).value("assetType", "") ==
+                                     "https://smartproductionlab.aau.dk/Task";
+    if (!state_store_ || task)
+        return eligible;
+    std::set<std::string> out, occupied, carrying;
+    for (const auto &row : state_store_->select(
+             "SELECT ?r ?p ?v WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { ?r ?p ?v "
+             "FILTER(?p IN (<https://smartproductionlab.aau.dk/semantics/UnitMode>, "
+             "<https://smartproductionlab.aau.dk/semantics/OccupiedBy>, "
+             "<https://smartproductionlab.aau.dk/semantics/Occupancy>)) } }"))
+    {
+        const auto &r = row.at("r").value, &p = row.at("p").value, &v = row.at("v").value;
+        if (p == "https://smartproductionlab.aau.dk/semantics/UnitMode")
+        {
+            if (v != "https://smartproductionlab.aau.dk/semantics/ProductionMode")
+                out.insert(r);
+        }
+        else if (p == "https://smartproductionlab.aau.dk/semantics/Occupancy")
+        {
+            if (std::atof(v.c_str()) > 0)
+                carrying.insert(r);
+        }
+        else if (running.count(v))
+            occupied.insert(r); // by a unit of this batch, which will leave it
+        else
+            out.insert(r);
+    }
+    for (const auto &r : carrying)
+        if (!occupied.count(r))
+            out.insert(r);
+    for (auto &[role, instances] : eligible)
+    {
+        std::vector<std::string> kept;
+        for (const auto &instance : instances)
+            if (out.count(instance))
+                std::cerr << "  " << role << ": " << instance.substr(instance.rfind('/') + 1)
+                          << " left out: not in Production, serving a task or carrying a unit" << std::endl;
+            else
+                kept.push_back(instance);
+        instances = std::move(kept);
+        if (instances.empty())
+            no_instance_ = role;
+    }
+    return eligible;
+}
+
+exec::scheduling::Positions BehaviorTreeController::positionsNow()
+{
+    exec::scheduling::Positions positions;
+    if (state_store_)
+        for (const auto &row : state_store_->select(
+                 "SELECT ?s ?p ?v WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { ?s ?p ?v "
+                 "FILTER(?p IN (<https://smartproductionlab.aau.dk/semantics/AbsoluteX>, "
+                 "<https://smartproductionlab.aau.dk/semantics/AbsoluteY>)) } }"))
+            try
+            {
+                positions[row.at("s").value][row.at("p").value] = std::stod(row.at("v").value);
+            }
+            catch (const std::exception &)
+            {
+            }
+    return positions;
+}
+
 bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::BatchOptions &options)
 {
     no_instance_.clear();
@@ -108,67 +182,17 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
         std::vector<std::string> tasks;
         for (std::size_t i = 0; i < options.quantity; ++i)
             tasks.push_back(bt_run::taskIri(pid, bt_utils::generateUuid()));
-        auto eligible = exec::compile::eligibleInstances(process.graph, process.line, process.reading);
-        // Production only on what is in Production, serves no task and carries no unit (D64 (2), (7)): a resource the
-        // store shows in another mode (a failed task took it out to Maintenance), still occupied (by a task that ended)
-        // or with a unit on it (a restart forgot the claim, not the vial) is left out. Not for a task's graph (D64 (4)):
-        // a task is about resources out of production (the readiness task brings them up), and names its own.
-        const auto *product = process.line.shell(process.product);
-        const bool task = product && product->value("assetInformation", nlohmann::json::object()).value("assetType", "") ==
-                                         "https://smartproductionlab.aau.dk/Task";
-        if (state_store_ && !task)
+        const auto eligible = instancesNow({});
+        if (!no_instance_.empty())
         {
-            std::set<std::string> out;
-            for (const auto &row : state_store_->select(
-                     "SELECT ?r ?p ?v WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { ?r ?p ?v "
-                     "FILTER(?p IN (<https://smartproductionlab.aau.dk/semantics/UnitMode>, "
-                     "<https://smartproductionlab.aau.dk/semantics/OccupiedBy>, "
-                     "<https://smartproductionlab.aau.dk/semantics/Occupancy>)) } }"))
-            {
-                const auto &p = row.at("p").value, &v = row.at("v").value;
-                if (p == "https://smartproductionlab.aau.dk/semantics/UnitMode"
-                        ? v != "https://smartproductionlab.aau.dk/semantics/ProductionMode"
-                        : p == "https://smartproductionlab.aau.dk/semantics/Occupancy" ? std::atof(v.c_str()) > 0 : true)
-                    out.insert(row.at("r").value);
-            }
-            for (auto &[role, instances] : eligible)
-            {
-                std::vector<std::string> kept;
-                for (const auto &instance : instances)
-                    if (out.count(instance))
-                        std::cerr << "  " << role << ": " << instance.substr(instance.rfind('/') + 1)
-                                  << " left out: not in Production, serving a task or carrying a unit" << std::endl;
-                    else
-                        kept.push_back(instance);
-                instances = std::move(kept);
-                if (instances.empty())
-                    no_instance_ = role;
-            }
-            if (!no_instance_.empty())
-            {
-                std::cerr << pid << ": no instance in production for the role " << no_instance_ << ": not started" << std::endl;
-                return false;
-            }
+            std::cerr << pid << ": no instance in production for the role " << no_instance_ << ": not started" << std::endl;
+            return false;
         }
-        // Where the places and the shuttles are (D60): what the Formula Durations of moves read.
-        exec::scheduling::Positions positions;
-        if (state_store_)
-            for (const auto &row : state_store_->select(
-                     "SELECT ?s ?p ?v WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { ?s ?p ?v "
-                     "FILTER(?p IN (<https://smartproductionlab.aau.dk/semantics/AbsoluteX>, "
-                     "<https://smartproductionlab.aau.dk/semantics/AbsoluteY>)) } }"))
-                try
-                {
-                    positions[row.at("s").value][row.at("p").value] = std::stod(row.at("v").value);
-                }
-                catch (const std::exception &)
-                {
-                }
-        auto problem = exec::scheduling::problem(process.graph, process.line, process.reading, eligible, tasks, positions);
+        auto problem = exec::scheduling::problem(process.graph, process.line, process.reading, eligible, tasks, positionsNow());
+        std::cerr << "  durations (s):";
         for (const auto &leaf : problem.processes.front().leaves)
-            if (leaf.capability == "https://smartproductionlab.aau.dk/semantics/Transporting")
-                std::cerr << "  " << leaf.path.substr(leaf.path.rfind('/') + 1) << ": " << leaf.duration / 1000.0 << " s"
-                          << std::endl;
+            std::cerr << " " << leaf.path.substr(leaf.path.rfind('/') + 1) << "=" << leaf.duration / 1000.0;
+        std::cerr << std::endl;
         for (const auto &instance : problem.instances)
             if (instance.available > 0)
                 std::cerr << "  " << instance.id << " available after " << instance.available / 1000.0 << " s" << std::endl;
@@ -212,7 +236,10 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
         std::stable_sort(tasks.begin(), tasks.end(), [&](const std::string &a, const std::string &b)
                          { return starts.count(a) && (!starts.count(b) || starts.at(a) < starts.at(b)); });
         options.tasks = tasks;
-        if (found.n && *found.n > 0)
+        // Each unit once what it starts on is free (mayAdmit), not a number at once.
+        if (app_params_.reschedule_time_limit > 0)
+            options.instances = options.quantity;
+        else if (found.n && *found.n > 0)
             options.instances = static_cast<std::size_t>(*found.n);
         schedule_ = std::move(found);
         return true;
@@ -230,9 +257,8 @@ void BehaviorTreeController::recordSchedule()
 {
     if (!pending_solve_ || !compiled_process_ || !tracer_)
         return;
-    // The schedule's time 0 is now: the batch admits its first units next.
     exec::scheduling::record(*tracer_, compiled_process_->graph, pending_solve_->problem, pending_solve_->schedule,
-                             pending_solve_->solved, std::chrono::system_clock::now(), "start");
+                             pending_solve_->solved, origin_, "start");
     pending_solve_.reset();
 }
 

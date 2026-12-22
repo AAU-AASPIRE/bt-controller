@@ -208,11 +208,19 @@ void BehaviorTreeController::Starting()
 
     batch_ = std::make_unique<bt_run::Batch>([this](BT::Blackboard::Ptr bb) { return makeInstance(std::move(bb)); },
                                              options, pid);
+    resolving_.reset();
+    agenda_ = {};
+    noticed_.clear();
     if (scheduled)
+    {
         batch_->turns().set(exec::scheduling::turns(*schedule_));
+        if (app_params_.reschedule_time_limit > 0)
+            batch_->may_admit = [this](const std::string &task) { return mayAdmit(task); };
+    }
     metrics_.begin("", pid, app_params_.controller_id, options);
     task_traces_.clear();
     tracer_->setRun({pid, metrics_.runId(), task_kind, nodes_->writer, batch_id, orderSeries(batch_id)});
+    origin_ = std::chrono::system_clock::now(); // the schedule's time 0: the batch admits its first units next
     recordSchedule();
     batch_->on_admitted = [this, pid](const bt_run::UnitRecord &unit, BT::Tree &tree)
     {
@@ -336,10 +344,11 @@ void BehaviorTreeController::Starting()
         {
             std::cerr << "The journal did not record the end of unit " << unit.unit << ": " << e.what() << std::endl;
         }
+        agenda_.want(unit.status == BT::NodeStatus::SUCCESS ? "ended" : "failure");
     };
     std::cout << "Batch of " << options.quantity << " unit(s), "
               << (options.instances == 0 ? std::string("all") : "at most " + std::to_string(options.instances))
-              << " spawned at once" << std::endl;
+              << " at once" << (batch_->may_admit ? ", each once what it starts on is free" : "") << std::endl;
 
     updateStatus();
     current_packml_state_ = PackML::State::EXECUTE;
@@ -400,6 +409,8 @@ void BehaviorTreeController::Execute()
     try
     {
         r = batch_->tick();
+        if (r == BT::NodeStatus::RUNNING)
+            reschedule();
     }
     catch (const std::exception &e)
     {
@@ -442,6 +453,7 @@ void BehaviorTreeController::Resetting()
         process_aas_id_.clear();
     }
     bt_publisher_.reset();
+    resolving_.reset();
     batch_.reset();
     bt_factory_ = std::make_unique<BT::BehaviorTreeFactory>();
     nodes_registered_ = false;
@@ -455,6 +467,7 @@ void BehaviorTreeController::Stopping()
     current_packml_state_ = PackML::State::STOPPING;
     if (batch_)
         batch_->halt();
+    resolving_.reset(); // after the halt: it waits for a solve under way
     endTaskTraces("halted");
     current_packml_state_ = PackML::State::STOPPED;
     std::cout << "State: " << PackML::stateToString(PackML::State::STOPPED) << std::endl;
@@ -465,6 +478,7 @@ void BehaviorTreeController::Aborting()
     current_packml_state_ = PackML::State::ABORTING;
     if (batch_)
         batch_->halt();
+    resolving_.reset(); // after the halt: it waits for a solve under way
     endTaskTraces("halted");
     current_packml_state_ = PackML::State::ABORTED;
     std::cout << "State: " << PackML::stateToString(PackML::State::ABORTED) << std::endl;

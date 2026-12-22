@@ -25,6 +25,7 @@ add_library(bt_controller_common STATIC
     src/BehaviorTreeController_PackML.cpp
     src/BehaviorTreeController_equipment.cpp
     src/BehaviorTreeController_metrics.cpp
+    src/BehaviorTreeController_reschedule.cpp
     src/state/state_store.cpp
     src/exec/aas_invoker.cpp
     src/exec/call.cpp
