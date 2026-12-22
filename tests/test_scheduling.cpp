@@ -54,6 +54,28 @@ namespace
     }
 
     std::string last(const std::string &path) { return path.substr(path.rfind('/') + 1); }
+
+    /// The fixture's line with the claim of the first place before the way there, as the planner orders it now (D59 (3)):
+    /// a unit starts with two claims, one after the other.
+    const Fixture &claimsFirst()
+    {
+        static const Fixture found = []
+        {
+            Fixture f = fixture();
+            for (auto &edge : f.graph.edges) // carrier -> move -> place  becomes  carrier -> place -> move
+            {
+                const auto first = last(edge.first), second = last(edge.second);
+                if (first == "MoveToPosition" && second == "Occupying_LoadingModule")
+                    std::swap(edge.first, edge.second);
+                else if (first == "Occupying_PlanarShuttle1" && second == "MoveToPosition")
+                    edge.second = edge.second.substr(0, edge.second.rfind('/') + 1) + "Occupying_LoadingModule";
+                else if (first == "Occupying_LoadingModule" && second == "Loading")
+                    edge.first = edge.first.substr(0, edge.first.rfind('/') + 1) + "MoveToPosition";
+            }
+            return f;
+        }();
+        return found;
+    }
 }
 
 TEST(Scheduling, AssumesTheOutcomeWhoseBranchRejectsNothing)
@@ -396,7 +418,9 @@ namespace
     /// for admission, triggers and the remaining problem. Knows roles and leaves only, not what they are.
     struct Line
     {
-        const Fixture &f = fixture();
+        explicit Line(const Fixture &of = fixture()) : f(of) {}
+
+        const Fixture &f;
         std::map<std::string, std::vector<std::string>> eligible = exec::compile::eligibleInstances(f.graph, f.line, f.reading);
         exec::scheduling::Positions positions = labPositions();
         std::map<std::string, std::string> steps = stepsOf(f); // leaf -> the node its Step has in the trace
@@ -405,6 +429,7 @@ namespace
         std::string fails;                                 // "<task> <node>" that fails; the instances its unit holds are out
         std::set<std::string> out;                         // instances taken out
         std::vector<std::string> triggers, finished, failed;
+        schedule::Time waited = 0;                         // the longest a unit held one opening claim without the next
         std::map<std::string, std::map<std::string, std::string>> instances; // task -> role -> instance, as admitted
         std::map<std::string, schedule::Time> admitted_at;
         schedule::Schedule schedule;
@@ -451,9 +476,15 @@ namespace
             for (; (!pending.empty() || !running.empty()) && now < 1000000 && !::testing::Test::HasFatalFailure(); now += 100)
             {
                 std::string want;
+                const auto taken = [&]
+                {
+                    for (auto &unit : running)
+                        unit.passing = turns.passing(unit.task);
+                    return exec::scheduling::taken(f.graph, running);
+                };
                 while (!pending.empty() &&
                        (running.empty() || exec::scheduling::mayStart(f.graph, schedule, turns.order(),
-                                                                      exec::scheduling::held(f.graph, running), pending.front())))
+                                                                      taken(), pending.front())))
                 {
                     const auto task = pending.front();
                     pending.erase(pending.begin());
@@ -475,6 +506,13 @@ namespace
                             if (task == running[i].task && eligible.at(roleOf(running[i], instance)).size() > 1)
                                 out.insert(instance);
                     (state == "failed" ? failed : finished).push_back(running[i].task);
+                    std::vector<schedule::Time> opened;
+                    for (const auto &path : exec::scheduling::openingClaims(f.graph))
+                        if (const auto *r = ran(running[i], path); r && r->end)
+                            opened.push_back(*r->end);
+                    if (!opened.empty())
+                        waited = std::max(waited, *std::max_element(opened.begin(), opened.end()) -
+                                                      *std::min_element(opened.begin(), opened.end()));
                     turns.drop(running[i].task);
                     running.erase(running.begin() + static_cast<std::ptrdiff_t>(i));
                     want = state == "failed" ? "failure" : state;
@@ -599,6 +637,47 @@ TEST(Rescheduling, AUnitIsAdmittedOnceWhatItStartsOnIsFreeAndTheBatchRunsThrough
     for (const auto &[_, at] : line.admitted_at)
         at_once += at == 0;
     EXPECT_EQ(at_once, line.eligible.at(line.sharedRole()).size()) << "one per instance, the others once one is free";
+}
+
+TEST(Rescheduling, AUnitTakesAllItStartsWithOrWaitsWithNone)
+{
+    const auto names = [](const exec::graph::Graph &graph)
+    {
+        std::vector<std::string> found;
+        for (const auto &path : exec::scheduling::openingClaims(graph))
+            found.push_back(last(path));
+        return found;
+    };
+    EXPECT_EQ(names(fixture().graph), (std::vector<std::string>{"Occupying_PlanarShuttle1"})); // the next is after a move
+    EXPECT_EQ(names(claimsFirst().graph), (std::vector<std::string>{"Occupying_PlanarShuttle1", "Occupying_LoadingModule"}));
+
+    Line line(claimsFirst());
+    const auto problem = exec::scheduling::problem(line.f.graph, line.f.line, line.f.reading, line.eligible, {"urn:t:1"}, line.positions);
+    int together = 0;
+    for (const auto &span : problem.processes[0].spans)
+        together += last(span.first) == "Occupying_PlanarShuttle1";
+    EXPECT_EQ(together, 2) << "the schedule holds both from the first one's start";
+
+    line.run(FIVE);
+    ASSERT_FALSE(HasFatalFailure());
+    EXPECT_EQ(line.finished.size(), 5u);
+    std::size_t at_once = 0;
+    for (const auto &[_, at] : line.admitted_at)
+        at_once += at == 0;
+    EXPECT_EQ(at_once, 1u) << "the others wait for the first place without a carrier";
+    EXPECT_LE(line.waited, 300) << "none holds a carrier while another is in the first place";
+}
+
+TEST(Rescheduling, AFailedUnitFreesWhatTheNextStartsWithAndTheOthersFinish)
+{
+    Line line(claimsFirst());
+    for (const auto &[path, p] : line.f.graph.processes)
+        if (exec::scheduling::assumedOutcomes(line.f.graph).front().first == path)
+            line.fails = "urn:t:1 " + p.name;
+    line.run(FIVE);
+    ASSERT_FALSE(HasFatalFailure());
+    EXPECT_EQ(line.failed, (std::vector<std::string>{"urn:t:1"}));
+    EXPECT_EQ(line.finished.size(), 4u);
 }
 
 TEST(Rescheduling, OfUnitsThatStartTogetherTheOneDueFirstIsAdmittedFirst)

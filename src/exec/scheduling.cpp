@@ -419,6 +419,17 @@ namespace exec::scheduling
                 }
             }
         }
+        // What a unit starts with it takes together (openingClaims): each is held from the first one's start.
+        const auto opening = openingClaims(graph);
+        for (auto &span : process.spans)
+            if (std::find(opening.begin(), opening.end(), span.first) != opening.end())
+                for (const auto &path : opening)
+                    if (path == span.first || reached(graph, {path}, [&](const graph::Edge &edge)
+                                                      { return leaves.count(edge.second) > 0; }).count(span.first))
+                    {
+                        span.first = path;
+                        break;
+                    }
         found.processes.push_back(std::move(process));
         for (const auto &task : tasks)
             found.units.push_back({task, graph.aas, 0, std::nullopt, std::nullopt, {}, {}, {}});
@@ -551,6 +562,10 @@ namespace exec::scheduling
                         leaf.durations[instance] = d;
                 leaf.first.clear();
             }
+            for (auto &span : process.spans) // what it has not taken yet it does not hold, whatever it started with
+                for (const auto &path : openingClaims(graph))
+                    if (graph.processes.at(path).binding->role == span.role)
+                        span.first = path;
             process.name += "#" + unit.task;
             auto &scheduled = part.units.front();
             scheduled.process = process.name;
@@ -642,6 +657,39 @@ namespace exec::scheduling
         return tasks;
     }
 
+    std::vector<std::string> openingClaims(const graph::Graph &graph)
+    {
+        const auto leaves = assumedLeaves(graph);
+        const auto before = graph.before();
+        std::vector<std::string> found;
+        const auto listed = [&](const std::string &path) { return std::find(found.begin(), found.end(), path) != found.end(); };
+        for (bool more = true; more;)
+        {
+            more = false;
+            for (const auto &path : leaves)
+            {
+                const auto &p = graph.processes.at(path);
+                if (p.capability != OCCUPYING || !p.binding || listed(path))
+                    continue;
+                const auto it = before.find(path);
+                if (it != before.end() && !std::all_of(it->second.begin(), it->second.end(), listed))
+                    continue;
+                found.push_back(path);
+                more = true;
+            }
+        }
+        return found;
+    }
+
+    std::map<std::string, std::string> taken(const graph::Graph &graph, const std::vector<Running> &running)
+    {
+        auto found = held(graph, running);
+        for (const auto &unit : running)
+            for (const auto &instance : unit.passing)
+                found.emplace(instance, unit.task);
+        return found;
+    }
+
     bool mayStart(const graph::Graph &graph, const schedule::Schedule &schedule,
                   const std::map<std::string, std::deque<std::string>> &order,
                   const std::map<std::string, std::string> &held, const std::string &task)
@@ -649,14 +697,9 @@ namespace exec::scheduling
         const auto assigned = schedule.assignments.find(task);
         if (assigned == schedule.assignments.end())
             return true;
-        const auto before = graph.before();
-        for (const auto &path : assumedLeaves(graph))
+        for (const auto &path : openingClaims(graph))
         {
             const auto &p = graph.processes.at(path);
-            if (const auto it = before.find(path); it != before.end() && !it->second.empty())
-                continue;
-            if (p.capability != OCCUPYING || !p.binding)
-                continue;
             const auto instance = assigned->second.find(p.binding->role);
             if (instance == assigned->second.end())
                 continue;

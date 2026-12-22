@@ -111,8 +111,16 @@ namespace exec::scheduling
     /// unit due first at what they share).
     std::vector<std::string> startOrder(const schedule::Schedule &schedule, std::vector<std::string> tasks);
 
-    /// Whether `task`, not admitted yet, can start: every instance its first leaves occupy is free (`held`), and the
-    /// tasks before it there have had their turn (`order`: the turn ledger's).
+    /// The Occupyings a unit starts with, before anything else is done: those with only such before them, on the assumed
+    /// path. A unit takes them all or waits with none (D69): one it held while waiting for the next would be taken from
+    /// the others for nothing, and could stand in the way of what it waits for.
+    std::vector<std::string> openingClaims(const graph::Graph &graph);
+
+    /// `held`, and what a unit is just taking (its turn passed, the Occupying not ended).
+    std::map<std::string, std::string> taken(const graph::Graph &graph, const std::vector<Running> &running);
+
+    /// Whether `task`, not admitted yet, can start: every instance its opening claims occupy is free (`held`: what is
+    /// `taken`), and the tasks before it there have had their turn (`order`: the turn ledger's).
     bool mayStart(const graph::Graph &graph, const schedule::Schedule &schedule,
                   const std::map<std::string, std::deque<std::string>> &order,
                   const std::map<std::string, std::string> &held, const std::string &task);

@@ -52,7 +52,7 @@ bool BehaviorTreeController::mayAdmit(const std::string &task)
     if (batch_->running() == 0)
         return true; // nothing left that could free what it waits for
     return exec::scheduling::mayStart(compiled_process_->graph, *schedule_, batch_->turns().order(),
-                                      exec::scheduling::held(compiled_process_->graph, runningUnits(true)), task);
+                                      exec::scheduling::taken(compiled_process_->graph, runningUnits(true)), task);
 }
 
 void BehaviorTreeController::reschedule()

@@ -32,8 +32,9 @@ its status and time, each node's transitions summed over the units by its path. 
 slot 0.
 
 **Rescheduling** (plan D67; `src/BehaviorTreeController_reschedule.cpp`, `exec/scheduling`, `exec/agenda`). With a
-schedule, the number spawned at once is not fixed: the next unit in the schedule's order is admitted once the instances
-its first leaves occupy are free and theirs is the turn. Until then its instances can still change. The schedule is solved
+schedule, the number spawned at once is not fixed: the next unit in the schedule's order is admitted once every instance
+it claims before doing anything else (`openingClaims`) is free and theirs is the turn (D69): it takes them all or waits
+with none, and the solver counts them as taken from the first one's start. Until then its instances can still change. The schedule is solved
 again, beside the ticking trees, when a unit ends or fails, answers an outcome the schedule did not assume, runs past its
 planned end by more than a margin (the learned P95 over the median, else half the duration; at least `BT_LATE_MARGIN`,
 3 s) or passes ahead of one not admitted. What has run is taken from the task traces as fact and a running unit keeps its
