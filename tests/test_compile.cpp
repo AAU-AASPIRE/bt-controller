@@ -227,6 +227,37 @@ TEST(Compile, TakesWhatAFailedTaskStillHoldsOutOfProductionByItsOwnCommands)
         << "the planned Releasings first\n" << xml;
 }
 
+TEST(Compile, ARecoveryRunsOnTheUnitItIsGivenAndAFailedShuttleIsStoppedFirst)
+{
+    // D66 (5): a recovery as modorder plans it (tests/fixtures/recovery_envs.json: its Process and Task AAS, the line's AAS,
+    // the table, the shuttle, the operator, the vial), from the resources' own models.
+    auto process = nlohmann::json::array(), all = nlohmann::json::array();
+    for (const auto &env : load("recovery_envs.json"))
+        (process.empty() ? process : all).push_back(env);
+    const auto process_env = exec::reading::Environment::fromEnvironments(process);
+    const auto line = exec::reading::Environment::fromEnvironments(all);
+    const auto info = exec::compile::processInformation(process_env);
+    EXPECT_EQ(exec::compile::onLine(line, info.line).size(), line.shells().size()) << "the operator, in no hierarchy, is kept";
+    const auto reading = exec::reading::read(line, {LAB + "Free", LAB + "Location"});
+    exec::graph::Graph graph;
+    for (const auto &sm : process_env.submodels())
+        if (sm.value("idShort", "") == "ProcessStructure")
+            graph = exec::graph::readGraph(sm, process_env.shells()[0]["id"]);
+    const auto compiled = exec::compile::compile(graph, line, reading, info.product);
+    EXPECT_TRUE(compiled.admit.empty()) << "it makes no unit";
+    bool removed = false;
+    for (const auto &[path, leaf] : compiled.leaves)
+        if (path.find("RemoveUnit") != std::string::npos)
+        {
+            removed = true;
+            EXPECT_NE(nlohmann::json(leaf).dump().find("{unit}"), std::string::npos) << nlohmann::json(leaf).dump(1);
+        }
+    EXPECT_TRUE(removed);
+    const std::string shuttle = "https://smartproductionlab.aau.dk/aas/PlanarShuttle2";
+    const auto takeout = exec::compile::takeouts(line, reading, {shuttle});
+    EXPECT_NE(takeout.find("name=\"After stopping\""), std::string::npos) << "in Execute: Stop, then ToMaintenance\n" << takeout;
+}
+
 TEST(Compile, ReleasesWhatAFailedTaskHoldsThroughTheReleasingsItsGraphPlanned)
 {
     // Release on failure (spec 17.4, D62): built when a unit fails, from what the store shows its task holding.
