@@ -41,7 +41,8 @@ TEST(Oxigraph, AUnitsCallsAreInQuestionUntilSettled)
     auto s = store();
     if (!s)
         GTEST_SKIP() << "STATE_STORE_URL is not set (tests/with_state_store.sh)";
-    StoreJournal journal(*s, "urn:test:journal:" + bt_utils::generateUuid());
+    const std::string graph = "urn:test:journal:" + bt_utils::generateUuid();
+    StoreJournal journal(*s, graph);
     const std::string process = "https://example.org/aas/Process-" + bt_utils::generateUuid();
     const std::string unit = uuid(), other = uuid();
     const std::string c1 = uuid(), c2 = uuid(), c3 = uuid();
@@ -82,6 +83,18 @@ TEST(Oxigraph, AUnitsCallsAreInQuestionUntilSettled)
     journal.unitEnded(unit, "FAILURE");
     EXPECT_TRUE(journal.openCalls(process).empty()) << "an ended unit's calls are settled";
     EXPECT_EQ(journal.unfinishedUnits(process), (std::vector<std::string>{other}));
+
+    // A recovery works on the unit once more: its calls are settled, how it ended stays (D66 (5)).
+    const auto c4 = uuid();
+    journal.callSent(sent(c4, unit));
+    journal.callAnswered(c4, {"Succeeded", "", "", "", nullptr});
+    const std::string settled = "SELECT ?at WHERE { GRAPH <" + graph + "> { <" + c4 + "> <" + std::string(StoreJournal::NS) +
+                                "settledAt> ?at } }";
+    EXPECT_TRUE(s->select(settled).empty());
+    journal.unitLeft(unit);
+    EXPECT_EQ(s->select(settled).size(), 1u);
+    EXPECT_EQ(s->select("SELECT ?r WHERE { GRAPH <" + graph + "> { <" + unit + "> <" + std::string(StoreJournal::NS) +
+                        "result> ?r } }").size(), 1u);
     EXPECT_TRUE(journal.unfinishedUnits("https://example.org/aas/AnotherProcess").empty());
 }
 
@@ -145,4 +158,10 @@ TEST(Oxigraph, AFailedTasksDeviationIsAnOpenFactAndARecordRaisedOnce)
     const auto other = journal.deviationRaised(deviation);
     EXPECT_TRUE(s->select("SELECT ?u WHERE { GRAPH <" + graph + "> { <" + other + "> <" + j + "unit> ?u } }").empty());
     EXPECT_FALSE(s->select("SELECT ?o WHERE { GRAPH <" + state + "> { <" + other + "> <" + lab + "Concerns> ?o } }").empty());
+
+    // A recovery's: the unit it was about, which it serves nowhere in the store.
+    deviation.task += "-recovery";
+    deviation.unit = unit;
+    const auto third = journal.deviationRaised(deviation);
+    EXPECT_EQ(s->select("SELECT ?u WHERE { GRAPH <" + graph + "> { <" + third + "> <" + j + "unit> ?u } }").at(0).at("u").value, unit);
 }

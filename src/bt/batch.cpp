@@ -65,10 +65,12 @@ namespace bt_run
     void Batch::admit(std::size_t slot)
     {
         UnitRecord record;
-        record.unit = "urn:uuid:" + bt_utils::generateUuid();
         record.ordinal = units_.size() + 1;
         record.task = record.ordinal <= options_.tasks.size() ? options_.tasks[record.ordinal - 1]
                                                               : taskIri(process_aas_id_, bt_utils::generateUuid());
+        const auto existing = options_.units.find(record.task);
+        record.given = existing != options_.units.end();
+        record.unit = record.given ? existing->second : "urn:uuid:" + bt_utils::generateUuid();
         record.slot = slot;
         turns_->admit(record.task);
         record.started = std::chrono::steady_clock::now();

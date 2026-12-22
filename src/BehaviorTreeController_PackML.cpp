@@ -121,7 +121,7 @@ void BehaviorTreeController::Unsuspend() { unsuspend_command_ = true; }
 
 void BehaviorTreeController::Start(const std::string &process_id, std::optional<std::size_t> quantity,
                                    std::optional<std::size_t> instances, std::optional<std::string> task_kind,
-                                   std::optional<std::string> batch)
+                                   std::optional<std::string> batch, std::optional<std::string> unit)
 {
     {
         std::lock_guard<std::mutex> lk(process_aas_id_mutex_);
@@ -131,6 +131,7 @@ void BehaviorTreeController::Start(const std::string &process_id, std::optional<
         requested_.instances = instances.value_or(app_params_.instances);
         requested_task_kind_ = task_kind.value_or(app_params_.task_kind);
         requested_batch_ = batch.value_or("");
+        requested_unit_ = unit.value_or("");
     }
     start_command_ = true;
 }
@@ -158,7 +159,7 @@ void BehaviorTreeController::Starting()
     std::cout << "====== Starting ======" << std::endl;
     current_packml_state_ = PackML::State::STARTING;
 
-    std::string pid, task_kind, batch_id;
+    std::string pid, task_kind, batch_id, given_unit;
     bt_run::BatchOptions options;
     {
         std::lock_guard<std::mutex> lk(process_aas_id_mutex_);
@@ -166,6 +167,7 @@ void BehaviorTreeController::Starting()
         options = requested_;
         task_kind = requested_task_kind_.empty() ? app_params_.task_kind : requested_task_kind_;
         batch_id = requested_batch_;
+        given_unit = requested_unit_;
     }
     stop_command_ = reset_command_ = abort_command_ = false;
     if (pid.empty() || options.quantity == 0 || !setupEquipmentAndNodes(pid) ||
@@ -180,6 +182,14 @@ void BehaviorTreeController::Starting()
     {
         Aborting();
         return;
+    }
+
+    // The unit the task is about, where it exists already (a recovery's, D66 (5)): its first task's.
+    if (!given_unit.empty())
+    {
+        if (options.tasks.empty())
+            options.tasks.push_back(bt_run::taskIri(pid, bt_utils::generateUuid()));
+        options.units[options.tasks.front()] = given_unit;
     }
 
     // What the journal holds of earlier runs of this process: units not ended, calls not settled (plan 4.9). They
@@ -226,7 +236,8 @@ void BehaviorTreeController::Starting()
     {
         try
         {
-            journal_->unitAdmitted(unit.unit, pid, metrics_.runId(), nodes_->writer);
+            if (!unit.given) // its admission and its end are the task's that made it
+                journal_->unitAdmitted(unit.unit, pid, metrics_.runId(), nodes_->writer);
         }
         catch (const std::exception &e)
         {
@@ -338,7 +349,10 @@ void BehaviorTreeController::Starting()
         }
         try
         {
-            journal_->unitEnded(unit.unit, BT::toStr(unit.status));
+            if (unit.given)
+                journal_->unitLeft(unit.unit);
+            else
+                journal_->unitEnded(unit.unit, BT::toStr(unit.status));
         }
         catch (const std::exception &e)
         {
@@ -360,6 +374,8 @@ void BehaviorTreeController::raiseDeviation(const bt_run::UnitRecord &unit, cons
 {
     exec::JournalDeviation deviation;
     deviation.task = unit.task;
+    if (unit.given)
+        deviation.unit = unit.unit;
     const auto run = tracer_->run();
     deviation.process = run.process;
     deviation.batch = run.batch;

@@ -78,7 +78,7 @@ public:
     /// trace's (D48); the kind defaults to the configured BT_TASK_KIND.
     void Start(const std::string &process_id, std::optional<std::size_t> quantity = std::nullopt,
                std::optional<std::size_t> instances = std::nullopt, std::optional<std::string> task_kind = std::nullopt,
-               std::optional<std::string> batch = std::nullopt);
+               std::optional<std::string> batch = std::nullopt, std::optional<std::string> unit = std::nullopt);
     void Hold();
     void Unhold();
     void Suspend();
@@ -178,7 +178,7 @@ private:
     // What Start asked for
     std::string process_aas_id_;
     bt_run::BatchOptions requested_;
-    std::string requested_task_kind_, requested_batch_;
+    std::string requested_task_kind_, requested_batch_, requested_unit_;
     std::mutex process_aas_id_mutex_;
 
     std::atomic<PackML::State> current_packml_state_; // read by the REST thread

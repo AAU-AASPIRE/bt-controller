@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -27,12 +28,16 @@ namespace bt_run
         /// The tasks the units are made by, in admission order, where named before (the schedule's, step 8); a unit
         /// past them, or every unit where none are named, gets a task minted at its admission.
         std::vector<std::string> tasks;
+        /// The units that exist already, by the task that works on them (task IRI -> unit IRI): the failed vial a recovery
+        /// takes off (plan D66 (5)). By task, since the order of admission may change; a task with none makes a unit, minted.
+        std::map<std::string, std::string> units;
     };
 
     /// One unit of the batch: its IRI, the task that makes it, its slot, how its tree ended.
     struct UnitRecord
     {
         std::string unit;
+        bool given = false;      // it existed before (BatchOptions::units): not this batch's to admit or end
         std::string task;        // <process AAS id>/tasks/<uuid> (D50): the occupant, the Session of its calls
         std::size_t ordinal = 0; // 1 for the first unit admitted
         std::size_t slot = 0;

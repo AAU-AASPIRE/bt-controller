@@ -46,6 +46,8 @@ namespace exec
                       "result> " + text(result) + " ; <" + j + "endedAt> " + now().sparql() + " } }");
     }
 
+    void StoreJournal::unitLeft(const std::string &unit) { store_.update(settle(unit)); }
+
     void StoreJournal::callSent(const JournalSent &sent)
     {
         const std::string j = NS;
@@ -144,6 +146,11 @@ namespace exec
         std::string facts = d + " a <" + LAB + "Deviation> ; <" + state + "> <" + LAB + "DeviationOpen>";
         for (const auto &resource : deviation.concerns)
             facts += " ; <" + concerns + "> " + iri(resource);
+        if (!deviation.unit.empty())
+        {
+            record += " ; <" + j + "unit> " + iri(deviation.unit);
+            facts += " ; <" + concerns + "> " + iri(deviation.unit);
+        }
         // once per task: one raised already stays as it is
         const auto fresh = "FILTER NOT EXISTS { GRAPH <" + graph_ + "> { " + d + " <" + j + "raisedAt> ?raised } }";
         store_.update("INSERT { GRAPH <" + graph_ + "> { " + record + " . " + d + " <" + j + "unit> ?unit }\n"

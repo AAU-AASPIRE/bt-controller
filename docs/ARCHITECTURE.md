@@ -11,7 +11,7 @@ compiled (D16), and reads its tree from the Process AAS (D28).
 
 | Command (REST, `src/backends/controller_rest_api.cpp`) | Transition |
 | --- | --- |
-| `POST /operations/Start {"Process": "<aas id>", "Quantity": n, "Instances": k, "TaskKind": "production", "Batch": "<aas id>"}` | IDLE → STARTING → EXECUTE (TaskKind and Batch: the trace's, below) |
+| `POST /operations/Start {"Process": "<aas id>", "Quantity": n, "Instances": k, "TaskKind": "production", "Batch": "<aas id>", "Unit": "<unit IRI>"}` | IDLE → STARTING → EXECUTE (TaskKind and Batch: the trace's, below; Unit: the unit the task is about where it exists already, a recovery's) |
 | `Stop`, `Abort` (also SIGINT, SIGTERM) | any → STOPPED, ABORTED (every running tree halted) |
 | `Reset`, `Clear` | STOPPED/COMPLETE/ABORTED → IDLE; ABORTED → STOPPED (the controller comes up STOPPED) |
 | `Hold`/`Unhold`, `Suspend`/`Unsuspend` | EXECUTE ⇄ HELD, SUSPENDED: ticking stops, nothing is halted; calls in flight finish, the trees go on where they stopped |

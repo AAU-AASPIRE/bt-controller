@@ -56,6 +56,7 @@ namespace exec
         std::map<std::string, std::string> cause; // the step that failed: node, capability, callStatus, error, message, ...
         std::string resource;                     // the resource it ran on, where known
         std::string invocation;                   // its call, where it made one
+        std::string unit = {};                    // the unit it was about, where the store has none it serves (a recovery's)
     };
 
     class Journal
@@ -66,6 +67,9 @@ namespace exec
                                   const std::string &writer) = 0;
         /// Ends the unit and settles its calls.
         virtual void unitEnded(const std::string &unit, const std::string &result) = 0;
+        /// A task that worked on a unit made before is done with it (a recovery, plan D66 (5)): its calls are settled, the
+        /// unit's own record stays as it is.
+        virtual void unitLeft(const std::string &unit) = 0;
         /// Before the call is made; throws when it cannot be recorded. Settles the unit's earlier calls.
         virtual void callSent(const JournalSent &sent) = 0;
         virtual void callAnswered(const std::string &invocation, const JournalAnswer &answer) = 0;
@@ -89,6 +93,7 @@ namespace exec
         void unitAdmitted(const std::string &unit, const std::string &process, const std::string &run,
                           const std::string &writer) override;
         void unitEnded(const std::string &unit, const std::string &result) override;
+        void unitLeft(const std::string &unit) override;
         void callSent(const JournalSent &sent) override;
         void callAnswered(const std::string &invocation, const JournalAnswer &answer) override;
         std::string settle(const std::string &unit) const override;

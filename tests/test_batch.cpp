@@ -361,6 +361,25 @@ TEST_F(Fixture, AUnitIsAdmittedOnceItMayAndTheOnesToComeCanBeReplanned)
     EXPECT_EQ(batch.succeeded(), 3u);
 }
 
+TEST_F(Fixture, AUnitThatExistsStaysWithItsTaskWhateverTheOrder)
+{
+    // D66 (5): the vial a recovery takes off; a reschedule must not give it to another task
+    Batch batch(tree(2), {.quantity = 3, .instances = 1, .tasks = {"a", "b", "c"}, .units = {{"a", "urn:vial:a"}, {"b", "urn:vial:b"}}},
+                "urn:process");
+    batch.may_admit = [](const std::string &) { return false; };
+    batch.tick();
+    batch.replan({"c", "b", "a"});
+    batch.may_admit = nullptr;
+    EXPECT_EQ(runToEnd(batch), BT::NodeStatus::SUCCESS);
+    ASSERT_EQ(batch.units().size(), 3u);
+    EXPECT_EQ(batch.units()[0].task, "c");
+    EXPECT_FALSE(batch.units()[0].given);
+    EXPECT_EQ(batch.units()[0].unit.rfind("urn:uuid:", 0), 0u);
+    EXPECT_EQ(batch.units()[1].unit, "urn:vial:b");
+    EXPECT_EQ(batch.units()[2].unit, "urn:vial:a");
+    EXPECT_TRUE(batch.units()[1].given && batch.units()[2].given);
+}
+
 TEST_F(Fixture, AClosedBatchEndsWithTheUnitsItHasAndDidNotMakeItsQuantity)
 {
     Batch batch(tree(2), {.quantity = 3, .instances = 3, .tasks = {"a", "b", "c"}}, "urn:process");

@@ -320,6 +320,7 @@ namespace
         exec::JournalAnswer last_answer;
         void unitAdmitted(const std::string &, const std::string &, const std::string &, const std::string &) override {}
         void unitEnded(const std::string &, const std::string &) override {}
+        void unitLeft(const std::string &) override {}
         void callSent(const exec::JournalSent &sent) override
         {
             if (fail)
