@@ -53,6 +53,12 @@ namespace exec::compile
     std::string stepName(std::size_t index, const std::string &leaf);
     std::string leafName(const std::string &step);
 
+    /// Of the capabilities `instance` offers with one meaning (Occupying and OccupyingInMaintenance), the one the process
+    /// was planned with: the exporter names it after the capability's idShort, `_<resource>` or `_<n>` behind it. The
+    /// first by path where none is named so; null where it offers none.
+    const reading::Capability *planned(const reading::Reading &reading, const std::string &instance, const std::string &meaning,
+                                       const std::string &process);
+
     struct Compiled
     {
         std::string xml;                                          // <root BTCPP_format="4">, the tree "Unit"

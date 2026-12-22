@@ -292,20 +292,19 @@ namespace exec::scheduling
 
         // A Value's duration: the learned median where it may be taken (also where no Value is authored: a Rate's
         // capability, D65), else the nominal Value.
-        const auto duration = [&](const std::string &instance, const std::string &meaning, bool &learned) -> std::optional<schedule::Time>
+        const auto duration = [&](const std::string &instance, const graph::Process &p, bool &learned) -> std::optional<schedule::Time>
         {
             learned = false;
-            for (const auto &c : reading.capabilities)
-                if (c.aas == instance && c.meaning == meaning)
-                {
-                    if (const auto *l = usableLearned(c); l && !c.duration_formula)
-                    {
-                        learned = true;
-                        return static_cast<schedule::Time>(std::llround(l->p50 * 1000.0));
-                    }
-                    if (c.duration)
-                        return static_cast<schedule::Time>(std::llround(*c.duration * 1000.0));
-                }
+            const auto *c = compile::planned(reading, instance, p.capability, p.name);
+            if (!c)
+                return std::nullopt;
+            if (const auto *l = usableLearned(*c); l && !c->duration_formula)
+            {
+                learned = true;
+                return static_cast<schedule::Time>(std::llround(l->p50 * 1000.0));
+            }
+            if (c->duration)
+                return static_cast<schedule::Time>(std::llround(*c->duration * 1000.0));
             return std::nullopt;
         };
         for (const auto &path : leaves)
@@ -320,7 +319,7 @@ namespace exec::scheduling
                 for (const auto &instance : it != eligible.end() ? it->second : std::vector<std::string>{})
                 {
                     bool learned = false;
-                    const auto d = duration(instance, p.capability, learned).value_or(DEFAULT_DURATION);
+                    const auto d = duration(instance, p, learned).value_or(DEFAULT_DURATION);
                     if (learned)
                         found.learned[path].insert(instance);
                     if (first)
@@ -337,13 +336,8 @@ namespace exec::scheduling
                 process.precedes.push_back({edge.first, edge.second, 0, std::nullopt});
 
         // Formula Durations (D60): walked in order, each role's instance where the leaf before it left it.
-        const auto capabilityOf = [&](const std::string &instance, const std::string &meaning) -> const reading::Capability *
-        {
-            for (const auto &c : reading.capabilities)
-                if (c.aas == instance && c.meaning == meaning)
-                    return &c;
-            return nullptr;
-        };
+        const auto capabilityOf = [&](const std::string &instance, const graph::Process &p)
+        { return compile::planned(reading, instance, p.capability, p.name); };
         const auto order = ordered(leaves, process.precedes);
         std::map<std::string, std::map<std::string, std::string>> at; // role -> instance -> the place it stands at
         std::map<std::string, std::set<std::string>> arrived;         // role -> the instances a leaf has moved already
@@ -359,7 +353,7 @@ namespace exec::scheduling
                 bool first = true;
                 for (const auto &instance : it != eligible.end() ? it->second : std::vector<std::string>{})
                 {
-                    const auto *capability = capabilityOf(instance, p.capability);
+                    const auto *capability = capabilityOf(instance, p);
                     if (!capability)
                         continue;
                     const Run run{graph, line, eligible, positions, p, *capability, instance, usableLearned(*capability)};
@@ -631,9 +625,9 @@ namespace exec::scheduling
                 if (!planned)
                     continue;
                 schedule::Time margin = planned->duration / 2;
-                for (const auto &c : reading.capabilities)
-                    if (planned->instance && c.aas == *planned->instance && c.meaning == p.capability)
-                        if (const auto *l = usableLearned(c); l && l->p95)
+                if (planned->instance)
+                    if (const auto *c = compile::planned(reading, *planned->instance, p.capability, p.name))
+                        if (const auto *l = usableLearned(*c); l && l->p95)
                             margin = std::llround(l->residual == "Ratio" && l->p50 > 0
                                                       ? planned->duration * (*l->p95 / l->p50 - 1)
                                                       : (*l->p95 - l->p50) * 1000.0);

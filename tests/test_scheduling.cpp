@@ -398,6 +398,32 @@ TEST(Scheduling, LearnedDurationsReplaceTheAuthoredWhereEnoughRunsStandBehindThe
     }
 }
 
+TEST(Scheduling, AProcessTakesAsLongAsTheCapabilityItWasPlannedWithWhereTwoHaveOneMeaning)
+{
+    const auto &f = fixture();
+    auto reading = f.reading;
+    std::vector<exec::reading::Capability> others; // listed first, of the same meaning, much longer
+    for (const auto &c : f.reading.capabilities)
+        if (c.meaning == LAB + "Loading")
+        {
+            others.push_back(c);
+            others.back().path += "InMaintenance";
+            others.back().duration = 99.0;
+        }
+    ASSERT_FALSE(others.empty());
+    reading.capabilities.insert(reading.capabilities.begin(), others.begin(), others.end());
+    const auto eligible = exec::compile::eligibleInstances(f.graph, f.line, f.reading);
+    const auto loading = [&](const exec::reading::Reading &r)
+    {
+        for (const auto &leaf : exec::scheduling::problem(f.graph, f.line, r, eligible, {"urn:task:1"}, labPositions()).processes[0].leaves)
+            if (leaf.capability == LAB + "Loading")
+                return leaf.duration;
+        return schedule::Time{-1};
+    };
+    EXPECT_EQ(loading(reading), loading(f.reading));
+    EXPECT_NE(loading(reading), 99000);
+}
+
 // ── Rescheduling (D67): the order run through on the line's graph, its schedule solved again as things happen ──
 
 namespace
