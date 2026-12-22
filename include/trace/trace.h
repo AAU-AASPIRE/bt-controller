@@ -218,6 +218,15 @@ namespace trace
             std::string check;
         };
         const std::optional<Failure> &failure() const { return failure_; }
+        /// The task's nodes so far, ended and open, in the order they began: what a rescheduling keeps of it (D67).
+        struct NodeRun
+        {
+            NodeInfo node;
+            Clock::time_point start;
+            std::optional<Clock::time_point> end;
+            std::string status, outcome; // "" while it runs; what its call answered
+        };
+        std::vector<NodeRun> runs() const;
         /// A field of the node's span, written at its end (outcome, error, invocation, capability).
         void nodeField(const std::string &span, const std::string &key, Field value);
         /// The capability's short name as the node's tag, when the Step did not give one.
@@ -262,6 +271,7 @@ namespace trace
         };
         std::map<std::string, OpenNode> nodes_; // by span id
         std::optional<Failure> failure_;
+        std::vector<NodeRun> ended_;
 
         std::string only() const { return nodes_.size() == 1 ? nodes_.begin()->first : std::string(); }
         const OpenNode *open(const std::string &span) const;

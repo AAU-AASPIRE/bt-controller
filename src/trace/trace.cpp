@@ -481,6 +481,11 @@ namespace trace
                     if (const auto *text = std::get_if<std::string>(&it->second); text && !text->empty())
                         failure_->fields[key] = *text;
         }
+        std::string outcome;
+        if (auto it = node->fields.find("outcome"); it != node->fields.end())
+            if (const auto *text = std::get_if<std::string>(&it->second))
+                outcome = *text;
+        ended_.push_back({node->info, node->start, when, status, outcome});
         auto fields = node->fields;
         fields["span_id"] = span;
         fields["parent_id"] = span_id_;
@@ -489,6 +494,15 @@ namespace trace
         fields["duration_ms"] = millis(node->start, when);
         tracer_.write({"exec_node", nodeTags(span), std::move(fields), node->start});
         nodes_.erase(span);
+    }
+
+    std::vector<TaskTrace::NodeRun> TaskTrace::runs() const
+    {
+        auto found = ended_;
+        for (const auto &[_, node] : nodes_)
+            found.push_back({node.info, node.start, std::nullopt, "", ""});
+        std::stable_sort(found.begin(), found.end(), [](const NodeRun &a, const NodeRun &b) { return a.start < b.start; });
+        return found;
     }
 
     std::optional<TaskTrace::NodeSpan> TaskTrace::nodeSpan(const std::string &span) const
