@@ -253,6 +253,18 @@ TEST(Compile, ARecoveryRunsOnTheUnitItIsGivenAndAFailedShuttleIsStoppedFirst)
             EXPECT_NE(nlohmann::json(leaf).dump().find("{unit}"), std::string::npos) << nlohmann::json(leaf).dump(1);
         }
     EXPECT_TRUE(removed);
+    // Each leaf runs the capability it was planned with, also where its resource offers two of one meaning.
+    for (const auto &[path, leaf] : compiled.leaves)
+    {
+        const auto name = path.substr(path.find_last_of('/') + 1);
+        for (const std::string own : {"OccupyingInMaintenance", "StoppingInMaintenance", "RemoveUnit"})
+            if (name.rfind(own, 0) == 0)
+                EXPECT_NE(leaf.at("capability").find("\"" + own + "\""), std::string::npos) << path << ": " << leaf.at("capability");
+    }
+    const auto claim = std::find_if(compiled.leaves.begin(), compiled.leaves.end(), [](const auto &l)
+                                    { return l.first.find("OccupyingInMaintenance") != std::string::npos; });
+    ASSERT_NE(claim, compiled.leaves.end());
+    EXPECT_EQ(nlohmann::json(claim->second).dump().find("ProductionMode"), std::string::npos) << "claimed in Maintenance";
     const std::string shuttle = "https://smartproductionlab.aau.dk/aas/PlanarShuttle2";
     const auto takeout = exec::compile::takeouts(line, reading, {shuttle});
     EXPECT_NE(takeout.find("name=\"After stopping\""), std::string::npos) << "in Execute: Stop, then ToMaintenance\n" << takeout;

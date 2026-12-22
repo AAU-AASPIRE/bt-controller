@@ -1285,6 +1285,25 @@ namespace exec::compile
         return digits != 0 && digits != std::string::npos && step[digits] == ' ' ? step.substr(digits + 1) : step;
     }
 
+    namespace
+    {
+        /// Of the capabilities a resource offers with one meaning (Occupying and OccupyingInMaintenance), the one the process
+        /// was planned with: the exporter names it after the capability's idShort, `_<resource>` or `_<n>` behind it. The
+        /// first where none is named so.
+        const Capability *planned(const std::vector<const Capability *> &offered, const std::string &process)
+        {
+            const Capability *best = offered.front();
+            std::size_t length = 0;
+            for (const auto *c : offered)
+            {
+                const auto name = c->path.substr(c->path.find_last_of('/') + 1);
+                if (name.size() > length && (process == name || process.rfind(name + "_", 0) == 0))
+                    best = c, length = name.size();
+            }
+            return best;
+        }
+    }
+
     Compiled compile(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
                      const std::string &product, const std::map<std::string, std::string> &assigned)
     {
@@ -1421,7 +1440,7 @@ namespace exec::compile
             const auto &process = graph.processes.at(compiled.order[i]);
             const auto &instance = compiled.roles.at(process.binding->role);
             const auto found = offers(instance, process.capability);
-            const auto *capability = found.front();
+            const auto *capability = planned(found, process.name);
             capability_of[process.path] = capability;
             Step step{process.name, capability, {}, within(process.refines), process.binding->inputs, process.binding->role};
             for (size_t s = 0; s < capability->subjects.size(); ++s)
