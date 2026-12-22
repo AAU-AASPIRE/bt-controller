@@ -84,3 +84,65 @@ TEST(Oxigraph, AUnitsCallsAreInQuestionUntilSettled)
     EXPECT_EQ(journal.unfinishedUnits(process), (std::vector<std::string>{other}));
     EXPECT_TRUE(journal.unfinishedUnits("https://example.org/aas/AnotherProcess").empty());
 }
+
+TEST(Oxigraph, AFailedTasksDeviationIsAnOpenFactAndARecordRaisedOnce)
+{
+    auto s = store();
+    if (!s)
+        GTEST_SKIP() << "STATE_STORE_URL is not set (tests/with_state_store.sh)";
+    const std::string id = bt_utils::generateUuid(), graph = "urn:test:journal:" + id, state = "urn:test:state:" + id;
+    StoreJournal journal(*s, graph, state);
+    const std::string lab = "https://smartproductionlab.aau.dk/semantics/", j = StoreJournal::NS;
+    const std::string task = "https://example.org/aas/P/tasks/" + id, unit = uuid(), shuttle = "https://example.org/aas/Shuttle1",
+                      filling = "https://example.org/aas/Filling", order = "https://example.org/aas/Order0001";
+    s->update("INSERT DATA { GRAPH <" + state + "> { <" + task + "> <" + lab + "Serves> <" + unit + "> } }");
+
+    exec::JournalDeviation deviation{task, "https://example.org/aas/P", order, "run-1", "bt:test", {shuttle, filling},
+                                     {{"node", "07 Filling"}, {"message", "the skill \"failed\"\nat once"}}, filling, uuid()};
+    const auto raised = journal.deviationRaised(deviation);
+    EXPECT_EQ(raised, task + "/deviation");
+    const auto concerns = [&]
+    {
+        std::vector<std::string> out;
+        for (const auto &row : s->select("SELECT ?o WHERE { GRAPH <" + state + "> { <" + raised + "> a <" + lab +
+                                         "Deviation> ; <" + lab + "DeviationState> <" + lab + "DeviationOpen> ; <" + lab +
+                                         "Concerns> ?o } } ORDER BY ?o"))
+            out.push_back(row.at("o").value);
+        return out;
+    };
+    EXPECT_EQ(concerns(), (std::vector<std::string>{filling, shuttle, unit})) << "open, with the unit the task serves";
+    const auto record = s->select("SELECT ?unit ?batch ?message ?at WHERE { GRAPH <" + graph + "> { <" + raised + "> <" + j +
+                                  "unit> ?unit ; <" + j + "batch> ?batch ; <" + j + "message> ?message ; <" + j + "raisedAt> ?at } }");
+    ASSERT_EQ(record.size(), 1u);
+    EXPECT_EQ(record[0].at("unit").value, unit);
+    EXPECT_EQ(record[0].at("batch").value, order);
+    EXPECT_EQ(record[0].at("message").value, "the skill \"failed\"\nat once");
+
+    // its state variables have their provenance, one record each, under the key every writer uses (spec 13)
+    const auto provenance = [&]
+    {
+        return s->select("SELECT ?record ?p WHERE { GRAPH <" + state + "/provenance> { ?record "
+                         "<https://smartproductionlab.aau.dk/dmp/state#subject> <" + raised + "> ; "
+                         "<https://smartproductionlab.aau.dk/dmp/state#property> ?p ; "
+                         "<https://smartproductionlab.aau.dk/dmp/state#writer> \"bt:test\" } "
+                         "FILTER(STR(?record) = CONCAT(\"urn:dmp:state:\", SHA256(CONCAT(\"" + raised + "\", \"\\n\", STR(?p))))) }").size();
+    };
+    EXPECT_EQ(provenance(), 2u);
+
+    // What the release left held; raised again, it stays one record, and one already closed is not opened again.
+    journal.deviationConcerns(raised, "bt:test", {"https://example.org/aas/Capping"});
+    EXPECT_EQ(concerns().size(), 4u);
+    EXPECT_EQ(provenance(), 2u);
+    s->update("DELETE { GRAPH <" + state + "> { <" + raised + "> <" + lab + "DeviationState> ?o } } INSERT { GRAPH <" + state +
+              "> { <" + raised + "> <" + lab + "DeviationState> <" + lab + "DeviationClosed> } } WHERE { GRAPH <" + state +
+              "> { <" + raised + "> <" + lab + "DeviationState> ?o } }");
+    journal.deviationRaised(deviation);
+    EXPECT_TRUE(concerns().empty()) << "still closed";
+    EXPECT_EQ(s->select("SELECT ?at WHERE { GRAPH <" + graph + "> { <" + raised + "> <" + j + "raisedAt> ?at } }").size(), 1u);
+
+    // A task that makes no unit (the readiness task): a deviation without one.
+    deviation.task += "-readiness";
+    const auto other = journal.deviationRaised(deviation);
+    EXPECT_TRUE(s->select("SELECT ?u WHERE { GRAPH <" + graph + "> { <" + other + "> <" + j + "unit> ?u } }").empty());
+    EXPECT_FALSE(s->select("SELECT ?o WHERE { GRAPH <" + state + "> { <" + other + "> <" + lab + "Concerns> ?o } }").empty());
+}

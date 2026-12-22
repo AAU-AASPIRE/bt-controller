@@ -99,6 +99,9 @@ private:
     std::unique_ptr<trace::Tracer> tracer_;
     std::map<std::string, std::shared_ptr<trace::TaskTrace>> task_traces_;
     void endTaskTraces(const std::string &result); // the units a Stop or Abort halted
+    /// Record that a unit's task failed, as an open deviation (D66): where it failed (its trace), and what is left in
+    /// question (the unit, its holder, the resource the failed step ran on). One that cannot be recorded is logged.
+    void raiseDeviation(const bt_run::UnitRecord &unit, const std::optional<std::string> &holder);
 
     // BT infrastructure owned by controller.
     std::unique_ptr<ControllerRestApi> rest_api_;

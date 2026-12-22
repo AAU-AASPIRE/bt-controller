@@ -255,7 +255,7 @@ void BehaviorTreeController::Starting()
     };
     batch_->make_release = [this, heldBy](const bt_run::UnitRecord &unit, BT::Blackboard::Ptr blackboard) -> std::optional<BT::Tree>
     {
-        if (!compiled_process_ || !state_store_)
+        if (!state_store_)
             return std::nullopt;
         const auto held = heldBy(unit.task);
         std::optional<std::string> holder;
@@ -268,6 +268,9 @@ void BehaviorTreeController::Starting()
             names += " " + r.substr(r.rfind('/') + 1);
         std::cerr << "unit " << unit.ordinal << " failed holding" << (names.empty() ? " nothing" : names)
                   << (holder ? ", the unit held by " + holder->substr(holder->rfind('/') + 1) : "") << std::endl;
+        raiseDeviation(unit, holder);
+        if (!compiled_process_)
+            return std::nullopt;
         // What the unit is on is taken out of production even where the claim is gone (a restarted device forgets it).
         auto holding = held;
         if (holder && std::find(holding.begin(), holding.end(), *holder) == holding.end())
@@ -290,11 +293,20 @@ void BehaviorTreeController::Starting()
                           { if (auto *skill = dynamic_cast<bt_nodes::Skill *>(node)) skill->prepare(); });
         return tree;
     };
-    batch_->on_released = [heldBy](const bt_run::UnitRecord &unit, BT::NodeStatus)
+    batch_->on_released = [this, heldBy](const bt_run::UnitRecord &unit, BT::NodeStatus)
     {
         std::string names;
-        for (const auto &r : heldBy(unit.task))
+        const auto left = heldBy(unit.task);
+        for (const auto &r : left)
             names += " " + r.substr(r.rfind('/') + 1);
+        try
+        {
+            journal_->deviationConcerns(unit.task + "/deviation", nodes_->writer, left);
+        }
+        catch (const std::exception &e)
+        {
+            std::cerr << "The deviation of " << unit.task << " does not say what is still held: " << e.what() << std::endl;
+        }
         if (!names.empty())
             std::cerr << "unit " << unit.ordinal << " still holds" << names
                       << ": held by the failed task until an operator releases it" << std::endl;
@@ -333,6 +345,48 @@ void BehaviorTreeController::Starting()
     current_packml_state_ = PackML::State::EXECUTE;
     current_bt_tick_status_ = BT::NodeStatus::IDLE;
     std::cout << "State: " << PackML::stateToString(PackML::State::EXECUTE) << std::endl;
+}
+
+void BehaviorTreeController::raiseDeviation(const bt_run::UnitRecord &unit, const std::optional<std::string> &holder)
+{
+    exec::JournalDeviation deviation;
+    deviation.task = unit.task;
+    const auto run = tracer_->run();
+    deviation.process = run.process;
+    deviation.batch = run.batch;
+    deviation.run = run.run;
+    deviation.writer = nodes_->writer;
+    if (holder)
+        deviation.concerns.push_back(*holder);
+    if (auto found = task_traces_.find(unit.task); found != task_traces_.end())
+        if (const auto &failure = found->second->failure())
+        {
+            deviation.resource = failure->node.resource;
+            if (!failure->node.resource.empty() && failure->node.resource != holder)
+                deviation.concerns.push_back(failure->node.resource);
+            deviation.cause["node"] = failure->node.node;
+            deviation.cause["check"] = failure->check;
+            for (const auto &[field, term] : {std::pair{"capability_path", "capability"}, {"call_status", "callStatus"},
+                                              {"error", "error"}, {"message", "message"}})
+                if (auto it = failure->fields.find(field); it != failure->fields.end())
+                    deviation.cause[term] = it->second;
+            if (auto it = failure->fields.find("invocation"); it != failure->fields.end())
+                deviation.invocation = it->second;
+        }
+    if (!unit.error.empty()) // a node that threw: its step has not ended
+    {
+        deviation.cause["message"] = unit.error;
+        deviation.cause["node"] = unit.error_node;
+    }
+    std::erase_if(deviation.cause, [](const auto &item) { return item.second.empty(); });
+    try
+    {
+        std::cerr << "Deviation raised: " << journal_->deviationRaised(deviation) << std::endl;
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "The deviation of " << unit.task << " is not recorded: " << e.what() << std::endl;
+    }
 }
 
 void BehaviorTreeController::Execute()

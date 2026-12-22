@@ -209,6 +209,15 @@ namespace trace
         /// status: succeeded, failed, halted, skipped
         void endNode(const std::string &span, const std::string &status, Clock::time_point when = Clock::now());
         bool inNode() const { return !nodes_.empty(); }
+        /// The last node of the task that failed: where it failed, for its deviation (D66). Its fields as on its span
+        /// (capability_path, call_status, error, message, invocation), the last check in it that did not hold.
+        struct Failure
+        {
+            NodeInfo node;
+            std::map<std::string, std::string> fields;
+            std::string check;
+        };
+        const std::optional<Failure> &failure() const { return failure_; }
         /// A field of the node's span, written at its end (outcome, error, invocation, capability).
         void nodeField(const std::string &span, const std::string &key, Field value);
         /// The capability's short name as the node's tag, when the Step did not give one.
@@ -249,8 +258,10 @@ namespace trace
             std::string span_id;
             Clock::time_point start;
             std::map<std::string, Field> fields;
+            std::string failed_check; // the kind of the last check in it that did not hold
         };
         std::map<std::string, OpenNode> nodes_; // by span id
+        std::optional<Failure> failure_;
 
         std::string only() const { return nodes_.size() == 1 ? nodes_.begin()->first : std::string(); }
         const OpenNode *open(const std::string &span) const;

@@ -4,6 +4,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,9 @@
 /// invoked: a call that cannot be recorded is not made), answered (status, outcome or error, outputs), settled (the
 /// unit wrote state or called again after the answer, or ended). After a crash, a call sent or answered but not
 /// settled, of a unit not ended, is in question.
+///
+/// Per task that failed: its deviation (D66), the record of it here and what conditions ask of it (lab:DeviationState,
+/// lab:Concerns) in the state graph, in one request.
 namespace exec
 {
     struct JournalSent
@@ -44,6 +48,16 @@ namespace exec
         std::string status, outcome, error;
     };
 
+    /// A deviation as the controller raises it: a task that failed (D66).
+    struct JournalDeviation
+    {
+        std::string task, process, batch, run, writer;
+        std::vector<std::string> concerns;        // the resources in question; the unit the task serves is added from the store
+        std::map<std::string, std::string> cause; // the step that failed: node, capability, callStatus, error, message, ...
+        std::string resource;                     // the resource it ran on, where known
+        std::string invocation;                   // its call, where it made one
+    };
+
     class Journal
     {
     public:
@@ -68,7 +82,9 @@ namespace exec
         static constexpr const char *GRAPH = "https://smartproductionlab.aau.dk/state/journal";
         static constexpr const char *NS = "https://smartproductionlab.aau.dk/execution/journal#";
 
-        explicit StoreJournal(state::StateStore &store, std::string graph = GRAPH);
+        static constexpr const char *STATE_GRAPH = "https://smartproductionlab.aau.dk/state";
+
+        explicit StoreJournal(state::StateStore &store, std::string graph = GRAPH, std::string state_graph = STATE_GRAPH);
 
         void unitAdmitted(const std::string &unit, const std::string &process, const std::string &run,
                           const std::string &writer) override;
@@ -78,9 +94,17 @@ namespace exec
         std::string settle(const std::string &unit) const override;
         std::vector<OpenCall> openCalls(const std::string &process) override;
         std::vector<std::string> unfinishedUnits(const std::string &process) override;
+        // The controller's own (the nodes know nothing of deviations):
+        /// Raise the deviation of a task that failed: open, once per task. Its IRI: <task>/deviation.
+        std::string deviationRaised(const JournalDeviation &deviation);
+        /// What the deviation concerns besides: what the task's release left held.
+        void deviationConcerns(const std::string &deviation, const std::string &writer,
+                               const std::vector<std::string> &resources);
 
     private:
         state::StateStore &store_;
-        std::string graph_;
+        std::string graph_, state_graph_;
+        /// The provenance record of a state variable of the deviation (spec 13), as an update operation.
+        std::string provenance(const std::string &deviation, const std::string &property, const std::string &writer) const;
     };
 }

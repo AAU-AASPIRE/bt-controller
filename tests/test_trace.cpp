@@ -129,6 +129,31 @@ TEST(Task, WhyATaskFailedIsOnItsSpanAndOnTheNodeItFailedIn)
     EXPECT_EQ(std::get<std::string>(unit.at("error_node")), "Unit/Resolve");
 }
 
+TEST(Task, WhereATaskFailedIsKeptForItsDeviation)
+{
+    Tracer tracer; // without a sink too: a deviation is recorded whether or not there is a trace (D66)
+    TaskTrace task(tracer, "urn:uuid:u1");
+    task.begin(at(0));
+    EXPECT_FALSE(task.failure());
+    const auto good = task.beginNode({"01 Moving", "MoveToPosition", "urn:shuttle", ""}, at(1));
+    const auto bad = task.beginNode({"02 Filling", "Filling", "urn:filling", ""}, at(1));
+    task.nodeField(bad, "capability_path", std::string("CapabilityDescription/Filling"));
+    task.nodeField(bad, "call_status", std::string("PreconditionFailed"));
+    task.nodeField(bad, "message", std::string());
+    CheckRecord pre;
+    pre.kind = "Pre";
+    pre.start = pre.end = at(2);
+    task.check(bad, pre);
+    task.endNode(bad, "failed", at(2));
+    task.endNode(good, "halted", at(2)); // the branch beside it, halted by the failure
+    ASSERT_TRUE(task.failure());
+    EXPECT_EQ(task.failure()->node.node, "02 Filling");
+    EXPECT_EQ(task.failure()->node.resource, "urn:filling");
+    EXPECT_EQ(task.failure()->check, "Pre");
+    EXPECT_EQ(task.failure()->fields, (std::map<std::string, std::string>{{"capability_path", "CapabilityDescription/Filling"},
+                                                                          {"call_status", "PreconditionFailed"}}));
+}
+
 TEST(Task, WithoutASinkNothingIsWritten)
 {
     Tracer tracer;

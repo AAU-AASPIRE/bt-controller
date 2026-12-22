@@ -147,8 +147,8 @@ namespace bt_nodes
     {
         nlohmann::json evidenceOf(NodeContext &context, const state::Bindings &bindings)
         {
-            if (!context.store)
-                return nullptr;
+            if (!context.store || !context.tracer || !context.tracer->enabled())
+                return nullptr; // nowhere to record it: not worth asking the store
             return trace::collectEvidence(*context.store, context.state_graph, bindings);
         }
 

@@ -117,6 +117,11 @@ In the state store's graph `https://smartproductionlab.aau.dk/state/journal` (te
 | call answered | after the answer | `status`, `outcome` or `error`, `outputs`, `answeredAt` |
 | call settled | in the same update request as the unit's next write (an `Update` node), with its next call, or at its end | `settledAt` |
 | unit ended | when its tree ends | `result`, `endedAt` |
+| task failed: its deviation, `<task>/deviation` (D66; spec 17.12) | when its tree fails, before its release | `task`, `unit`, `process`, `batch`, `run`, `writer`, `raisedAt`, and the step that failed: `node`, `capability`, `resource`, `check`, `callStatus`, `error`, `message`, `invocation` |
+
+The deviation's `lab:DeviationState` and `lab:Concerns` go to the state graph in the same request; what the release left
+held is added to `Concerns` when it has ended. The failed step is the task trace's last failed node, which is kept in
+memory without InfluxDB too.
 
 A call sent and not answered (did the device act?) or answered and not settled (are its effects in the store?), of a
 unit not ended, is in question. At Start the controller lists the process's unfinished units and calls in question

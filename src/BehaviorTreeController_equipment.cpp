@@ -295,8 +295,9 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
 BT::Tree BehaviorTreeController::makeInstance(BT::Blackboard::Ptr blackboard)
 {
     // the task's trace (D48), for the nodes to record into; begun when the unit is admitted. Its id is the task's
-    // IRI (D50), the Session of its calls, so the DMP's log joins it; the unit it makes is a field.
-    if (tracer_ && tracer_->enabled())
+    // IRI (D50), the Session of its calls, so the DMP's log joins it; the unit it makes is a field. Kept without a sink
+    // too: where the task failed is its deviation's (D66).
+    if (tracer_)
         if (auto task_iri = blackboard->getAnyLocked("task"); task_iri && !task_iri->empty())
         {
             std::string unit;

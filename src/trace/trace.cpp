@@ -462,7 +462,7 @@ namespace trace
     std::string TaskTrace::beginNode(NodeInfo info, Clock::time_point when)
     {
         const auto span = newId();
-        nodes_[span] = OpenNode{std::move(info), span, when, {}};
+        nodes_[span] = OpenNode{std::move(info), span, when, {}, {}};
         tracer_.write({"exec_node", nodeTags(span),
                        {{"span_id", span}, {"parent_id", span_id_}, {"status", std::string("running")}}, when});
         return span;
@@ -473,6 +473,14 @@ namespace trace
         const auto *node = open(span);
         if (!node)
             return;
+        if (status == "failed")
+        {
+            failure_ = Failure{node->info, {}, node->failed_check};
+            for (const auto *key : {"capability_path", "call_status", "error", "message", "invocation"})
+                if (auto it = node->fields.find(key); it != node->fields.end())
+                    if (const auto *text = std::get_if<std::string>(&it->second); text && !text->empty())
+                        failure_->fields[key] = *text;
+        }
         auto fields = node->fields;
         fields["span_id"] = span;
         fields["parent_id"] = span_id_;
@@ -548,6 +556,8 @@ namespace trace
 
     void TaskTrace::check(const std::string &span, const CheckRecord &record)
     {
+        if (auto it = nodes_.find(span); it != nodes_.end() && !record.result)
+            it->second.failed_check = record.kind;
         auto tags = nodeTags(span);
         tags["check"] = record.kind;
         std::map<std::string, Field> fields{{"span_id", newId()},

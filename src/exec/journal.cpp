@@ -14,9 +14,13 @@ namespace exec
 
         std::string text(const std::string &value) { return state::Term::literal(value).sparql(); }
         std::string iri(const std::string &value) { return state::Term::iri(value).sparql(); }
+
+        const std::string LAB = "https://smartproductionlab.aau.dk/semantics/";
+        const std::string RECORD = "https://smartproductionlab.aau.dk/dmp/state#"; // the provenance's terms (spec 13)
     }
 
-    StoreJournal::StoreJournal(state::StateStore &store, std::string graph) : store_(store), graph_(std::move(graph)) {}
+    StoreJournal::StoreJournal(state::StateStore &store, std::string graph, std::string state_graph)
+        : store_(store), graph_(std::move(graph)), state_graph_(std::move(state_graph)) {}
 
     std::string StoreJournal::settle(const std::string &unit) const
     {
@@ -108,5 +112,57 @@ namespace exec
                                              j + "endedAt> ?e } } } ORDER BY ?a"))
             units.push_back(row.at("unit").value);
         return units;
+    }
+
+    std::string StoreJournal::provenance(const std::string &deviation, const std::string &property,
+                                         const std::string &writer) const
+    {
+        const auto graph = "<" + state_graph_ + "/provenance>";
+        const auto fields = " <" + RECORD + "subject> " + iri(deviation) + " ; <" + RECORD + "property> <" + property + "> ";
+        return "DELETE { GRAPH " + graph + " { ?record ?p ?o } }\n"
+               "INSERT { GRAPH " + graph + " { ?record" + fields + "; <" + RECORD + "writer> " + text(writer) + " ; <" +
+               RECORD + "time> " + now().sparql() + " } }\n"
+               "WHERE { BIND(IRI(CONCAT(\"urn:dmp:state:\", SHA256(CONCAT(" + text(deviation) + ", \"\\n\", \"" + property +
+               "\")))) AS ?record) OPTIONAL { GRAPH " + graph + " { ?record ?p ?o } } }";
+    }
+
+    std::string StoreJournal::deviationRaised(const JournalDeviation &deviation)
+    {
+        const std::string j = NS, id = deviation.task + "/deviation", state = LAB + "DeviationState", concerns = LAB + "Concerns";
+        const auto d = iri(id), task = iri(deviation.task);
+        std::string record = d + " <" + j + "task> " + task + " ; <" + j + "process> " + iri(deviation.process) + " ; <" + j +
+                             "run> " + text(deviation.run) + " ; <" + j + "writer> " + text(deviation.writer) + " ; <" + j +
+                             "raisedAt> " + now().sparql();
+        if (!deviation.batch.empty())
+            record += " ; <" + j + "batch> " + iri(deviation.batch);
+        if (!deviation.resource.empty())
+            record += " ; <" + j + "resource> " + iri(deviation.resource);
+        if (!deviation.invocation.empty())
+            record += " ; <" + j + "invocation> " + iri(deviation.invocation);
+        for (const auto &[key, value] : deviation.cause)
+            record += " ; <" + j + key + "> " + text(value);
+        std::string facts = d + " a <" + LAB + "Deviation> ; <" + state + "> <" + LAB + "DeviationOpen>";
+        for (const auto &resource : deviation.concerns)
+            facts += " ; <" + concerns + "> " + iri(resource);
+        // once per task: one raised already stays as it is
+        const auto fresh = "FILTER NOT EXISTS { GRAPH <" + graph_ + "> { " + d + " <" + j + "raisedAt> ?raised } }";
+        store_.update("INSERT { GRAPH <" + graph_ + "> { " + record + " . " + d + " <" + j + "unit> ?unit }\n"
+                      "         GRAPH <" + state_graph_ + "> { " + facts + " . " + d + " <" + concerns + "> ?unit } }\n"
+                      "WHERE { " + fresh + "\n"
+                      "  OPTIONAL { GRAPH <" + state_graph_ + "> { " + task + " <" + LAB + "Serves> ?unit } } } ;\n" +
+                      provenance(id, state, deviation.writer) + " ;\n" + provenance(id, concerns, deviation.writer));
+        return id;
+    }
+
+    void StoreJournal::deviationConcerns(const std::string &deviation, const std::string &writer,
+                                         const std::vector<std::string> &resources)
+    {
+        if (resources.empty())
+            return;
+        std::string triples = iri(deviation) + " <" + LAB + "Concerns> ";
+        for (std::size_t i = 0; i < resources.size(); ++i)
+            triples += (i ? " , " : "") + iri(resources[i]);
+        store_.update("INSERT DATA { GRAPH <" + state_graph_ + "> { " + triples + " } } ;\n" +
+                      provenance(deviation, LAB + "Concerns", writer));
     }
 }
