@@ -9,6 +9,7 @@
 #include <functional>
 #include <set>
 #include <stdexcept>
+#include <tuple>
 
 namespace exec::scheduling
 {
@@ -199,7 +200,7 @@ namespace exec::scheduling
         return learned.residual == "Duration" ? &learned : nullptr;
     }
 
-    std::vector<std::pair<std::string, std::string>> assumedOutcomes(const graph::Graph &graph)
+    std::vector<std::pair<std::string, std::string>> assumedOutcomes(const graph::Graph &graph, const Outcomes &known)
     {
         std::map<std::string, std::set<std::string>> outcomes; // leaf -> the outcomes its edges are guarded by
         for (const auto &edge : graph.edges)
@@ -208,6 +209,11 @@ namespace exec::scheduling
         std::vector<std::pair<std::string, std::string>> found;
         for (const auto &[leaf, options] : outcomes)
         {
+            if (const auto it = known.find(leaf); it != known.end())
+            {
+                found.emplace_back(leaf, it->second);
+                continue;
+            }
             // what each outcome's edges reach, less what another outcome's reach too (a join after the branches)
             std::map<std::string, std::set<std::string>> branch;
             for (const auto &outcome : options)
@@ -242,9 +248,9 @@ namespace exec::scheduling
         return found;
     }
 
-    std::set<std::string> assumedLeaves(const graph::Graph &graph)
+    std::set<std::string> assumedLeaves(const graph::Graph &graph, const Outcomes &known)
     {
-        const auto assumed = assumedOutcomes(graph);
+        const auto assumed = assumedOutcomes(graph, known);
         const std::map<std::string, std::string> outcome_of(assumed.begin(), assumed.end());
         std::set<std::string> start;
         const auto before = graph.before();
@@ -263,13 +269,13 @@ namespace exec::scheduling
 
     schedule::Problem problem(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
                               const std::map<std::string, std::vector<std::string>> &eligible,
-                              const std::vector<std::string> &tasks, const Positions &positions)
+                              const std::vector<std::string> &tasks, const Positions &positions, const Outcomes &known)
     {
         schedule::Problem found;
         schedule::Process process;
         process.name = graph.aas;
-        process.assumed = assumedOutcomes(graph);
-        const auto leaves = assumedLeaves(graph);
+        process.assumed = assumedOutcomes(graph, known);
+        const auto leaves = assumedLeaves(graph, known);
 
         std::set<std::string> listed;
         for (const auto &[name, role] : graph.roles)
@@ -420,12 +426,249 @@ namespace exec::scheduling
         return found;
     }
 
+    // ── Rescheduling (D67) ───────────────────────────────────────────────────
+
+    namespace
+    {
+        std::string lastOf(const std::string &iri)
+        {
+            const auto cut = iri.find_last_of("/#");
+            return cut == std::string::npos ? iri : iri.substr(cut + 1);
+        }
+
+        std::map<std::string, std::string> pathsByName(const graph::Graph &graph)
+        {
+            std::map<std::string, std::string> found;
+            for (const auto &[path, process] : graph.processes)
+                found[process.name] = path;
+            return found;
+        }
+
+        /// The unit's nodes by leaf path, the last run of each (a node run again after a failure).
+        std::map<std::string, const Ran *> lastRuns(const std::map<std::string, std::string> &paths, const Running &unit)
+        {
+            std::map<std::string, const Ran *> found;
+            for (const auto &ran : unit.ran)
+                if (const auto it = paths.find(ran.node); it != paths.end())
+                    found[it->second] = &ran;
+            return found;
+        }
+
+        bool done(const Ran &ran) { return ran.end && (ran.status == "succeeded" || ran.status == "skipped"); }
+    }
+
+    Outcomes outcomesOf(const graph::Graph &graph, const reading::Reading &reading, const Running &unit)
+    {
+        Outcomes found;
+        // the call answers the Outcome's idShort, an edge names its meaning
+        const auto means = [&](const std::string &capability, const std::string &id, const std::string &meaning)
+        {
+            for (const auto &c : reading.capabilities)
+                if (c.meaning == capability)
+                    for (const auto &t : c.end)
+                        if (t.kind == reading::Term::Kind::OneOf)
+                            for (const auto &o : t.outcomes)
+                                if (o.id == id && o.meaning == meaning)
+                                    return true;
+            return false;
+        };
+        for (const auto &[path, ran] : lastRuns(pathsByName(graph), unit))
+            if (done(*ran) && !ran->outcome.empty())
+                for (const auto &edge : graph.edges)
+                    if (edge.first == path && edge.outcome &&
+                        means(graph.processes.at(path).capability, ran->outcome, *edge.outcome))
+                        found[path] = *edge.outcome;
+        return found;
+    }
+
+    std::map<std::string, std::string> held(const graph::Graph &graph, const std::vector<Running> &running)
+    {
+        std::map<std::string, std::string> found;
+        const auto paths = pathsByName(graph);
+        for (const auto &unit : running)
+        {
+            std::map<std::string, std::pair<schedule::Time, bool>> last; // instance -> the last time it was occupied or released
+            for (const auto &[path, ran] : lastRuns(paths, unit))
+            {
+                const auto &p = graph.processes.at(path);
+                if (!p.binding || ran->status != "succeeded" || !ran->end || (p.capability != OCCUPYING && p.capability != RELEASING))
+                    continue;
+                const auto instance = unit.assigned.find(p.binding->role);
+                if (instance == unit.assigned.end())
+                    continue;
+                const auto it = last.find(instance->second);
+                if (it == last.end() || *ran->end >= it->second.first)
+                    last[instance->second] = {*ran->end, p.capability == OCCUPYING};
+            }
+            for (const auto &[instance, state] : last)
+                if (state.second)
+                    found[instance] = unit.task;
+        }
+        return found;
+    }
+
+    schedule::Problem remaining(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
+                                const std::map<std::string, std::vector<std::string>> &eligible,
+                                const std::vector<Running> &running, const std::vector<std::string> &pending,
+                                const Positions &positions, schedule::Time now)
+    {
+        schedule::Problem found;
+        std::set<std::string> used, listed;
+        for (const auto &unit : running)
+            for (const auto &[_, instance] : unit.assigned)
+                used.insert(instance);
+        const auto merge = [&](const schedule::Problem &part)
+        {
+            for (auto instance : part.instances)
+                if (listed.insert(instance.id).second)
+                {
+                    // one a running unit has comes free where that unit leaves it; another travels from where it stands
+                    instance.available = instance.available > 0 && !used.count(instance.id) ? now + instance.available : 0;
+                    found.instances.push_back(std::move(instance));
+                }
+            for (const auto &[leaf, instances] : part.learned)
+                found.learned[leaf].insert(instances.begin(), instances.end());
+        };
+        if (!pending.empty())
+        {
+            const auto part = problem(graph, line, reading, eligible, pending, positions);
+            merge(part);
+            found.processes.push_back(part.processes.front());
+            found.units = part.units;
+        }
+        const auto paths = pathsByName(graph);
+        for (const auto &unit : running)
+        {
+            std::map<std::string, std::vector<std::string>> own;
+            for (const auto &[role, instance] : unit.assigned)
+                own[role] = {instance};
+            auto part = problem(graph, line, reading, own, {unit.task}, positions, outcomesOf(graph, reading, unit));
+            merge(part);
+            auto &process = part.processes.front();
+            process.name += "#" + unit.task;
+            auto &scheduled = part.units.front();
+            scheduled.process = process.name;
+            scheduled.assigned = unit.assigned;
+            const auto runs = lastRuns(paths, unit);
+            for (const auto &leaf : process.leaves)
+            {
+                const bool occupying = leaf.capability == OCCUPYING;
+                const auto it = runs.find(leaf.path);
+                if (it == runs.end() || (it->second->end ? !done(*it->second) : occupying))
+                {
+                    if (occupying && leaf.role && unit.assigned.count(*leaf.role) && it != runs.end() && !it->second->end &&
+                        unit.passing.count(unit.assigned.at(*leaf.role)))
+                        scheduled.committed.push_back(leaf.path);
+                    continue;
+                }
+                // the clocks are the trace's: never after now, never ending before it began
+                const auto start = std::min(it->second->start, now);
+                std::optional<schedule::Time> end;
+                if (it->second->end)
+                    end = std::max(start, std::min(*it->second->end, now));
+                scheduled.progress.push_back({leaf.path, std::max<schedule::Time>(start, 0), end ? std::optional(std::max<schedule::Time>(*end, 0)) : end});
+            }
+            found.processes.push_back(std::move(process));
+            found.units.push_back(std::move(scheduled));
+        }
+        found.now = now;
+        return found;
+    }
+
+    std::string unassumed(const graph::Graph &graph, const reading::Reading &reading, const schedule::Schedule &schedule,
+                          const std::vector<Running> &running, const std::set<std::string> &known)
+    {
+        for (const auto &unit : running)
+        {
+            auto it = schedule.assumed.find(graph.aas + "#" + unit.task);
+            if (it == schedule.assumed.end())
+                it = schedule.assumed.find(graph.aas);
+            if (it == schedule.assumed.end())
+                continue;
+            const auto outcomes = outcomesOf(graph, reading, unit);
+            for (const auto &[leaf, outcome] : it->second)
+                if (const auto own = outcomes.find(leaf); own != outcomes.end() && own->second != outcome)
+                    if (auto name = unit.task + " " + graph.processes.at(leaf).name + "=" + lastOf(own->second); !known.count(name))
+                        return name;
+        }
+        return "";
+    }
+
+    std::string late(const graph::Graph &graph, const reading::Reading &reading, const schedule::Schedule &schedule,
+                     const std::vector<Running> &running, schedule::Time now, const std::set<std::string> &known,
+                     schedule::Time least)
+    {
+        const auto paths = pathsByName(graph);
+        for (const auto &unit : running)
+            for (const auto &[path, ran] : lastRuns(paths, unit))
+            {
+                const auto &p = graph.processes.at(path);
+                // an Occupying waits for another unit: what that one runs is what is late
+                if (ran->end || p.capability == OCCUPYING || known.count(unit.task + " " + p.name))
+                    continue;
+                const auto *planned = schedule.at(unit.task, path);
+                if (!planned)
+                    continue;
+                schedule::Time margin = planned->duration / 2;
+                for (const auto &c : reading.capabilities)
+                    if (planned->instance && c.aas == *planned->instance && c.meaning == p.capability)
+                        if (const auto *l = usableLearned(c); l && l->p95)
+                            margin = std::llround(l->residual == "Ratio" && l->p50 > 0
+                                                      ? planned->duration * (*l->p95 / l->p50 - 1)
+                                                      : (*l->p95 - l->p50) * 1000.0);
+                if (now > planned->end + std::max(margin, least))
+                    return unit.task + " " + p.name;
+            }
+        return "";
+    }
+
+    bool mayStart(const graph::Graph &graph, const schedule::Schedule &schedule,
+                  const std::map<std::string, std::deque<std::string>> &order,
+                  const std::map<std::string, std::string> &held, const std::string &task)
+    {
+        const auto assigned = schedule.assignments.find(task);
+        if (assigned == schedule.assignments.end())
+            return true;
+        const auto before = graph.before();
+        for (const auto &path : assumedLeaves(graph))
+        {
+            const auto &p = graph.processes.at(path);
+            if (const auto it = before.find(path); it != before.end() && !it->second.empty())
+                continue;
+            if (p.capability != OCCUPYING || !p.binding)
+                continue;
+            const auto instance = assigned->second.find(p.binding->role);
+            if (instance == assigned->second.end())
+                continue;
+            if (held.count(instance->second))
+                return false;
+            const auto queue = order.find(instance->second);
+            if (queue != order.end() && std::find(queue->second.begin(), queue->second.end(), task) != queue->second.end() &&
+                queue->second.front() != task)
+                return false;
+        }
+        return true;
+    }
+
     std::map<std::string, std::deque<std::string>> turns(const schedule::Schedule &schedule)
     {
+        return turns(schedule, schedule::Problem{});
+    }
+
+    std::map<std::string, std::deque<std::string>> turns(const schedule::Schedule &schedule, const schedule::Problem &problem)
+    {
+        std::set<std::tuple<std::string, std::string, schedule::Time>> over; // task, role, start of its spans begun
+        for (const auto &unit : problem.units)
+            for (const auto &process : problem.processes)
+                if (process.name == unit.process)
+                    for (const auto &span : process.spans)
+                        for (const auto &ran : unit.progress)
+                            if (ran.leaf == span.first)
+                                over.insert({unit.task, span.role, ran.start});
         std::map<std::string, std::deque<std::string>> found;
         for (const auto &[instance, held] : schedule.order)
             for (const auto &h : held)
-                if (found[instance].empty() || found[instance].back() != h.task)
+                if (!over.count({h.task, h.role, h.start}) && (found[instance].empty() || found[instance].back() != h.task))
                     found[instance].push_back(h.task);
         return found;
     }
@@ -467,8 +710,11 @@ namespace exec::scheduling
             inputs["wip"] = *problem.wip;
         for (const auto &instance : problem.instances)
             inputs["instances"].push_back({{"id", instance.id}, {"type", instance.type}, {"available_ms", instance.available}});
-        for (const auto &process : problem.processes)
+        if (problem.now > 0)
+            inputs["now_ms"] = problem.now;
+        if (!problem.processes.empty())
         {
+            const auto &process = problem.processes.front();
             for (const auto &leaf : process.leaves)
             {
                 nlohmann::json item{{"node", name(leaf.path)}, {"capability", shortName(leaf.capability)},
@@ -508,6 +754,8 @@ namespace exec::scheduling
 
         for (const auto &planned : schedule.planned)
         {
+            if (planned.reason == "ran" || planned.reason == "running")
+                continue;
             const auto *p = nodeOf(planned.leaf);
             std::map<std::string, std::string> tags{{"task", planned.task}, {"node", name(planned.leaf)}};
             if (p)

@@ -1,6 +1,8 @@
 // The scheduler's problem of an order (exec/scheduling.h, plan 4.14 step 8): the lab's planned order on its line
 // (tests/fixtures/line_envs.json, three shuttles), the graph on the path the scheduler assumes, the roles onto the
 // eligible instances, and each unit's tree compiled with the instances the schedule gives it.
+#include "bt/turns.h"
+#include "exec/agenda.h"
 #include "exec/compile.h"
 #include "exec/scheduling.h"
 
@@ -351,5 +353,302 @@ TEST(Scheduling, LearnedDurationsReplaceTheAuthoredWhereEnoughRunsStandBehindThe
         const auto p = exec::scheduling::problem(f.graph, other, r, exec::compile::eligibleInstances(f.graph, other, r),
                                                  {"urn:task:1"}, labPositions());
         EXPECT_EQ(moveDurations(p).at("FillingModule"), travel(60, 480)) << suffix << " " << count;
+    }
+}
+
+// ── Rescheduling (D67): the order run through on the line's graph, its schedule solved again as things happen ──
+
+namespace
+{
+    using exec::scheduling::Running;
+
+    /// Runs units on the graph as the controller's trees do (each leaf once its predecessors on the branch taken have
+    /// run, an Occupying at its turn and once the instance is free), 100 ms a step, with the controller's own functions
+    /// for admission, triggers and the remaining problem. Knows roles and leaves only, not what they are.
+    struct Line
+    {
+        const Fixture &f = fixture();
+        std::map<std::string, std::vector<std::string>> eligible = exec::compile::eligibleInstances(f.graph, f.line, f.reading);
+        exec::scheduling::Positions positions = labPositions();
+        std::map<std::string, std::string> answers;        // "<task> <node>" -> the outcome it answers
+        std::map<std::string, double> slower;              // "<task> <node>" -> how many times its planned duration
+        std::string fails;                                 // "<task> <node>" that fails; the instances its unit holds are out
+        std::set<std::string> out;                         // instances taken out
+        std::vector<std::string> triggers, finished, failed;
+        std::map<std::string, std::map<std::string, std::string>> instances; // task -> role -> instance, as admitted
+        std::map<std::string, schedule::Time> admitted_at;
+        schedule::Schedule schedule;
+        bt_nodes::TurnLedger turns;
+        std::vector<Running> running;
+        std::vector<std::string> pending;
+        std::set<std::string> noticed;
+        schedule::Time now = 0;
+
+        const exec::scheduling::Ran *ran(const Running &unit, const std::string &path) const
+        {
+            for (const auto &r : unit.ran)
+                if (r.node == f.graph.processes.at(path).name)
+                    return &r;
+            return nullptr;
+        }
+
+        void solve(const std::string &trigger)
+        {
+            auto open = eligible;
+            for (auto &[_, ids] : open)
+                std::erase_if(ids, [&](const std::string &id) { return out.count(id) > 0; });
+            for (auto &unit : running)
+                unit.passing = turns.passing(unit.task);
+            auto problem = exec::scheduling::remaining(f.graph, f.line, f.reading, open, running, pending, positions, now);
+            problem.time_limit = 1.0;
+            turns.mark();
+            auto found = schedule::solve(problem);
+            ASSERT_TRUE(found.solved()) << trigger << " at " << now << ": " << found.status
+                                        << (found.conflicts.empty() ? "" : " " + found.conflicts.front());
+            ASSERT_TRUE(turns.replace(exec::scheduling::turns(found, problem))) << trigger;
+            std::map<std::string, schedule::Time> starts;
+            for (const auto &p : found.planned)
+                if (auto [at, fresh] = starts.emplace(p.task, p.start); !fresh)
+                    at->second = std::min(at->second, p.start);
+            std::stable_sort(pending.begin(), pending.end(), [&](const auto &a, const auto &b) { return starts.at(a) < starts.at(b); });
+            for (const auto &unit : running)
+                for (const auto &[role, instance] : unit.assigned)
+                    ASSERT_EQ(found.assignments.at(unit.task).at(role), instance) << "a running unit keeps its instances";
+            schedule = std::move(found);
+            triggers.push_back(trigger);
+        }
+
+        void run(std::vector<std::string> tasks)
+        {
+            pending = std::move(tasks);
+            solve("start");
+            for (; (!pending.empty() || !running.empty()) && now < 1000000 && !::testing::Test::HasFatalFailure(); now += 100)
+            {
+                std::string want;
+                while (!pending.empty() &&
+                       (running.empty() || exec::scheduling::mayStart(f.graph, schedule, turns.order(),
+                                                                      exec::scheduling::held(f.graph, running), pending.front())))
+                {
+                    const auto task = pending.front();
+                    pending.erase(pending.begin());
+                    instances[task] = schedule.assignments.at(task);
+                    admitted_at[task] = now;
+                    running.push_back({task, instances[task], {}, {}});
+                    turns.admit(task);
+                }
+                for (std::size_t i = 0; i < running.size();)
+                {
+                    const auto state = tick(running[i]);
+                    if (state.empty())
+                    {
+                        ++i;
+                        continue;
+                    }
+                    if (state == "failed")
+                        for (const auto &[instance, task] : exec::scheduling::held(f.graph, running))
+                            if (task == running[i].task && eligible.at(roleOf(running[i], instance)).size() > 1)
+                                out.insert(instance);
+                    (state == "failed" ? failed : finished).push_back(running[i].task);
+                    turns.drop(running[i].task);
+                    running.erase(running.begin() + static_cast<std::ptrdiff_t>(i));
+                    want = state == "failed" ? "failure" : state;
+                }
+                if (want.empty())
+                    for (const auto &[why, what] : {std::pair{"outcome", exec::scheduling::unassumed(f.graph, f.reading, schedule, running, noticed)},
+                                                    std::pair{"drift", exec::scheduling::late(f.graph, f.reading, schedule, running, now, noticed, 3000)}})
+                        if (!what.empty())
+                        {
+                            noticed.insert(what);
+                            want = why;
+                        }
+                if (!want.empty() && (!pending.empty() || (want != "ended" && !running.empty())))
+                    solve(want);
+            }
+        }
+
+        static std::string roleOf(const Running &unit, const std::string &instance)
+        {
+            for (const auto &[role, id] : unit.assigned)
+                if (id == instance)
+                    return role;
+            return "";
+        }
+
+        /// "" while the unit runs, else ended or failed.
+        std::string tick(Running &unit)
+        {
+            const auto outcomes = exec::scheduling::outcomesOf(f.graph, f.reading, unit);
+            const auto leaves = exec::scheduling::assumedLeaves(f.graph, outcomes);
+            const auto before = f.graph.before();
+            for (auto &r : unit.ran)
+                if (!r.end)
+                {
+                    const auto key = unit.task + " " + r.node;
+                    const auto path = std::find_if(f.graph.processes.begin(), f.graph.processes.end(),
+                                                   [&](const auto &p) { return p.second.name == r.node; })->first;
+                    const auto &p = f.graph.processes.at(path);
+                    if (p.capability == exec::scheduling::OCCUPYING)
+                    {
+                        const auto &instance = unit.assigned.at(p.binding->role);
+                        if (!turns.passing(unit.task).count(instance))
+                        {
+                            if (!turns.mayOccupy(instance, unit.task))
+                                continue;
+                            turns.passes(instance, unit.task);
+                        }
+                        if (exec::scheduling::held(f.graph, running).count(instance))
+                            continue;
+                        turns.taken(instance, unit.task);
+                    }
+                    else
+                    {
+                        const auto *planned = schedule.at(unit.task, path);
+                        const auto takes = (planned ? planned->duration : 1000) * (slower.count(key) ? slower.at(key) : 1.0);
+                        if (now - r.start < takes)
+                            continue;
+                        if (fails == key)
+                            return "failed";
+                    }
+                    r.end = now;
+                    r.status = "succeeded";
+                    for (const auto &[leaf, outcome] : exec::scheduling::assumedOutcomes(f.graph))
+                        if (leaf == path)
+                            r.outcome = idOf(p.capability, answers.count(key) ? answers.at(key) : outcome);
+                }
+            bool all = true;
+            for (const auto &path : leaves)
+            {
+                if (const auto *r = ran(unit, path))
+                {
+                    all = all && r->end.has_value();
+                    continue;
+                }
+                all = false;
+                bool ready = true;
+                if (const auto it = before.find(path); it != before.end())
+                    for (const auto &first : it->second)
+                        if (leaves.count(first))
+                        {
+                            const auto *r = ran(unit, first);
+                            ready = ready && r && r->end;
+                        }
+                if (ready)
+                    unit.ran.push_back({f.graph.processes.at(path).name, now, std::nullopt, "", ""});
+            }
+            return all ? "ended" : "";
+        }
+
+        /// What the call answers for an outcome's meaning.
+        std::string idOf(const std::string &capability, const std::string &meaning) const
+        {
+            for (const auto &c : f.reading.capabilities)
+                if (c.meaning == capability)
+                    for (const auto &t : c.end)
+                        for (const auto &o : t.outcomes)
+                            if (o.meaning == meaning)
+                                return o.id;
+            return "";
+        }
+
+        /// The role more than one instance can fill.
+        std::string sharedRole() const
+        {
+            for (const auto &[role, ids] : eligible)
+                if (ids.size() > 1)
+                    return role;
+            return "";
+        }
+    };
+
+    const std::vector<std::string> FIVE{"urn:t:1", "urn:t:2", "urn:t:3", "urn:t:4", "urn:t:5"};
+}
+
+TEST(Rescheduling, AUnitIsAdmittedOnceWhatItStartsOnIsFreeAndTheBatchRunsThrough)
+{
+    Line line;
+    line.run(FIVE);
+    ASSERT_FALSE(HasFatalFailure());
+    EXPECT_EQ(line.finished.size(), 5u);
+    std::size_t at_once = 0;
+    for (const auto &[_, at] : line.admitted_at)
+        at_once += at == 0;
+    EXPECT_EQ(at_once, line.eligible.at(line.sharedRole()).size()) << "one per instance, the others once one is free";
+}
+
+TEST(Rescheduling, AFailedUnitsInstanceIsNotUsedAgainAndTheOthersFinish)
+{
+    Line line;
+    for (const auto &[path, p] : line.f.graph.processes)
+        if (!exec::scheduling::assumedOutcomes(line.f.graph).empty() && exec::scheduling::assumedOutcomes(line.f.graph).front().first == path)
+            line.fails = "urn:t:1 " + p.name;
+    line.run(FIVE);
+    ASSERT_FALSE(HasFatalFailure());
+    EXPECT_EQ(line.failed, (std::vector<std::string>{"urn:t:1"}));
+    EXPECT_EQ(line.finished.size(), 4u);
+    ASSERT_EQ(line.out.size(), 1u);
+    EXPECT_TRUE(std::count(line.triggers.begin(), line.triggers.end(), "failure"));
+    schedule::Time failed_at = 0; // no unit admitted after it on the instance left out
+    for (const auto &[task, roles] : line.instances)
+        if (task != "urn:t:1" && roles.at(line.sharedRole()) == *line.out.begin())
+            failed_at = std::max(failed_at, line.admitted_at.at(task));
+    EXPECT_LE(failed_at, line.admitted_at.at("urn:t:1"));
+}
+
+TEST(Rescheduling, AnUnassumedOutcomeAndALateStepAreAnsweredOnce)
+{
+    Line line;
+    const auto assumed = exec::scheduling::assumedOutcomes(line.f.graph);
+    const auto &[leaf, taken] = assumed.front();
+    for (const auto &edge : line.f.graph.edges)
+        if (edge.first == leaf && edge.outcome && *edge.outcome != taken)
+            line.answers["urn:t:2 " + line.f.graph.processes.at(leaf).name] = *edge.outcome;
+    line.slower["urn:t:1 " + line.f.graph.processes.at(assumed.back().first).name] = 20.0;
+    line.run(FIVE);
+    ASSERT_FALSE(HasFatalFailure());
+    EXPECT_EQ(line.finished.size(), 5u);
+    EXPECT_EQ(std::count(line.triggers.begin(), line.triggers.end(), "outcome"), 1);
+    EXPECT_GE(std::count(line.triggers.begin(), line.triggers.end(), "drift"), 1);
+    EXPECT_LE(line.triggers.size(), 12u) << "not solved again every tick";
+}
+
+TEST(Rescheduling, AfterAFailureNoUnitIsAdmittedUntilAScheduleReadAfterItHolds)
+{
+    using exec::scheduling::Agenda;
+    using Answer = Agenda::Answer;
+    Agenda agenda;
+    EXPECT_TRUE(agenda.open());
+    agenda.want("ended");
+    ASSERT_EQ(agenda.take(0), "ended");
+    EXPECT_FALSE(agenda.open()) << "a solve is under way";
+    agenda.want("failure"); // while it is solved
+    agenda.want("ended");
+    EXPECT_TRUE(agenda.failed());
+    EXPECT_FALSE(agenda.answered(Answer::Superseded, "ended", true, 1000));
+    ASSERT_EQ(agenda.take(1000), "failure");
+    EXPECT_FALSE(agenda.answered(Answer::Infeasible, "failure", true, 2000));
+    EXPECT_FALSE(agenda.open()) << "the schedule that stands may name what went out of production";
+    EXPECT_FALSE(agenda.take(2100)) << "not every tick";
+    ASSERT_EQ(agenda.take(2000 + Agenda::RETRY), "failure");
+    EXPECT_FALSE(agenda.answered(Answer::Applied, "failure", true, 8000));
+    EXPECT_TRUE(agenda.open());
+}
+
+TEST(Rescheduling, WhereNoneRunsAndNoneCanBeMadeTheBatchIsClosedNotHeldForEver)
+{
+    using exec::scheduling::Agenda;
+    using Answer = Agenda::Answer;
+    Agenda agenda;
+    agenda.want("ended");
+    agenda.take(0);
+    EXPECT_FALSE(agenda.answered(Answer::NoInstance, "ended", true, 0)) << "one runs: asked again";
+    EXPECT_FALSE(agenda.open());
+    agenda.take(Agenda::RETRY);
+    EXPECT_TRUE(agenda.answered(Answer::NoInstance, "failure", false, Agenda::RETRY));
+    Agenda silent;
+    silent.want("failure");
+    for (int i = 1; i <= Agenda::TRIES; ++i)
+    {
+        ASSERT_TRUE(silent.take(i * 2 * Agenda::RETRY));
+        EXPECT_EQ(silent.answered(Answer::None, "failure", false, i * 2 * Agenda::RETRY), i == Agenda::TRIES);
     }
 }

@@ -36,11 +36,13 @@ namespace exec::scheduling
     /// At each leaf with outcome-guarded edges, the outcome the scheduler assumes: the one whose branch rejects nothing
     /// (no leaf reached only through it requires lab:Rejecting; D49: the conforming outcome, the one the cheapest plan
     /// assumed, D58), the first by meaning where that does not decide. (leaf path, outcome meaning).
-    std::vector<std::pair<std::string, std::string>> assumedOutcomes(const graph::Graph &graph);
+    /// `known` (leaf path -> outcome) is what a running unit's leaves answered: taken as it is, whatever it leads to.
+    using Outcomes = std::map<std::string, std::string>;
+    std::vector<std::pair<std::string, std::string>> assumedOutcomes(const graph::Graph &graph, const Outcomes &known = {});
 
     /// The leaves on the assumed path: reached from the leaves no edge leads to, through unguarded edges and edges
     /// guarded by the assumed outcome.
-    std::set<std::string> assumedLeaves(const graph::Graph &graph);
+    std::set<std::string> assumedLeaves(const graph::Graph &graph, const Outcomes &known = {});
 
     /// The problem: one process (the graph on its assumed path; each leaf on its role, its duration its capability's
     /// Duration on each eligible instance; per role the span from its Occupying to its Releasing), the instances
@@ -54,17 +56,75 @@ namespace exec::scheduling
     /// Formula that cannot be evaluated (no positions) falls back to the nominal Value, else DEFAULT_DURATION.
     schedule::Problem problem(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
                               const std::map<std::string, std::vector<std::string>> &eligible,
-                              const std::vector<std::string> &tasks, const Positions &positions = {});
+                              const std::vector<std::string> &tasks, const Positions &positions = {},
+                              const Outcomes &known = {});
 
-    /// The schedule's order on each instance as the trees' turn ledger keeps it: instance -> its tasks, first first.
+    // ── Rescheduling (D67): the order's running units and those not admitted yet, scheduled again ──
+
+    /// A graph node of a running unit as its trace has it, times in the schedule's (ms since the batch's start).
+    struct Ran
+    {
+        std::string node; // graph::Process::name
+        schedule::Time start = 0;
+        std::optional<schedule::Time> end;
+        std::string status;  // succeeded, failed, skipped, halted; "" while it runs
+        std::string outcome; // what its call answered, where it has outcomes
+    };
+
+    /// A unit whose tree runs: its instances (fixed: its tree is compiled with them), what of it has run, and the
+    /// instances whose turn it has taken without being on them yet (TurnLedger::passing).
+    struct Running
+    {
+        std::string task;
+        std::map<std::string, std::string> assigned;
+        std::vector<Ran> ran;
+        std::set<std::string> passing;
+    };
+
+    /// The outcomes the unit's leaves answered, by leaf path, as the graph's edges name them.
+    Outcomes outcomesOf(const graph::Graph &graph, const reading::Reading &reading, const Running &unit);
+
+    /// The instances the running units are on: an Occupying done, its Releasing not.
+    std::map<std::string, std::string> held(const graph::Graph &graph, const std::vector<Running> &running);
+
+    /// The problem of what is left at `now`: each running unit on its own instances, on the branch its outcomes took,
+    /// with what has run of it; `pending` (not admitted) as in `problem`, on `eligible`, first in `processes`. An
+    /// Occupying that has not ended has not started: until then the unit is not on the instance.
+    schedule::Problem remaining(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
+                                const std::map<std::string, std::vector<std::string>> &eligible,
+                                const std::vector<Running> &running, const std::vector<std::string> &pending,
+                                const Positions &positions, schedule::Time now);
+
+    /// The leaf at which a running unit took a branch `schedule` did not assume for it, as "<task> <node>=<outcome>",
+    /// the first not in `known`; "" where every unit is on its assumed branch.
+    std::string unassumed(const graph::Graph &graph, const reading::Reading &reading, const schedule::Schedule &schedule,
+                          const std::vector<Running> &running, const std::set<std::string> &known);
+
+    /// The leaf that runs past its planned end by more than its margin, as "<task> <node>", the first not in `known`;
+    /// "" where all are in time. The margin: the learned P95 over the median where there is one (D65), else half the
+    /// leaf's duration, and at least `least`.
+    std::string late(const graph::Graph &graph, const reading::Reading &reading, const schedule::Schedule &schedule,
+                     const std::vector<Running> &running, schedule::Time now, const std::set<std::string> &known,
+                     schedule::Time least);
+
+    /// Whether `task`, not admitted yet, can start: every instance its first leaves occupy is free (`held`), and the
+    /// tasks before it there have had their turn (`order`: the turn ledger's).
+    bool mayStart(const graph::Graph &graph, const schedule::Schedule &schedule,
+                  const std::map<std::string, std::deque<std::string>> &order,
+                  const std::map<std::string, std::string> &held, const std::string &task);
+
+    /// The schedule's order on each instance as the trees' turn ledger keeps it: instance -> its tasks, first first;
+    /// without the turns that are over (`problem`: an Occupying that has run).
     std::map<std::string, std::deque<std::string>> turns(const schedule::Schedule &schedule);
+    std::map<std::string, std::deque<std::string>> turns(const schedule::Schedule &schedule, const schedule::Problem &problem);
 
     /// The scheduler's records (plan 4.15 step 3; spec 17.10): one `exec_solve` span for the solve (its trigger, status,
     /// objective, makespan, N, the input it assumed and, without a schedule, the conflicts), and one `exec_planned`
     /// span per leaf of each unit as scheduled, at its planned start: the schedule's time 0 is `origin`, the solve ended
     /// at `solved`. A planned span carries the instance and the duration assumed and the reason for its start; its node
     /// tag is the leaf's idShort, as the controller's `exec_node` has it, so plan and run join on (task, node). Returns
-    /// the solve's span id, empty when the tracer writes nothing.
+    /// the solve's span id, empty when the tracer writes nothing. Of a rescheduling, only what had not started is planned:
+    /// what ran keeps the plan it ran against; the leaves in `inputs` are those of the units not admitted, where any are.
     std::string record(const trace::Tracer &tracer, const graph::Graph &graph, const schedule::Problem &problem,
                        const schedule::Schedule &schedule, trace::Clock::time_point solved,
                        trace::Clock::time_point origin, const std::string &trigger);
