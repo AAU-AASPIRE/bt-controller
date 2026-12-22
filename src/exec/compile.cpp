@@ -214,7 +214,8 @@ namespace exec::compile
             return "DELETE { GRAPH " + g + " { " + s + " " + p + " " + old + " } GRAPH " + pg + " { " + record + " " + rp +
                    " " + ro + " } } INSERT { " + insert + " } WHERE { " + where +
                    R"( BIND(IRI(CONCAT("urn:dmp:state:", SHA256(CONCAT(STR()" + s + R"(), "\n", STR()" + p +
-                   "))))) AS " + record + ") OPTIONAL { GRAPH " + pg + " { " + record + " " + rp + " " + ro + " } } }";
+                   "))))) AS " + record + ") OPTIONAL { GRAPH " + pg + " { " + record + " <" + RECORD + "subject> " + s +
+                   " ; <" + RECORD + "property> " + p + " ; " + rp + " " + ro + " } } }"; // found by these, not all read
         }
 
         void flatConditions(const std::vector<Term> &terms, std::vector<const Term *> &out)

@@ -125,7 +125,7 @@ namespace exec
                "INSERT { GRAPH " + graph + " { ?record" + fields + "; <" + RECORD + "writer> " + text(writer) + " ; <" +
                RECORD + "time> " + now().sparql() + " } }\n"
                "WHERE { BIND(IRI(CONCAT(\"urn:dmp:state:\", SHA256(CONCAT(" + text(deviation) + ", \"\\n\", \"" + property +
-               "\")))) AS ?record) OPTIONAL { GRAPH " + graph + " { ?record ?p ?o } } }";
+               "\")))) AS ?record) OPTIONAL { GRAPH " + graph + " { ?record" + fields + "; ?p ?o } } }";
     }
 
     std::string StoreJournal::deviationRaised(const JournalDeviation &deviation)
