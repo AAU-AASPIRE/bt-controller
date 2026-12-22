@@ -206,6 +206,7 @@ namespace schedule
             sat::CpModelBuilder cp_;
             std::vector<std::pair<std::string, sat::BoolVar>> assumptions_;
             std::map<Key, std::map<std::string, sat::BoolVar>> choice_; // (task, role) -> instance -> literal
+            std::map<std::string, std::map<std::string, sat::BoolVar>> first_; // instance -> task: it is the first there
             std::map<Key, sat::IntVar> start_, end_;                     // (task, leaf)
             std::map<std::string, std::vector<OnInstance>> on_;
             std::map<std::string, sat::IntVar> unit_start_, unit_end_;
@@ -221,8 +222,9 @@ namespace schedule
                     for (const auto &leaf : process->leaves)
                     {
                         Time most = leaf.duration;
-                        for (const auto &[_, d] : leaf.durations)
-                            most = std::max(most, d);
+                        for (const auto *durations : {&leaf.durations, &leaf.first})
+                            for (const auto &[_, d] : *durations)
+                                most = std::max(most, d);
                         work += most;
                     }
                     for (const auto &p : process->precedes)
@@ -266,6 +268,26 @@ namespace schedule
                         for (const auto &other : spans)
                             if (next.committed && !other.committed && !other.started && next.task != other.task)
                                 cp_.AddLessOrEqual(next.end, other.start).OnlyEnforceIf({next.present, other.present});
+                }
+                // A unit is an instance's first where it is there before every other, and where units are there one is.
+                for (const auto &[instance, tasks] : first_)
+                {
+                    const auto &spans = on_[instance];
+                    const bool taken = std::any_of(spans.begin(), spans.end(), [](const auto &s) { return s.started; });
+                    std::vector<sat::BoolVar> any;
+                    for (const auto &[task, literal] : tasks)
+                    {
+                        any.push_back(literal);
+                        if (taken)
+                            cp_.FixVariable(literal, false);
+                        for (const auto &own : spans)
+                            for (const auto &other : spans)
+                                if (own.task == task && other.task != task && !other.started)
+                                    cp_.AddLessOrEqual(own.end, other.start).OnlyEnforceIf({literal, other.present});
+                    }
+                    if (!taken)
+                        for (const auto &span : spans)
+                            cp_.AddBoolOr(any).OnlyEnforceIf(span.present);
                 }
                 if (problem_.wip && !problem_.units.empty())
                 {
@@ -329,7 +351,19 @@ namespace schedule
                         for (const auto &[instance, literal] : choice_.at({task, *leaf.role}))
                         {
                             auto it = leaf.durations.find(instance);
-                            d += literal * (it != leaf.durations.end() ? it->second : leaf.duration);
+                            const Time usual = it != leaf.durations.end() ? it->second : leaf.duration;
+                            d += literal * usual;
+                            if (const auto own = leaf.first.find(instance); own != leaf.first.end() && !progress.count(leaf.path))
+                            {
+                                auto &tasks = first_[instance];
+                                auto at = tasks.find(task);
+                                if (at == tasks.end())
+                                {
+                                    at = tasks.emplace(task, cp_.NewBoolVar().WithName(task + " first on " + instance)).first;
+                                    cp_.AddImplication(at->second, literal);
+                                }
+                                d += at->second * (own->second - usual);
+                            }
                         }
                     }
                     auto ran = progress.find(leaf.path);
@@ -665,6 +699,8 @@ namespace schedule
                 auto &durations = leaf["durations"] = nlohmann::json::array();
                 for (const auto &[instance, d] : l.durations)
                     durations.push_back({instance, d});
+                for (const auto &[instance, d] : l.first)
+                    leaf["first"].push_back({instance, d});
                 leaves.push_back(leaf);
             }
             auto &precedes = process["precedes"] = nlohmann::json::array();
@@ -725,6 +761,8 @@ namespace schedule
                 leaf.duration = valueOr<Time>(l, "duration", 0);
                 for (const auto &d : l.value("durations", nlohmann::json::array()))
                     leaf.durations[d.at(0).get<std::string>()] = d.at(1).get<Time>();
+                for (const auto &d : l.value("first", nlohmann::json::array()))
+                    leaf.first[d.at(0).get<std::string>()] = d.at(1).get<Time>();
                 leaf.capability = valueOr<std::string>(l, "capability", "");
                 process.leaves.push_back(leaf);
             }

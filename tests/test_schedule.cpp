@@ -202,6 +202,22 @@ TEST(Schedule, ARescheduleKeepsWhatRanAndStartsTheRestNow)
     EXPECT_GE(s.at(task(2), "OccupyFiller")->start, now + 100); // after the first releases it
 }
 
+TEST(Schedule, TheFirstUnitOnAnInstanceTakesItsOwnTimeTheNextTheUsual)
+{
+    auto process = vial();
+    process.leaves[1].first = {{"shuttle1", 1000}, {"shuttle2", 9000}};
+    auto s = solve(problem(line(2), process, units(3)));
+    ASSERT_EQ(s.status, "optimal");
+    for (const auto &[instance, takes] : std::map<std::string, Time>{{"shuttle1", 1000}, {"shuttle2", 9000}})
+    {
+        const auto &held = s.order[instance];
+        for (size_t i = 0; i < held.size(); ++i)
+            EXPECT_EQ(s.at(held[i].task, "MoveToFiller")->duration, i == 0 ? takes : 4000) << instance;
+    }
+    EXPECT_EQ(s.assignments[s.order["filler1"][0].task]["shuttle"], "shuttle1") << "the nearer one goes first";
+    EXPECT_EQ(nlohmann::json(problem(line(2), process, units(1))).get<Problem>().processes[0].leaves[1].first, process.leaves[1].first);
+}
+
 TEST(Schedule, WhatRanIsAFactEvenWhereTheHandoverOverlapped)
 {
     // the first is leaving the filler while the second is on it already, and its move began before the release ended

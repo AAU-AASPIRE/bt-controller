@@ -46,7 +46,8 @@ namespace schedule
     };
 
     /// A leaf of the graph: the role it runs on (none for a leaf that occupies nothing counted), its nominal duration
-    /// and the durations of the instances that differ from it.
+    /// and the durations of the instances that differ from it; `first`: what it takes the unit that is the instance's
+    /// first of those not started, where that differs (it comes from where it stands, not from where a unit left it).
     struct Leaf
     {
         std::string path;
@@ -54,6 +55,7 @@ namespace schedule
         Time duration = 0;
         std::map<std::string, Time> durations;
         std::string capability;
+        std::map<std::string, Time> first = {};
     };
 
     /// `first` ends before `second` starts, by at least `min_delay` and, where given, at most `max_delay` (a timing
