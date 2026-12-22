@@ -1160,10 +1160,12 @@ namespace exec::compile
                                 leaf(*c, *command_bound, "              ") + leaf(*to_maintenance, *bound, "              "));
             }
             const auto name = resource.substr(resource.rfind('/') + 1);
-            const auto serves = element("Predicate", {{"name", "Still serves the failed task"},
-                                                      {"query", "ASK { GRAPH <" + STATE + "> { <" + resource + "> <" + OCCUPIED_BY +
-                                                                    "> $task } }"},
-                                                      {"bindings", std::string("task=") + TASK_KEY}, {"check", "Pre"}},
+            // Keyed on the unit, not the claim: a device that restarted forgets its claims, and the store with it
+            // (OccupiedBy is observed), but where the unit is survives (HeldBy, asserted).
+            const auto serves = element("Predicate", {{"name", "Still holds the failed unit"},
+                                                      {"query", "ASK { GRAPH <" + STATE + "> { $unit <" + LAB + "HeldBy> <" +
+                                                                    resource + "> } }"},
+                                                      {"bindings", std::string("unit=") + UNIT_KEY}, {"check", "Pre"}},
                                         "          ");
             inner += element("ForceSuccess", {{"name", "Take " + name + " out of production"}}, "      ",
                              element("Sequence", {}, "        ",

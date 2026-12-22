@@ -108,25 +108,31 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
         for (std::size_t i = 0; i < options.quantity; ++i)
             tasks.push_back(bt_run::taskIri(pid, bt_utils::generateUuid()));
         auto eligible = exec::compile::eligibleInstances(process.graph, process.line, process.reading);
-        // Production only on what is in Production and serves no task (D64 (2), (7)): a resource the store shows in
-        // another mode (a failed task took it out to Maintenance) or still occupied (by a task that ended) is left out.
+        // Production only on what is in Production, serves no task and carries no unit (D64 (2), (7)): a resource the
+        // store shows in another mode (a failed task took it out to Maintenance), still occupied (by a task that ended)
+        // or with a unit on it (a restart forgot the claim, not the vial) is left out.
         if (state_store_)
         {
             std::set<std::string> out;
             for (const auto &row : state_store_->select(
                      "SELECT ?r ?p ?v WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { ?r ?p ?v "
                      "FILTER(?p IN (<https://smartproductionlab.aau.dk/semantics/UnitMode>, "
-                     "<https://smartproductionlab.aau.dk/semantics/OccupiedBy>)) } }"))
-                if (row.at("p").value != "https://smartproductionlab.aau.dk/semantics/UnitMode" ||
-                    row.at("v").value != "https://smartproductionlab.aau.dk/semantics/ProductionMode")
+                     "<https://smartproductionlab.aau.dk/semantics/OccupiedBy>, "
+                     "<https://smartproductionlab.aau.dk/semantics/Occupancy>)) } }"))
+            {
+                const auto &p = row.at("p").value, &v = row.at("v").value;
+                if (p == "https://smartproductionlab.aau.dk/semantics/UnitMode"
+                        ? v != "https://smartproductionlab.aau.dk/semantics/ProductionMode"
+                        : p == "https://smartproductionlab.aau.dk/semantics/Occupancy" ? std::atof(v.c_str()) > 0 : true)
                     out.insert(row.at("r").value);
+            }
             for (auto &[role, instances] : eligible)
             {
                 std::vector<std::string> kept;
                 for (const auto &instance : instances)
                     if (out.count(instance))
                         std::cerr << "  " << role << ": " << instance.substr(instance.rfind('/') + 1)
-                                  << " left out, not in Production or serving a task" << std::endl;
+                                  << " left out: not in Production, serving a task or carrying a unit" << std::endl;
                     else
                         kept.push_back(instance);
                 instances = std::move(kept);

@@ -213,7 +213,7 @@ TEST(Compile, TakesWhatAFailedTaskStillHoldsOutOfProductionByItsOwnCommands)
     reading.capabilities.push_back(command(shuttle, at["Transporting"], "Starting", {"Idle"}, LAB + "PackMLState",
                                            LAB + "PackMLExecute"));
     const auto fragment = exec::compile::takeouts(f.line, reading, {shuttle});
-    EXPECT_NE(fragment.find("Still serves the failed task"), std::string::npos) << fragment;
+    EXPECT_NE(fragment.find("Still holds the failed unit"), std::string::npos) << fragment;
     EXPECT_NE(fragment.find("Into Maintenance"), std::string::npos);
     const auto after = fragment.find("name=\"After ");
     EXPECT_NE(after, std::string::npos) << "Clear leads to Stopped, which ToMaintenance takes\n" << fragment;

@@ -82,8 +82,8 @@ namespace exec::compile
                          int attempts = 6, int pause_ms = 5000, const std::string &takeout = "");
 
     /// D64 (7): what a failed task still holds after its Releasings, taken out of production by the task (the device
-    /// takes commands only from its occupant): for each of `held` that offers ToMaintenance, if it still serves the
-    /// task, its ToMaintenance where the Pre holds, else one of its PackML commands whose End gives a state that Pre takes
+    /// takes commands only from its occupant): for each of `held` that offers ToMaintenance, if the failed unit is still
+    /// held there (HeldBy: a restarted device forgets its claims, the unit's place survives), its ToMaintenance where the Pre holds, else one of its PackML commands whose End gives a state that Pre takes
     /// and then ToMaintenance. Each from the model's capability, compiled as a leaf. The task keeps holding it: its
     /// Releasing needs the unit gone, which the recovery sees to. The fragment for `releases`' `takeout`; empty where none
     /// of `held` offers ToMaintenance.

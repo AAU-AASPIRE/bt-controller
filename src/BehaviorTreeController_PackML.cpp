@@ -263,7 +263,11 @@ void BehaviorTreeController::Starting()
             names += " " + r.substr(r.rfind('/') + 1);
         std::cerr << "unit " << unit.ordinal << " failed holding" << (names.empty() ? " nothing" : names)
                   << (holder ? ", the unit held by " + holder->substr(holder->rfind('/') + 1) : "") << std::endl;
-        if (held.empty())
+        // What the unit is on is taken out of production even where the claim is gone (a restarted device forgets it).
+        auto holding = held;
+        if (holder && std::find(holding.begin(), holding.end(), *holder) == holding.end())
+            holding.push_back(*holder);
+        if (holding.empty())
             return std::nullopt;
         // the unit's own compilation, with the instances the schedule gave its task: its planned Releasings
         const auto &process = *compiled_process_;
@@ -272,7 +276,7 @@ void BehaviorTreeController::Starting()
             if (auto it = schedule_->assignments.find(unit.task); it != schedule_->assignments.end())
                 assigned = it->second;
         const auto compiled = exec::compile::compile(process.graph, process.line, process.reading, process.product, assigned);
-        const auto takeout = exec::compile::takeouts(process.line, process.reading, held);
+        const auto takeout = exec::compile::takeouts(process.line, process.reading, holding);
         const auto xml = exec::compile::releases(compiled, process.graph, held, 6, 5000, takeout);
         if (xml.empty())
             return std::nullopt;
