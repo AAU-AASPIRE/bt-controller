@@ -227,12 +227,32 @@ TEST(Scheduling, AMoveTakesItsDistanceFromWhereTheLeafBeforeLeftTheShuttle)
     EXPECT_EQ(moves.at("FillingModule"), travel(60, 480));
     EXPECT_EQ(moves.at("StopperingModule"), travel(60, 300));
     EXPECT_EQ(moves.at("UnloadingModule"), travel(60, 480));
-    // a shuttle standing farther than Unloading from Loading starts its first unit that much later
-    for (const auto &instance : problem.instances)
-        if (instance.id == "https://smartproductionlab.aau.dk/aas/PlanarShuttle3")
-            EXPECT_EQ(instance.available, travel(480, 780) - travel(480, 0));
+    // each shuttle's first trip is from where it stands, nearer or farther than Unloading
+    const std::string aas = "https://smartproductionlab.aau.dk/aas/";
+    for (const auto &leaf : problem.processes[0].leaves)
+        if (leaf.capability == LAB + "Transporting" && f.graph.processes.at(leaf.path).binding->subjects.at(1).role == "LoadingModule")
+            EXPECT_EQ(leaf.first, (std::map<std::string, long long>{{aas + "PlanarShuttle1", travel(420, 60)},
+                                                                    {aas + "PlanarShuttle2", travel(300, 60)},
+                                                                    {aas + "PlanarShuttle3", travel(480, 780)}}));
         else
-            EXPECT_EQ(instance.available, 0) << instance.id;
+            EXPECT_TRUE(leaf.first.empty()) << leaf.path;
+}
+
+TEST(Scheduling, TheInstanceStandingNearestGoesFirst)
+{
+    const auto &f = fixture();
+    const auto eligible = exec::compile::eligibleInstances(f.graph, f.line, f.reading);
+    for (const std::string near : {"PlanarShuttle1", "PlanarShuttle2", "PlanarShuttle3"})
+    {
+        const std::string id = "https://smartproductionlab.aau.dk/aas/" + near;
+        auto positions = labPositions();
+        positions[id] = {{LAB + "AbsoluteX", 60}, {LAB + "AbsoluteY", 60}};
+        auto problem = exec::scheduling::problem(f.graph, f.line, f.reading, eligible, {"urn:t:1", "urn:t:2", "urn:t:3"}, positions);
+        const auto s = schedule::solve(problem);
+        ASSERT_TRUE(s.solved());
+        const auto &loading = s.order.at("https://smartproductionlab.aau.dk/aas/LoadingModule");
+        EXPECT_EQ(s.assignments.at(loading.front().task).at("PlanarShuttle"), id);
+    }
 }
 
 namespace

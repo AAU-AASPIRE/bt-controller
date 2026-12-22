@@ -379,13 +379,11 @@ namespace exec::scheduling
                                 scheduled->duration = d;
                             else if (d != scheduled->duration)
                                 scheduled->durations[instance] = d;
-                            // its first trip: from where the instance stands now, the rest of the way
+                            // its first trip: from where the instance stands now, nearer or farther
                             if (stands.count(instance) && positions.count(instance) && !arrived[p.binding->role].count(instance))
                             {
-                                const auto now = run.duration(positions.at(instance));
-                                for (auto &listed : found.instances)
-                                    if (listed.id == instance)
-                                        listed.available = std::max<schedule::Time>(listed.available, now - d);
+                                if (const auto now = run.duration(positions.at(instance)); now != d)
+                                    scheduled->first[instance] = now;
                             }
                         }
                         if (left)
@@ -522,22 +520,22 @@ namespace exec::scheduling
         {
             for (auto instance : part.instances)
                 if (listed.insert(instance.id).second)
-                {
-                    // one a running unit has comes free where that unit leaves it; another travels from where it stands
-                    instance.available = instance.available > 0 && !used.count(instance.id) ? now + instance.available : 0;
                     found.instances.push_back(std::move(instance));
-                }
             for (const auto &[leaf, instances] : part.learned)
                 found.learned[leaf].insert(instances.begin(), instances.end());
         };
         if (!pending.empty())
         {
-            const auto part = problem(graph, line, reading, eligible, pending, positions);
+            auto part = problem(graph, line, reading, eligible, pending, positions);
+            for (auto &leaf : part.processes.front().leaves) // one a running unit has comes from where that unit leaves it
+                for (const auto &instance : used)
+                    leaf.first.erase(instance);
             merge(part);
             found.processes.push_back(part.processes.front());
             found.units = part.units;
         }
         const auto paths = pathsByName(graph);
+        const auto on = held(graph, running);
         for (const auto &unit : running)
         {
             std::map<std::string, std::vector<std::string>> own;
@@ -546,6 +544,13 @@ namespace exec::scheduling
             auto part = problem(graph, line, reading, own, {unit.task}, positions, outcomesOf(graph, reading, unit));
             merge(part);
             auto &process = part.processes.front();
+            for (auto &leaf : process.leaves) // the unit's own first trip, where it is on the instance already
+            {
+                for (const auto &[instance, d] : leaf.first)
+                    if (const auto it = on.find(instance); it != on.end() && it->second == unit.task)
+                        leaf.durations[instance] = d;
+                leaf.first.clear();
+            }
             process.name += "#" + unit.task;
             auto &scheduled = part.units.front();
             scheduled.process = process.name;
@@ -724,6 +729,8 @@ namespace exec::scheduling
                     item["role"] = *leaf.role;
                 if (!leaf.durations.empty())
                     item["durations_ms"] = leaf.durations;
+                if (!leaf.first.empty())
+                    item["first_ms"] = leaf.first;
                 if (const auto it = problem.learned.find(leaf.path); it != problem.learned.end())
                     item["learned"] = it->second; // the instances whose duration was learned, not authored (D65)
                 inputs["leaves"].push_back(std::move(item));

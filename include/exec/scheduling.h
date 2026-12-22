@@ -51,8 +51,8 @@ namespace exec::scheduling
     /// A Duration that is a Formula (a move's, D60) is evaluated per leaf: its Arguments on the leaf's subjects read
     /// `positions`, except where the instance itself stands when the leaf starts, which is where the leaf before it
     /// on the same role left it (a `Location := place` effect); the role's first such leaf starts where its last
-    /// left it, since that is where the unit before it on the instance ended. An instance standing elsewhere now is
-    /// available that much later (its first trip). Arguments of the instance's own AAS are read from `line`. A
+    /// left it, since that is where the unit before it on the instance ended. Its first unit's takes
+    /// what it is from where the instance stands now (Leaf::first). Arguments of the instance's own AAS are read from `line`. A
     /// Formula that cannot be evaluated (no positions) falls back to the nominal Value, else DEFAULT_DURATION.
     schedule::Problem problem(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
                               const std::map<std::string, std::vector<std::string>> &eligible,
