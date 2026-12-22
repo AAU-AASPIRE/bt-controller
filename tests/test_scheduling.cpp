@@ -235,7 +235,7 @@ TEST(Scheduling, AMoveTakesItsDistanceFromWhereTheLeafBeforeLeftTheShuttle)
 
 namespace
 {
-    /// The lab's line with a LearnedDurations submodel on each shuttle (a learned Speed and a residual for the move)
+    /// The lab's line with LearnedVariables in the Variables of each shuttle (a learned Speed and a residual for the move)
     /// and on the loading module (its Loading), as modlearn writes it (spec 17.11).
     exec::reading::Environment learnedLine(const std::string &fitted_to_suffix, long count)
     {
@@ -256,7 +256,7 @@ namespace
             }
             return keys;
         };
-        std::map<std::string, nlohmann::json> learned; // aas -> its LearnedDurations entries
+        std::map<std::string, nlohmann::json> learned; // aas -> its LearnedVariables entries
         for (const auto &c : f.reading.capabilities)
         {
             if (c.meaning == LAB + "Transporting" && c.duration_formula)
@@ -290,11 +290,21 @@ namespace
             auto &shell = env["assetAdministrationShells"][0];
             if (const auto it = learned.find(shell.value("id", "")); it != learned.end())
             {
-                const std::string id = it->first + "/submodels/LearnedDurations";
-                env["submodels"].push_back({{"id", id}, {"idShort", "LearnedDurations"}, {"modelType", "Submodel"},
-                                            {"semanticId", {{"type", "ExternalReference"}, {"keys", {{{"type", "GlobalReference"}, {"value", exec::reading::LEARNED_DURATIONS}}}}}},
-                                            {"submodelElements", it->second}});
-                shell["submodels"].push_back({{"type", "ModelReference"}, {"keys", {{{"type", "Submodel"}, {"value", id}}}}});
+                const auto global = [](const char *value)
+                { return nlohmann::json{{"type", "ExternalReference"}, {"keys", {{{"type", "GlobalReference"}, {"value", value}}}}}; };
+                const nlohmann::json group = {{"idShort", "LearnedVariables"}, {"modelType", "SubmodelElementCollection"},
+                                              {"semanticId", global(exec::reading::LEARNED_VARIABLES)}, {"value", it->second}};
+                bool placed = false;
+                for (auto &sm : env["submodels"])
+                    if (sm.value("idShort", "") == "Variables")
+                        sm["submodelElements"].push_back(group), placed = true;
+                if (!placed)
+                {
+                    const std::string id = it->first + "/submodels/Variables";
+                    env["submodels"].push_back({{"id", id}, {"idShort", "Variables"}, {"modelType", "Submodel"},
+                                                {"semanticId", global(exec::reading::VARIABLES)}, {"submodelElements", {group}}});
+                    shell["submodels"].push_back({{"type", "ModelReference"}, {"keys", {{{"type", "Submodel"}, {"value", id}}}}});
+                }
             }
             if (env["assetAdministrationShells"][0]["assetInformation"].value("assetType", "") != "https://smartproductionlab.aau.dk/Process")
                 envs.push_back(env);

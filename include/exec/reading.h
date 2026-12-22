@@ -119,7 +119,7 @@ namespace exec::reading
     };
 
     /// What the learner wrote of a capability's Duration on its resource (spec 17.11, D65): the resource AAS's
-    /// LearnedDurations entry whose Duration reference names this capability's Duration.
+    /// LearnedVariables entry (in its Variables) whose Duration reference names this capability's Duration.
     struct LearnedDuration
     {
         long count = 0;
@@ -129,7 +129,8 @@ namespace exec::reading
         std::map<std::string, double> parameters; // by the replaced element's key values joined with '/'
     };
 
-    inline constexpr const char *LEARNED_DURATIONS = "https://smartproductionlab.aau.dk/submodels/LearnedDurations/1/0";
+    inline constexpr const char *VARIABLES = "https://smartproductionlab.aau.dk/submodels/Variables/1/0";
+    inline constexpr const char *LEARNED_VARIABLES = "https://smartproductionlab.aau.dk/variables/LearnedVariables/1/0";
 
     /// A Formula's signature (spec 17.11): its Text, then per Argument `<first's key values>/… -> <second's>/…`, a line each.
     std::string formulaSignature(const nlohmann::json &formula);

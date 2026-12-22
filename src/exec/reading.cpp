@@ -402,7 +402,8 @@ namespace exec::reading
                 return found;
             }
 
-            /// The resource's LearnedDurations entry for the Duration at `relations_path` (from the submodel's idShort).
+            /// The resource's LearnedVariables entry (in its Variables) for the Duration at `relations_path` (from the
+            /// submodel's idShort).
             std::optional<LearnedDuration> learned(const nlohmann::json &submodel, const std::string &relations_path)
             {
                 const auto slash = relations_path.find('/');
@@ -429,9 +430,15 @@ namespace exec::reading
                 };
                 for (const auto *sm : env_.submodelsOf(env_.owner(submodel["id"])))
                 {
-                    if (semanticId(*sm) != LEARNED_DURATIONS)
+                    if (semanticId(*sm) != VARIABLES)
                         continue;
-                    for (const auto &entry : children(*sm))
+                    const nlohmann::json *group = nullptr;
+                    for (const auto &child : children(*sm))
+                        if (semanticId(child) == LEARNED_VARIABLES || child.value("idShort", "") == "LearnedVariables")
+                            group = &child;
+                    if (!group)
+                        continue;
+                    for (const auto &entry : children(*group))
                     {
                         const auto *duration = named(entry, "Duration");
                         if (!duration || !duration->contains("value") || !(*duration)["value"].is_object())
