@@ -458,7 +458,10 @@ namespace exec::reading
                         if (const auto *f = named(entry, "FittedTo"))
                             found.fitted_to = f->value("value", "");
                         if (const auto *q = named(entry, "Quantiles"))
+                        {
                             found.p50 = number(named(*q, "P50")).value_or(0);
+                            found.p95 = number(named(*q, "P95"));
+                        }
                         if (const auto *listed = named(entry, "Parameters"))
                             for (const auto &parameter : children(*listed))
                             {

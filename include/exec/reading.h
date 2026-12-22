@@ -125,6 +125,7 @@ namespace exec::reading
         long count = 0;
         std::string residual = "Duration"; // Duration (a Value), Difference or Ratio (a Formula's)
         double p50 = 0;
+        std::optional<double> p95;          // from enough runs on (modlearn's MIN_TAILS)
         std::string fitted_to;              // a Formula's signature when fitted
         std::map<std::string, double> parameters; // by the replaced element's key values joined with '/'
     };
