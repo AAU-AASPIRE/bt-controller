@@ -436,11 +436,7 @@ namespace
             ASSERT_TRUE(found.solved()) << trigger << " at " << now << ": " << found.status
                                         << (found.conflicts.empty() ? "" : " " + found.conflicts.front());
             ASSERT_TRUE(turns.replace(exec::scheduling::turns(found, problem))) << trigger;
-            std::map<std::string, schedule::Time> starts;
-            for (const auto &p : found.planned)
-                if (auto [at, fresh] = starts.emplace(p.task, p.start); !fresh)
-                    at->second = std::min(at->second, p.start);
-            std::stable_sort(pending.begin(), pending.end(), [&](const auto &a, const auto &b) { return starts.at(a) < starts.at(b); });
+            pending = exec::scheduling::startOrder(found, pending);
             for (const auto &unit : running)
                 for (const auto &[role, instance] : unit.assigned)
                     ASSERT_EQ(found.assignments.at(unit.task).at(role), instance) << "a running unit keeps its instances";
@@ -603,6 +599,19 @@ TEST(Rescheduling, AUnitIsAdmittedOnceWhatItStartsOnIsFreeAndTheBatchRunsThrough
     for (const auto &[_, at] : line.admitted_at)
         at_once += at == 0;
     EXPECT_EQ(at_once, line.eligible.at(line.sharedRole()).size()) << "one per instance, the others once one is free";
+}
+
+TEST(Rescheduling, OfUnitsThatStartTogetherTheOneDueFirstIsAdmittedFirst)
+{
+    schedule::Schedule s;
+    for (const auto &[task, leaf, start] : std::vector<std::tuple<std::string, std::string, schedule::Time>>{
+             {"a", "x", 0}, {"a", "y", 900}, {"b", "x", 0}, {"b", "y", 300}, {"c", "x", 5000}, {"c", "y", 5001}})
+    {
+        schedule::Planned p{};
+        p.task = task, p.leaf = leaf, p.start = start;
+        s.planned.push_back(p);
+    }
+    EXPECT_EQ(exec::scheduling::startOrder(s, {"c", "a", "b"}), (std::vector<std::string>{"b", "a", "c"}));
 }
 
 TEST(Rescheduling, AFailedUnitsInstanceIsNotUsedAgainAndTheOthersFinish)

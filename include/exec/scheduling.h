@@ -107,6 +107,10 @@ namespace exec::scheduling
                      const std::vector<Running> &running, schedule::Time now, const std::set<std::string> &known,
                      schedule::Time least);
 
+    /// `tasks` in the order the schedule has them start; of those that start together, first whose leaves come first (the
+    /// unit due first at what they share).
+    std::vector<std::string> startOrder(const schedule::Schedule &schedule, std::vector<std::string> tasks);
+
     /// Whether `task`, not admitted yet, can start: every instance its first leaves occupy is free (`held`), and the
     /// tasks before it there have had their turn (`order`: the turn ledger's).
     bool mayStart(const graph::Graph &graph, const schedule::Schedule &schedule,

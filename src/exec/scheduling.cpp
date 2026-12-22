@@ -628,6 +628,20 @@ namespace exec::scheduling
         return "";
     }
 
+    std::vector<std::string> startOrder(const schedule::Schedule &schedule, std::vector<std::string> tasks)
+    {
+        std::map<std::string, std::pair<schedule::Time, schedule::Time>> starts; // the first, the sum
+        for (const auto &p : schedule.planned)
+        {
+            const auto [at, fresh] = starts.try_emplace(p.task, p.start, 0);
+            at->second.first = std::min(at->second.first, p.start);
+            at->second.second += p.start;
+        }
+        std::stable_sort(tasks.begin(), tasks.end(), [&](const std::string &a, const std::string &b)
+                         { return starts.at(a) < starts.at(b); });
+        return tasks;
+    }
+
     bool mayStart(const graph::Graph &graph, const schedule::Schedule &schedule,
                   const std::map<std::string, std::deque<std::string>> &order,
                   const std::map<std::string, std::string> &held, const std::string &task)

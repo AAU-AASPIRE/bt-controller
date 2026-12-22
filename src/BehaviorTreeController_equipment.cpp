@@ -229,13 +229,7 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
         }
         unit_xml_ = std::move(trees);
         // Admitted in the order the schedule starts them, not the order they were named in (18 Dec, Order0017).
-        std::map<std::string, schedule::Time> starts;
-        for (const auto &p : found.planned)
-            if (auto [at, fresh] = starts.emplace(p.task, p.start); !fresh && p.start < at->second)
-                at->second = p.start;
-        std::stable_sort(tasks.begin(), tasks.end(), [&](const std::string &a, const std::string &b)
-                         { return starts.count(a) && (!starts.count(b) || starts.at(a) < starts.at(b)); });
-        options.tasks = tasks;
+        options.tasks = exec::scheduling::startOrder(found, tasks);
         // Each unit once what it starts on is free (mayAdmit), not a number at once.
         if (app_params_.reschedule_time_limit > 0)
             options.instances = options.quantity;

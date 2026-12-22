@@ -186,13 +186,7 @@ void BehaviorTreeController::applyResolve()
             if (std::find(working.begin(), working.end(), unit.task) == working.end() &&
                 std::find(resolve.pending.begin(), resolve.pending.end(), unit.task) == resolve.pending.end())
                 batch_->turns().drop(unit.task);
-        std::map<std::string, schedule::Time> starts;
-        for (const auto &p : found.planned)
-            if (auto [at, fresh] = starts.emplace(p.task, p.start); !fresh)
-                at->second = std::min(at->second, p.start);
-        auto pending = resolve.pending;
-        std::stable_sort(pending.begin(), pending.end(), [&](const std::string &a, const std::string &b)
-                         { return starts.at(a) < starts.at(b); });
+        const auto pending = exec::scheduling::startOrder(found, resolve.pending);
         batch_->replan(pending);
         for (auto &[task, xml] : answer.trees)
             unit_xml_[task] = std::move(xml);
