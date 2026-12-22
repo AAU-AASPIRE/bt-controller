@@ -362,6 +362,15 @@ namespace
 {
     using exec::scheduling::Running;
 
+    /// The compiled tree's own node names: what the traces of running units hold.
+    std::map<std::string, std::string> stepsOf(const Fixture &f)
+    {
+        std::map<std::string, std::string> found;
+        for (const auto &[path, attributes] : exec::compile::compile(f.graph, f.line, f.reading, f.info.product).leaves)
+            found[path] = attributes.at("node");
+        return found;
+    }
+
     /// Runs units on the graph as the controller's trees do (each leaf once its predecessors on the branch taken have
     /// run, an Occupying at its turn and once the instance is free), 100 ms a step, with the controller's own functions
     /// for admission, triggers and the remaining problem. Knows roles and leaves only, not what they are.
@@ -370,6 +379,7 @@ namespace
         const Fixture &f = fixture();
         std::map<std::string, std::vector<std::string>> eligible = exec::compile::eligibleInstances(f.graph, f.line, f.reading);
         exec::scheduling::Positions positions = labPositions();
+        std::map<std::string, std::string> steps = stepsOf(f); // leaf -> the node its Step has in the trace
         std::map<std::string, std::string> answers;        // "<task> <node>" -> the outcome it answers
         std::map<std::string, double> slower;              // "<task> <node>" -> how many times its planned duration
         std::string fails;                                 // "<task> <node>" that fails; the instances its unit holds are out
@@ -387,7 +397,7 @@ namespace
         const exec::scheduling::Ran *ran(const Running &unit, const std::string &path) const
         {
             for (const auto &r : unit.ran)
-                if (r.node == f.graph.processes.at(path).name)
+                if (r.node == steps.at(path))
                     return &r;
             return nullptr;
         }
@@ -483,9 +493,9 @@ namespace
             for (auto &r : unit.ran)
                 if (!r.end)
                 {
-                    const auto key = unit.task + " " + r.node;
+                    const auto key = unit.task + " " + exec::compile::leafName(r.node);
                     const auto path = std::find_if(f.graph.processes.begin(), f.graph.processes.end(),
-                                                   [&](const auto &p) { return p.second.name == r.node; })->first;
+                                                   [&](const auto &p) { return steps.at(p.first) == r.node; })->first;
                     const auto &p = f.graph.processes.at(path);
                     if (p.capability == exec::scheduling::OCCUPYING)
                     {
@@ -533,7 +543,7 @@ namespace
                             ready = ready && r && r->end;
                         }
                 if (ready)
-                    unit.ran.push_back({f.graph.processes.at(path).name, now, std::nullopt, "", ""});
+                    unit.ran.push_back({steps.at(path), now, std::nullopt, "", ""});
             }
             return all ? "ended" : "";
         }

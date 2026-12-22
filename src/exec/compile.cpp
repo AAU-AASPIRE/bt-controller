@@ -638,7 +638,7 @@ namespace exec::compile
             std::map<std::string, std::string> action(const Step &step, size_t index)
             {
                 const auto &capability = *step.capability;
-                const auto label = two(index) + " " + step.action;
+                const auto label = stepName(index, step.action);
                 std::map<std::string, std::string> used;
                 const auto merge = [&](const Scope &scope)
                 {
@@ -1275,6 +1275,14 @@ namespace exec::compile
             }
         }
         return found;
+    }
+
+    std::string stepName(std::size_t index, const std::string &leaf) { return two(index) + " " + leaf; }
+
+    std::string leafName(const std::string &step)
+    {
+        const auto digits = step.find_first_not_of("0123456789");
+        return digits != 0 && digits != std::string::npos && step[digits] == ' ' ? step.substr(digits + 1) : step;
     }
 
     Compiled compile(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,

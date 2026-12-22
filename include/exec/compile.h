@@ -48,6 +48,11 @@ namespace exec::compile
     /// the AASs in a hierarchy only those in the line's; every other one. Without the line, only the types are left out.
     std::set<std::string> onLine(const reading::Environment &environment, const std::string &line);
 
+    /// The node name of a leaf's Step, its span in the trace: its place among the leaves, then the leaf's name; and the
+    /// leaf's name of such a node.
+    std::string stepName(std::size_t index, const std::string &leaf);
+    std::string leafName(const std::string &step);
+
     struct Compiled
     {
         std::string xml;                                          // <root BTCPP_format="4">, the tree "Unit"

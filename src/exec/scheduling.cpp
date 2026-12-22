@@ -1,6 +1,7 @@
 #include "exec/scheduling.h"
 
 #include "exec/call.h"
+#include "exec/compile.h"
 #include "utils.h"
 
 #include <algorithm>
@@ -449,7 +450,7 @@ namespace exec::scheduling
         {
             std::map<std::string, const Ran *> found;
             for (const auto &ran : unit.ran)
-                if (const auto it = paths.find(ran.node); it != paths.end())
+                if (const auto it = paths.find(compile::leafName(ran.node)); it != paths.end())
                     found[it->second] = &ran;
             return found;
         }

@@ -64,7 +64,7 @@ namespace exec::scheduling
     /// A graph node of a running unit as its trace has it, times in the schedule's (ms since the batch's start).
     struct Ran
     {
-        std::string node; // graph::Process::name
+        std::string node; // the Step's, as the trace names it (compile::stepName)
         schedule::Time start = 0;
         std::optional<schedule::Time> end;
         std::string status;  // succeeded, failed, skipped, halted; "" while it runs
