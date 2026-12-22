@@ -70,6 +70,18 @@ namespace bt_run
         /// Called when a failed unit's release tree has ended, before on_ended.
         std::function<void(const UnitRecord &, BT::NodeStatus)> on_released;
 
+        /// Whether the next unit, made by this task, may be admitted now (D67: once what it starts on is free, so that until
+        /// then its instances can still change); without it, as soon as a slot is free. Asked again every tick.
+        std::function<bool(const std::string &task)> may_admit;
+
+        /// The tasks of the units not admitted yet, in the order they are to be, in place of those named before.
+        void replan(const std::vector<std::string> &tasks);
+        /// Admit no more units: the batch ends with those it has, and did not make its quantity (FAILURE).
+        void close() { closed_ = true; }
+        /// The tasks of the units not admitted yet; the units running, less those whose tree failed (being released).
+        std::vector<std::string> pending() const;
+        std::vector<std::string> working() const;
+
         /// Admit units into free slots, then tick every running instance once; an instance that ends frees its slot.
         /// A node that throws fails its unit only (UnitRecord::error); a tree that cannot be built throws, since every
         /// unit's would fail the same way. RUNNING while units are running or to come; then SUCCESS if every unit
@@ -104,6 +116,8 @@ namespace bt_run
         std::vector<std::unique_ptr<Instance>> slots_;
         BT::Blackboard::Ptr shared_;                   // every instance's blackboard's parent: the turns
         std::shared_ptr<bt_nodes::TurnLedger> turns_;
+
+        bool closed_ = false;
 
         std::size_t target() const; // units to admit, counting replacements
         void admit(std::size_t slot);

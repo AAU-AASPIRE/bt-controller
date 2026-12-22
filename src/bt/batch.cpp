@@ -31,8 +31,34 @@ namespace bt_run
         halt();
     }
 
+    void Batch::replan(const std::vector<std::string> &tasks)
+    {
+        options_.tasks.resize(std::min(options_.tasks.size(), units_.size()));
+        while (options_.tasks.size() < units_.size())
+            options_.tasks.push_back(units_[options_.tasks.size()].task);
+        options_.tasks.insert(options_.tasks.end(), tasks.begin(), tasks.end());
+    }
+
+    std::vector<std::string> Batch::pending() const
+    {
+        if (closed_ || options_.tasks.size() <= units_.size())
+            return {};
+        return {options_.tasks.begin() + static_cast<std::ptrdiff_t>(units_.size()), options_.tasks.end()};
+    }
+
+    std::vector<std::string> Batch::working() const
+    {
+        std::vector<std::string> found;
+        for (const auto &instance : slots_)
+            if (instance && !instance->release)
+                found.push_back(units_[instance->unit].task);
+        return found;
+    }
+
     std::size_t Batch::target() const
     {
+        if (closed_)
+            return units_.size();
         return options_.quantity + (options_.replace_failed ? failed() : 0);
     }
 
@@ -126,7 +152,8 @@ namespace bt_run
     {
         for (std::size_t slot = 0; slot < slots_.size(); ++slot)
         {
-            if (!slots_[slot] && units_.size() < target())
+            if (!slots_[slot] && units_.size() < target() &&
+                (!may_admit || units_.size() >= options_.tasks.size() || may_admit(options_.tasks[units_.size()])))
                 admit(slot);
             if (!slots_[slot])
                 continue;
@@ -157,7 +184,7 @@ namespace bt_run
         }
         if (!done())
             return BT::NodeStatus::RUNNING;
-        return failed() == 0 ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
+        return failed() == 0 && units_.size() >= options_.quantity ? BT::NodeStatus::SUCCESS : BT::NodeStatus::FAILURE;
     }
 
     void Batch::halt()

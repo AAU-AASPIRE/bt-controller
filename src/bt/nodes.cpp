@@ -799,6 +799,8 @@ namespace bt_nodes
                 return BT::NodeStatus::RUNNING;
             }
             passed_ = true;
+            if (ledger)
+                ledger->passes(resource, task);
             if (waited_)
                 if (auto trace = taskTrace(*this))
                     trace->phase(traceSpan(*this), {"ready-wait", since_, trace::Clock::now()}, {{"waited_for", waited_for_}});

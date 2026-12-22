@@ -339,3 +339,69 @@ TEST_F(Fixture, AReleaseThatFailsStillEndsTheUnitAndKeepsItsOwnError)
     EXPECT_EQ(released, BT::NodeStatus::FAILURE);
     EXPECT_NE(batch.units()[0].error_node.find("Resolve"), std::string::npos) << "the unit's own error, not its release's";
 }
+
+// ── Rescheduling (D67) ──
+
+TEST_F(Fixture, AUnitIsAdmittedOnceItMayAndTheOnesToComeCanBeReplanned)
+{
+    Batch batch(tree(2), {.quantity = 3, .instances = 3, .tasks = {"a", "b", "c"}}, "urn:process");
+    std::set<std::string> open{"a"};
+    batch.may_admit = [&](const std::string &task) { return open.count(task) > 0; };
+    batch.tick();
+    EXPECT_EQ(batch.admitted(), 1u);
+    EXPECT_EQ(batch.pending(), (std::vector<std::string>{"b", "c"}));
+    EXPECT_EQ(batch.working(), (std::vector<std::string>{"a"}));
+    batch.replan({"c", "b"});
+    open = {"c"};
+    batch.tick();
+    ASSERT_EQ(batch.admitted(), 2u);
+    EXPECT_EQ(batch.units()[1].task, "c");
+    open = {"b"};
+    EXPECT_EQ(runToEnd(batch), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(batch.succeeded(), 3u);
+}
+
+TEST_F(Fixture, AClosedBatchEndsWithTheUnitsItHasAndDidNotMakeItsQuantity)
+{
+    Batch batch(tree(2), {.quantity = 3, .instances = 3, .tasks = {"a", "b", "c"}}, "urn:process");
+    batch.may_admit = [](const std::string &task) { return task == "a"; };
+    batch.tick();
+    batch.close();
+    EXPECT_TRUE(batch.pending().empty());
+    EXPECT_EQ(runToEnd(batch), BT::NodeStatus::FAILURE);
+    EXPECT_EQ(batch.succeeded(), 1u);
+}
+
+TEST(Turns, ANewOrderHoldsOnlyWhereTheLineDidNotContradictItMeanwhile)
+{
+    bt_nodes::TurnLedger turns;
+    for (const auto *task : {"a", "b", "c"})
+        turns.admit(task);
+    turns.set({{"press", {"a", "b", "c"}}});
+    turns.mark();
+    turns.passes("press", "a");
+    EXPECT_EQ(turns.passing("a"), (std::set<std::string>{"press"}));
+    EXPECT_FALSE(turns.replace({{"press", {"b", "a", "c"}}})) << "a is next on it already";
+    turns.taken("press", "a");
+    EXPECT_FALSE(turns.replace({{"press", {"c", "a", "b"}}})) << "a had its turn before c";
+    EXPECT_TRUE(turns.mayOccupy("press", "b")) << "the order that stood stands";
+    EXPECT_TRUE(turns.replace({{"press", {"a", "c", "b"}}}));
+    EXPECT_TRUE(turns.mayOccupy("press", "c")) << "a's turn is over in the new order too";
+    EXPECT_FALSE(turns.mayOccupy("press", "b"));
+}
+
+TEST(Turns, TwoPastTheirTurnsMayReachItInEitherOrderAndAnOvertakingIsNoticed)
+{
+    bt_nodes::TurnLedger turns;
+    turns.set({{"press", {"late", "early", "other"}}});
+    turns.admit("early");
+    EXPECT_TRUE(turns.mayOccupy("press", "early")) << "the one before it is not admitted";
+    turns.passes("press", "early");
+    EXPECT_TRUE(turns.overtaken());
+    turns.admit("late");
+    turns.passes("press", "late");
+    turns.mark();
+    EXPECT_FALSE(turns.replace({{"press", {"other", "early", "late"}}}));
+    EXPECT_TRUE(turns.replace({{"press", {"early", "late", "other"}}}));
+    EXPECT_FALSE(turns.overtaken());
+}

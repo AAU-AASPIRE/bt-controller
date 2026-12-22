@@ -4,6 +4,8 @@
 #include <map>
 #include <set>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace bt_nodes
 {
@@ -17,7 +19,23 @@ namespace bt_nodes
         using Order = std::map<std::string, std::deque<std::string>>; // resource -> tasks, first to occupy first
 
         /// A new schedule's order, in place of the last.
-        void set(Order order) { order_ = std::move(order); }
+        void set(Order order)
+        {
+            order_ = std::move(order);
+            overtaken_ = false;
+        }
+        /// Rescheduling (D67): `mark` when the line's state is read for a new schedule; `replace` with its order, less the
+        /// turns taken since. False, and nothing changed, where a turn taken or passed since contradicts the new order:
+        /// it answers a state that is gone, and following it could have two tasks wait for each other.
+        void mark() { since_.clear(); }
+        bool replace(Order order);
+        /// The task's turn at the resource has come and its call begins: it is next there until it is on it (taken).
+        void passes(const std::string &resource, const std::string &task);
+        /// Whether a task has passed ahead of one the order has before it (not admitted then) since the order was set: that
+        /// one's later turns would now have others wait for it, so the order is to be made anew.
+        bool overtaken() const { return overtaken_; }
+        /// The resources the task is next on.
+        std::set<std::string> passing(const std::string &task) const;
         const Order &order() const { return order_; }
 
         /// Whether the task may occupy the resource now: it is first in the resource's order among the tasks admitted,
@@ -38,6 +56,9 @@ namespace bt_nodes
         const std::string *first(const std::string &resource) const;
 
         Order order_;
+        std::map<std::string, std::set<std::string>> passing_;     // resource -> tasks next on it
+        std::vector<std::pair<std::string, std::string>> since_;   // (resource, task) taken since the mark
+        bool overtaken_ = false;
         std::set<std::string> admitted_;
     };
 
