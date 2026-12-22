@@ -16,6 +16,6 @@ docker run --rm --network "$name" -e STATE_STORE_URL="http://$name-store:7878" "
         [ -x "$t" ] || continue
         out=$(./$t --gtest_filter="Oxigraph.*") || { echo "$out"; exit 1; }
         if echo "$out" | grep -q SKIPPED; then echo "$t: skipped a store test"; exit 1; fi
-        echo "$out" | grep -q "PASSED  \] [1-9]" && echo "$t: $(echo "$out" | grep "PASSED")"
+        if echo "$out" | grep -q "PASSED  \] [1-9]"; then echo "$t: $(echo "$out" | grep "PASSED")"; fi
     done'
 docker rmi "$name" >/dev/null
