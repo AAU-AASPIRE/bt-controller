@@ -4,6 +4,7 @@
 #include "utils.h"
 
 #include <deque>
+#include <functional>
 #include <stdexcept>
 
 namespace exec
@@ -13,6 +14,8 @@ namespace exec
         const std::string LAB = "https://smartproductionlab.aau.dk/";
         const std::string ONE_OF = LAB + "execution/OneOf/1/0";
         const std::string CALL = LAB + "execution/SkillInvocation/1/0";
+        const std::string SUBJECT = LAB + "execution/Subject/1/0";
+        const std::string SUBJECT_SET = LAB + "execution/SubjectSet/1/0";
         const std::string EFFECT_END = LAB + "execution/EffectSet/End/1/0";
         const std::string REALIZED_BY = "https://admin-shell.io/idta/CapabilityDescription/CapabilityRealizedBy/1/0";
 
@@ -147,6 +150,57 @@ namespace exec
         }
     } // namespace
 
+    std::vector<CapabilitySubject> capabilitySubjects(const nlohmann::json &container)
+    {
+        std::vector<CapabilitySubject> found;
+        for (const auto &set : children(container))
+            if (semanticId(set) == SUBJECT_SET)
+            {
+                for (const auto &subject : children(set))
+                    for (const auto &c : children(subject))
+                        if (semanticId(c) == SUBJECT)
+                            found.push_back({subject.value("idShort", ""), &c, &subject});
+                return found;
+            }
+        if (const auto *relations = child(container, "CapabilityRelations"))
+            if (const auto *listed = child(*relations, "Subjects"))
+                for (const auto &subject : children(*listed))
+                    found.push_back({"", &subject, &subject});
+        return found;
+    }
+
+    nlohmann::json bySubjectIndex(const nlohmann::json &container, nlohmann::json element)
+    {
+        const auto subjects = capabilitySubjects(container);
+        if (subjects.empty() || subjects[0].name.empty())
+            return element; // its Subjects are a list: named by index already
+        const auto capability = container.value("idShort", "");
+        const std::function<void(nlohmann::json &)> rewrite = [&](nlohmann::json &node)
+        {
+            if (node.is_object() && node.contains("keys") && node["keys"].is_array())
+            {
+                auto &keys = node["keys"];
+                const auto size = keys.size();
+                if (size < 3 || keys[size - 2].value("value", "") != "SubjectSet" || keys[size - 3].value("value", "") != capability)
+                    return;
+                const auto name = keys[size - 1].value("value", "");
+                const auto named = std::find_if(subjects.begin(), subjects.end(), [&](const auto &s) { return s.name == name; });
+                if (named == subjects.end())
+                    return;
+                keys.erase(keys.end() - 2, keys.end());
+                keys.push_back({{"type", "SubmodelElementCollection"}, {"value", "CapabilityRelations"}});
+                keys.push_back({{"type", "SubmodelElementList"}, {"value", "Subjects"}});
+                keys.push_back({{"type", "ReferenceElement"}, {"value", std::to_string(named - subjects.begin())}});
+                return;
+            }
+            if (node.is_structured())
+                for (auto &item : node)
+                    rewrite(item);
+        };
+        rewrite(element);
+        return element;
+    }
+
     std::string callHash(const nlohmann::json &call)
     {
         return bt_utils::sha256Hex(call.dump());
@@ -230,26 +284,25 @@ namespace exec
             }
             if (semanticId(c) == CALL || c.value("idShort", "") == "SkillInvocation")
                 call = &c;
-            if (c.value("idShort", "") == "Subjects")
-                for (const auto &subject : children(c))
-                    out.subjects.push_back(subject.value("value", nlohmann::json()));
             if (c.value("idShort", "") == "EffectSet")
             {
                 findOutcomes(c, out.outcomes);
                 effects = &c;
             }
         }
+        for (const auto &subject : capabilitySubjects(container))
+            out.subjects.push_back(subject.reference->value("value", nlohmann::json()));
         if (!realized_by)
             throw std::runtime_error(out.container + " is realized by no skill (RealizedBy)");
         if (!call)
             throw std::runtime_error(out.container + " has no SkillInvocation");
         auto model = std::make_shared<CallModel>();
-        model->call = *call;
+        model->call = bySubjectIndex(container, *call);
         out.call_hash = callHash(*call);
         if (effects)
             for (const auto &section : children(*effects))
                 if (semanticId(section) == EFFECT_END || section.value("idShort", "") == "End")
-                    model->end = section;
+                    model->end = bySubjectIndex(container, section);
 
         const auto skill_keys = keysOf(realized_by->at("second"));
         const auto skill = resolveElement(submodels, skill_keys);
@@ -273,7 +326,7 @@ namespace exec
 
         // the AAS elements the operands reference, resolved once: the SkillInvocation's must resolve, the End terms' may not
         std::vector<nlohmann::json> references;
-        operandReferences(*call, references);
+        operandReferences(model->call, references);
         for (const auto &keys : references)
         {
             try

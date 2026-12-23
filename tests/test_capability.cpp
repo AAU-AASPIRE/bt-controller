@@ -59,10 +59,12 @@ TEST(Capability, ResolvesFillingFromTheModulesAas)
     EXPECT_EQ(resolved.call->call["idShort"], "SkillInvocation");
     EXPECT_EQ(resolved.call->end["idShort"], "End");
     EXPECT_EQ(resolved.call->errors, resolved.errors);
-    EXPECT_EQ(resolved.call_hash, exec::callHash(resolved.call->call));
-    EXPECT_EQ(resolved.call_hash.size(), 64u);
     // what the planner pins in the tree (pddl-planner's execution.skill.call_hash, the same dump of the SkillInvocation)
-    EXPECT_EQ(resolved.call_hash, "96918cbfcc2a41045a2d135be1121ed6a7beb693b57b4e495ad7b73afb7e62a9");
+    EXPECT_EQ(resolved.call_hash, "38f6b4ebcff55d62cb6ed6aa7441ae08831ed542742d857be597bd2964f8073a");
+
+    // its operands name the subjects by index, whatever name the SubjectSet has for each (D75)
+    EXPECT_EQ(resolved.call->call.dump().find("SubjectSet"), std::string::npos);
+    EXPECT_NE(resolved.call->call.dump().find("Subjects"), std::string::npos);
 
     // the SkillInvocation evaluates as aas-model's test expects
     const json rim = {{"https://smartproductionlab.aau.dk/semantics/RimHeight", 35.0}};

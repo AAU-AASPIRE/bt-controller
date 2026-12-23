@@ -32,6 +32,21 @@ namespace exec
     /// The hash the planner writes into the tree for a SkillInvocation it checked: sha256 of the SkillInvocation element's JSON dump.
     std::string callHash(const nlohmann::json &call);
 
+    /// A subject of a capability: its name in the SubjectSet beside the PropertySet (D75), or none where the capability has its
+    /// subjects in its relations' Subjects, named by index; the ReferenceElement, and the element its display name is on.
+    struct CapabilitySubject
+    {
+        std::string name;
+        const nlohmann::json *reference;
+        const nlohmann::json *labelled;
+    };
+    /// The capability's subjects in order, pointing into `container`.
+    std::vector<CapabilitySubject> capabilitySubjects(const nlohmann::json &container);
+
+    /// `element` with every reference to a subject of `container`'s SubjectSet by name written as one to
+    /// CapabilityRelations/Subjects/<index>, as the evaluation of a SkillInvocation and the End terms takes it.
+    nlohmann::json bySubjectIndex(const nlohmann::json &container, nlohmann::json element);
+
     /// A submodel by its id.
     using SubmodelSource = std::function<nlohmann::json(const std::string &submodel_id)>;
 

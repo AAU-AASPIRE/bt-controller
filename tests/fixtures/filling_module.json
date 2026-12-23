@@ -628,258 +628,6 @@
            "description": [
             {
              "language": "en",
-             "text": "Who takes part, in order."
-            }
-           ],
-           "idShort": "Subjects",
-           "modelType": "SubmodelElementList",
-           "orderRelevant": true,
-           "semanticId": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://smartproductionlab.aau.dk/execution/Subjects/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "semanticIdListElement": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "typeValueListElement": "ReferenceElement",
-           "value": [
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "The resource offering the capability."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "This module"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "AssetAdministrationShell",
-                "value": "https://smartproductionlab.aau.dk/aas/FillingModule"
-               }
-              ],
-              "type": "ModelReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A unit of a product."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Unit being filled"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/aas/types/LiquidProduct"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A requirement of the unit's product."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Required fill volume"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "supplementalSemanticIds": [
-              {
-               "keys": [
-                {
-                 "type": "GlobalReference",
-                 "value": "https://smartproductionlab.aau.dk/execution/Subject/Requirement/1/0"
-                }
-               ],
-               "type": "ExternalReference"
-              }
-             ],
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/semantics/FillVolume"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A requirement of the unit's product."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Required fill weight"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "supplementalSemanticIds": [
-              {
-               "keys": [
-                {
-                 "type": "GlobalReference",
-                 "value": "https://smartproductionlab.aau.dk/execution/Subject/Requirement/1/0"
-                }
-               ],
-               "type": "ExternalReference"
-              }
-             ],
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/semantics/FillWeight"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A carrier."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Shuttle holding it"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/aas/types/Shuttle"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "The task occupying the resource."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Task served"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/semantics/Task"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            }
-           ]
-          },
-          {
-           "description": [
-            {
-             "language": "en",
              "text": "What must hold of the subjects: at the start, throughout, at the end."
             }
            ],
@@ -1020,15 +768,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "1"
+                      "type": "SubmodelElementCollection",
+                      "value": "Unit"
                      }
                     ],
                     "type": "ModelReference"
@@ -1186,15 +930,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "1"
+                      "type": "SubmodelElementCollection",
+                      "value": "Unit"
                      }
                     ],
                     "type": "ModelReference"
@@ -1236,15 +976,11 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "CapabilityRelations"
+                    "value": "SubjectSet"
                    },
                    {
-                    "type": "SubmodelElementList",
-                    "value": "Subjects"
-                   },
-                   {
-                    "type": "ReferenceElement",
-                    "value": "4"
+                    "type": "SubmodelElementCollection",
+                    "value": "Shuttle"
                    }
                   ],
                   "type": "ModelReference"
@@ -1358,15 +1094,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "4"
+                      "type": "SubmodelElementCollection",
+                      "value": "Shuttle"
                      }
                     ],
                     "type": "ModelReference"
@@ -1522,15 +1254,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "0"
+                      "type": "SubmodelElementCollection",
+                      "value": "Resource"
                      }
                     ],
                     "type": "ModelReference"
@@ -1572,15 +1300,11 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "CapabilityRelations"
+                    "value": "SubjectSet"
                    },
                    {
-                    "type": "SubmodelElementList",
-                    "value": "Subjects"
-                   },
-                   {
-                    "type": "ReferenceElement",
-                    "value": "5"
+                    "type": "SubmodelElementCollection",
+                    "value": "Task"
                    }
                   ],
                   "type": "ModelReference"
@@ -1736,15 +1460,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "1"
+                      "type": "SubmodelElementCollection",
+                      "value": "Unit"
                      }
                     ],
                     "type": "ModelReference"
@@ -1960,15 +1680,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "1"
+                      "type": "SubmodelElementCollection",
+                      "value": "Unit"
                      }
                     ],
                     "type": "ModelReference"
@@ -2105,15 +1821,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "1"
+                      "type": "SubmodelElementCollection",
+                      "value": "Unit"
                      }
                     ],
                     "type": "ModelReference"
@@ -2340,15 +2052,11 @@
                            },
                            {
                             "type": "SubmodelElementCollection",
-                            "value": "CapabilityRelations"
+                            "value": "SubjectSet"
                            },
                            {
-                            "type": "SubmodelElementList",
-                            "value": "Subjects"
-                           },
-                           {
-                            "type": "ReferenceElement",
-                            "value": "1"
+                            "type": "SubmodelElementCollection",
+                            "value": "Unit"
                            }
                           ],
                           "type": "ModelReference"
@@ -2384,15 +2092,11 @@
                          },
                          {
                           "type": "SubmodelElementCollection",
-                          "value": "CapabilityRelations"
+                          "value": "SubjectSet"
                          },
                          {
-                          "type": "SubmodelElementList",
-                          "value": "Subjects"
-                         },
-                         {
-                          "type": "ReferenceElement",
-                          "value": "3"
+                          "type": "SubmodelElementCollection",
+                          "value": "RequiredFillWeight"
                          }
                         ],
                         "type": "ModelReference"
@@ -2508,15 +2212,11 @@
                          },
                          {
                           "type": "SubmodelElementCollection",
-                          "value": "CapabilityRelations"
+                          "value": "SubjectSet"
                          },
                          {
-                          "type": "SubmodelElementList",
-                          "value": "Subjects"
-                         },
-                         {
-                          "type": "ReferenceElement",
-                          "value": "1"
+                          "type": "SubmodelElementCollection",
+                          "value": "Unit"
                          }
                         ],
                         "type": "ModelReference"
@@ -2693,15 +2393,11 @@
                            },
                            {
                             "type": "SubmodelElementCollection",
-                            "value": "CapabilityRelations"
+                            "value": "SubjectSet"
                            },
                            {
-                            "type": "SubmodelElementList",
-                            "value": "Subjects"
-                           },
-                           {
-                            "type": "ReferenceElement",
-                            "value": "1"
+                            "type": "SubmodelElementCollection",
+                            "value": "Unit"
                            }
                           ],
                           "type": "ModelReference"
@@ -2737,15 +2433,11 @@
                          },
                          {
                           "type": "SubmodelElementCollection",
-                          "value": "CapabilityRelations"
+                          "value": "SubjectSet"
                          },
                          {
-                          "type": "SubmodelElementList",
-                          "value": "Subjects"
-                         },
-                         {
-                          "type": "ReferenceElement",
-                          "value": "3"
+                          "type": "SubmodelElementCollection",
+                          "value": "RequiredFillWeight"
                          }
                         ],
                         "type": "ModelReference"
@@ -2861,15 +2553,11 @@
                          },
                          {
                           "type": "SubmodelElementCollection",
-                          "value": "CapabilityRelations"
+                          "value": "SubjectSet"
                          },
                          {
-                          "type": "SubmodelElementList",
-                          "value": "Subjects"
-                         },
-                         {
-                          "type": "ReferenceElement",
-                          "value": "1"
+                          "type": "SubmodelElementCollection",
+                          "value": "Unit"
                          }
                         ],
                         "type": "ModelReference"
@@ -3092,15 +2780,11 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "CapabilityRelations"
+                    "value": "SubjectSet"
                    },
                    {
-                    "type": "SubmodelElementList",
-                    "value": "Subjects"
-                   },
-                   {
-                    "type": "ReferenceElement",
-                    "value": "4"
+                    "type": "SubmodelElementCollection",
+                    "value": "Shuttle"
                    }
                   ],
                   "type": "ModelReference"
@@ -3171,15 +2855,11 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "CapabilityRelations"
+                    "value": "SubjectSet"
                    },
                    {
-                    "type": "SubmodelElementList",
-                    "value": "Subjects"
-                   },
-                   {
-                    "type": "ReferenceElement",
-                    "value": "1"
+                    "type": "SubmodelElementCollection",
+                    "value": "Unit"
                    }
                   ],
                   "type": "ModelReference"
@@ -3634,15 +3314,11 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "CapabilityRelations"
+                    "value": "SubjectSet"
                    },
                    {
-                    "type": "SubmodelElementList",
-                    "value": "Subjects"
-                   },
-                   {
-                    "type": "ReferenceElement",
-                    "value": "2"
+                    "type": "SubmodelElementCollection",
+                    "value": "RequiredFillVolume"
                    }
                   ],
                   "type": "ModelReference"
@@ -3840,15 +3516,11 @@
                        },
                        {
                         "type": "SubmodelElementCollection",
-                        "value": "CapabilityRelations"
+                        "value": "SubjectSet"
                        },
                        {
-                        "type": "SubmodelElementList",
-                        "value": "Subjects"
-                       },
-                       {
-                        "type": "ReferenceElement",
-                        "value": "4"
+                        "type": "SubmodelElementCollection",
+                        "value": "Shuttle"
                        }
                       ],
                       "type": "ModelReference"
@@ -3919,15 +3591,11 @@
                        },
                        {
                         "type": "SubmodelElementCollection",
-                        "value": "CapabilityRelations"
+                        "value": "SubjectSet"
                        },
                        {
-                        "type": "SubmodelElementList",
-                        "value": "Subjects"
-                       },
-                       {
-                        "type": "ReferenceElement",
-                        "value": "1"
+                        "type": "SubmodelElementCollection",
+                        "value": "Unit"
                        }
                       ],
                       "type": "ModelReference"
@@ -4072,6 +3740,379 @@
               ],
               "type": "ModelReference"
              }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "idShort": "SubjectSet",
+         "description": [
+          {
+           "language": "en",
+           "text": "Who takes part in the capability."
+          }
+         ],
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "type": "ExternalReference",
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/execution/SubjectSet/1/0"
+           }
+          ]
+         },
+         "value": [
+          {
+           "idShort": "Resource",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "The resource offering the capability."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "AssetAdministrationShell",
+                "value": "https://smartproductionlab.aau.dk/aas/FillingModule"
+               }
+              ],
+              "type": "ModelReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "This module"
+            }
+           ]
+          },
+          {
+           "idShort": "Unit",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A unit of a product."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/aas/types/LiquidProduct"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Unit being filled"
+            }
+           ]
+          },
+          {
+           "idShort": "RequiredFillVolume",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A requirement of the unit's product."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "supplementalSemanticIds": [
+              {
+               "keys": [
+                {
+                 "type": "GlobalReference",
+                 "value": "https://smartproductionlab.aau.dk/execution/Subject/Requirement/1/0"
+                }
+               ],
+               "type": "ExternalReference"
+              }
+             ],
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/semantics/FillVolume"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Required fill volume"
+            }
+           ]
+          },
+          {
+           "idShort": "RequiredFillWeight",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A requirement of the unit's product."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "supplementalSemanticIds": [
+              {
+               "keys": [
+                {
+                 "type": "GlobalReference",
+                 "value": "https://smartproductionlab.aau.dk/execution/Subject/Requirement/1/0"
+                }
+               ],
+               "type": "ExternalReference"
+              }
+             ],
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/semantics/FillWeight"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Required fill weight"
+            }
+           ]
+          },
+          {
+           "idShort": "Shuttle",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A carrier."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/aas/types/Shuttle"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Shuttle holding it"
+            }
+           ]
+          },
+          {
+           "idShort": "Task",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "The task occupying the resource."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/semantics/Task"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Task served"
             }
            ]
           }
@@ -4366,137 +4407,6 @@
            "description": [
             {
              "language": "en",
-             "text": "Who takes part, in order."
-            }
-           ],
-           "idShort": "Subjects",
-           "modelType": "SubmodelElementList",
-           "orderRelevant": true,
-           "semanticId": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://smartproductionlab.aau.dk/execution/Subjects/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "semanticIdListElement": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "typeValueListElement": "ReferenceElement",
-           "value": [
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A subject of the capability."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Needle axis"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "AssetAdministrationShell",
-                "value": "https://smartproductionlab.aau.dk/aas/FillingLinearAxis"
-               }
-              ],
-              "type": "ModelReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A unit of a product."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Container under the needle"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/aas/types/LiquidProduct"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A carrier."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Shuttle holding it"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/aas/types/Shuttle"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            }
-           ]
-          },
-          {
-           "description": [
-            {
-             "language": "en",
              "text": "What must hold of the subjects: at the start, throughout, at the end."
             }
            ],
@@ -4637,15 +4547,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "0"
+                      "type": "SubmodelElementCollection",
+                      "value": "Axis"
                      }
                     ],
                     "type": "ModelReference"
@@ -4830,15 +4736,11 @@
                        },
                        {
                         "type": "SubmodelElementCollection",
-                        "value": "CapabilityRelations"
+                        "value": "SubjectSet"
                        },
                        {
-                        "type": "SubmodelElementList",
-                        "value": "Subjects"
-                       },
-                       {
-                        "type": "ReferenceElement",
-                        "value": "2"
+                        "type": "SubmodelElementCollection",
+                        "value": "Shuttle"
                        }
                       ],
                       "type": "ModelReference"
@@ -4909,15 +4811,11 @@
                        },
                        {
                         "type": "SubmodelElementCollection",
-                        "value": "CapabilityRelations"
+                        "value": "SubjectSet"
                        },
                        {
-                        "type": "SubmodelElementList",
-                        "value": "Subjects"
-                       },
-                       {
-                        "type": "ReferenceElement",
-                        "value": "1"
+                        "type": "SubmodelElementCollection",
+                        "value": "Unit"
                        }
                       ],
                       "type": "ModelReference"
@@ -5129,15 +5027,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "1"
+                      "type": "SubmodelElementCollection",
+                      "value": "Unit"
                      }
                     ],
                     "type": "ModelReference"
@@ -5179,15 +5073,11 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "CapabilityRelations"
+                    "value": "SubjectSet"
                    },
                    {
-                    "type": "SubmodelElementList",
-                    "value": "Subjects"
-                   },
-                   {
-                    "type": "ReferenceElement",
-                    "value": "2"
+                    "type": "SubmodelElementCollection",
+                    "value": "Shuttle"
                    }
                   ],
                   "type": "ModelReference"
@@ -5301,15 +5191,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "2"
+                      "type": "SubmodelElementCollection",
+                      "value": "Shuttle"
                      }
                     ],
                     "type": "ModelReference"
@@ -5360,6 +5246,192 @@
                ]
               }
              ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "idShort": "SubjectSet",
+         "description": [
+          {
+           "language": "en",
+           "text": "Who takes part in the capability."
+          }
+         ],
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "type": "ExternalReference",
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/execution/SubjectSet/1/0"
+           }
+          ]
+         },
+         "value": [
+          {
+           "idShort": "Axis",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A subject of the capability."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "AssetAdministrationShell",
+                "value": "https://smartproductionlab.aau.dk/aas/FillingLinearAxis"
+               }
+              ],
+              "type": "ModelReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Needle axis"
+            }
+           ]
+          },
+          {
+           "idShort": "Unit",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A unit of a product."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/aas/types/LiquidProduct"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Container under the needle"
+            }
+           ]
+          },
+          {
+           "idShort": "Shuttle",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A carrier."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/aas/types/Shuttle"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Shuttle holding it"
             }
            ]
           }
@@ -5686,137 +5758,6 @@
            "description": [
             {
              "language": "en",
-             "text": "Who takes part, in order."
-            }
-           ],
-           "idShort": "Subjects",
-           "modelType": "SubmodelElementList",
-           "orderRelevant": true,
-           "semanticId": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://smartproductionlab.aau.dk/execution/Subjects/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "semanticIdListElement": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "typeValueListElement": "ReferenceElement",
-           "value": [
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A subject of the capability."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Needle axis"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "AssetAdministrationShell",
-                "value": "https://smartproductionlab.aau.dk/aas/FillingLinearAxis"
-               }
-              ],
-              "type": "ModelReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A unit of a product."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Container under the needle"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/aas/types/LiquidProduct"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A carrier."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Shuttle holding it"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/aas/types/Shuttle"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            }
-           ]
-          },
-          {
-           "description": [
-            {
-             "language": "en",
              "text": "What must hold of the subjects: at the start, throughout, at the end."
             }
            ],
@@ -5957,15 +5898,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "0"
+                      "type": "SubmodelElementCollection",
+                      "value": "Axis"
                      }
                     ],
                     "type": "ModelReference"
@@ -6150,15 +6087,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "0"
+                      "type": "SubmodelElementCollection",
+                      "value": "Axis"
                      }
                     ],
                     "type": "ModelReference"
@@ -6343,15 +6276,11 @@
                        },
                        {
                         "type": "SubmodelElementCollection",
-                        "value": "CapabilityRelations"
+                        "value": "SubjectSet"
                        },
                        {
-                        "type": "SubmodelElementList",
-                        "value": "Subjects"
-                       },
-                       {
-                        "type": "ReferenceElement",
-                        "value": "2"
+                        "type": "SubmodelElementCollection",
+                        "value": "Shuttle"
                        }
                       ],
                       "type": "ModelReference"
@@ -6422,15 +6351,11 @@
                        },
                        {
                         "type": "SubmodelElementCollection",
-                        "value": "CapabilityRelations"
+                        "value": "SubjectSet"
                        },
                        {
-                        "type": "SubmodelElementList",
-                        "value": "Subjects"
-                       },
-                       {
-                        "type": "ReferenceElement",
-                        "value": "1"
+                        "type": "SubmodelElementCollection",
+                        "value": "Unit"
                        }
                       ],
                       "type": "ModelReference"
@@ -6642,15 +6567,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "1"
+                      "type": "SubmodelElementCollection",
+                      "value": "Unit"
                      }
                     ],
                     "type": "ModelReference"
@@ -6692,15 +6613,11 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "CapabilityRelations"
+                    "value": "SubjectSet"
                    },
                    {
-                    "type": "SubmodelElementList",
-                    "value": "Subjects"
-                   },
-                   {
-                    "type": "ReferenceElement",
-                    "value": "2"
+                    "type": "SubmodelElementCollection",
+                    "value": "Shuttle"
                    }
                   ],
                   "type": "ModelReference"
@@ -6814,15 +6731,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "2"
+                      "type": "SubmodelElementCollection",
+                      "value": "Shuttle"
                      }
                     ],
                     "type": "ModelReference"
@@ -7020,15 +6933,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "1"
+                      "type": "SubmodelElementCollection",
+                      "value": "Unit"
                      }
                     ],
                     "type": "ModelReference"
@@ -7154,15 +7063,11 @@
                        },
                        {
                         "type": "SubmodelElementCollection",
-                        "value": "CapabilityRelations"
+                        "value": "SubjectSet"
                        },
                        {
-                        "type": "SubmodelElementList",
-                        "value": "Subjects"
-                       },
-                       {
-                        "type": "ReferenceElement",
-                        "value": "0"
+                        "type": "SubmodelElementCollection",
+                        "value": "Axis"
                        }
                       ],
                       "type": "ModelReference"
@@ -7288,15 +7193,11 @@
                        },
                        {
                         "type": "SubmodelElementCollection",
-                        "value": "CapabilityRelations"
+                        "value": "SubjectSet"
                        },
                        {
-                        "type": "SubmodelElementList",
-                        "value": "Subjects"
-                       },
-                       {
-                        "type": "ReferenceElement",
-                        "value": "2"
+                        "type": "SubmodelElementCollection",
+                        "value": "Shuttle"
                        }
                       ],
                       "type": "ModelReference"
@@ -7367,15 +7268,11 @@
                        },
                        {
                         "type": "SubmodelElementCollection",
-                        "value": "CapabilityRelations"
+                        "value": "SubjectSet"
                        },
                        {
-                        "type": "SubmodelElementList",
-                        "value": "Subjects"
-                       },
-                       {
-                        "type": "ReferenceElement",
-                        "value": "1"
+                        "type": "SubmodelElementCollection",
+                        "value": "Unit"
                        }
                       ],
                       "type": "ModelReference"
@@ -7442,15 +7339,11 @@
                        },
                        {
                         "type": "SubmodelElementCollection",
-                        "value": "CapabilityRelations"
+                        "value": "SubjectSet"
                        },
                        {
-                        "type": "SubmodelElementList",
-                        "value": "Subjects"
-                       },
-                       {
-                        "type": "ReferenceElement",
-                        "value": "1"
+                        "type": "SubmodelElementCollection",
+                        "value": "Unit"
                        }
                       ],
                       "type": "ModelReference"
@@ -7517,15 +7410,11 @@
                        },
                        {
                         "type": "SubmodelElementCollection",
-                        "value": "CapabilityRelations"
+                        "value": "SubjectSet"
                        },
                        {
-                        "type": "SubmodelElementList",
-                        "value": "Subjects"
-                       },
-                       {
-                        "type": "ReferenceElement",
-                        "value": "1"
+                        "type": "SubmodelElementCollection",
+                        "value": "Unit"
                        }
                       ],
                       "type": "ModelReference"
@@ -7576,6 +7465,192 @@
                ]
               }
              ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "idShort": "SubjectSet",
+         "description": [
+          {
+           "language": "en",
+           "text": "Who takes part in the capability."
+          }
+         ],
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "type": "ExternalReference",
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/execution/SubjectSet/1/0"
+           }
+          ]
+         },
+         "value": [
+          {
+           "idShort": "Axis",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A subject of the capability."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "AssetAdministrationShell",
+                "value": "https://smartproductionlab.aau.dk/aas/FillingLinearAxis"
+               }
+              ],
+              "type": "ModelReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Needle axis"
+            }
+           ]
+          },
+          {
+           "idShort": "Unit",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A unit of a product."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/aas/types/LiquidProduct"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Container under the needle"
+            }
+           ]
+          },
+          {
+           "idShort": "Shuttle",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A carrier."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/aas/types/Shuttle"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Shuttle holding it"
             }
            ]
           }
@@ -7775,71 +7850,6 @@
            "description": [
             {
              "language": "en",
-             "text": "Who takes part, in order."
-            }
-           ],
-           "idShort": "Subjects",
-           "modelType": "SubmodelElementList",
-           "orderRelevant": true,
-           "semanticId": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://smartproductionlab.aau.dk/execution/Subjects/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "semanticIdListElement": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "typeValueListElement": "ReferenceElement",
-           "value": [
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A subject of the capability."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Needle axis"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "AssetAdministrationShell",
-                "value": "https://smartproductionlab.aau.dk/aas/FillingLinearAxis"
-               }
-              ],
-              "type": "ModelReference"
-             }
-            }
-           ]
-          },
-          {
-           "description": [
-            {
-             "language": "en",
              "text": "What must hold of the subjects: at the start, throughout, at the end."
             }
            ],
@@ -7980,15 +7990,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "0"
+                      "type": "SubmodelElementCollection",
+                      "value": "Axis"
                      }
                     ],
                     "type": "ModelReference"
@@ -8146,15 +8152,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "0"
+                      "type": "SubmodelElementCollection",
+                      "value": "Axis"
                      }
                     ],
                     "type": "ModelReference"
@@ -8165,6 +8167,82 @@
                ]
               }
              ]
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "idShort": "SubjectSet",
+         "description": [
+          {
+           "language": "en",
+           "text": "Who takes part in the capability."
+          }
+         ],
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "type": "ExternalReference",
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/execution/SubjectSet/1/0"
+           }
+          ]
+         },
+         "value": [
+          {
+           "idShort": "Axis",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A subject of the capability."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "AssetAdministrationShell",
+                "value": "https://smartproductionlab.aau.dk/aas/FillingLinearAxis"
+               }
+              ],
+              "type": "ModelReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Needle axis"
             }
            ]
           }
@@ -8298,170 +8376,6 @@
             ],
             "type": "ExternalReference"
            }
-          },
-          {
-           "description": [
-            {
-             "language": "en",
-             "text": "Who takes part, in order."
-            }
-           ],
-           "idShort": "Subjects",
-           "modelType": "SubmodelElementList",
-           "orderRelevant": true,
-           "semanticId": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://smartproductionlab.aau.dk/execution/Subjects/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "semanticIdListElement": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "typeValueListElement": "ReferenceElement",
-           "value": [
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "The resource offering the capability."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "This module"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "AssetAdministrationShell",
-                "value": "https://smartproductionlab.aau.dk/aas/FillingModule"
-               }
-              ],
-              "type": "ModelReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A carrier."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Delivering shuttle"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/aas/types/Shuttle"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A unit of a product."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Unit received"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/aas/types/Product"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "The task occupying the resource."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Task served"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/semantics/Task"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            }
-           ]
           },
           {
            "description": [
@@ -8607,15 +8521,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "2"
+                      "type": "SubmodelElementCollection",
+                      "value": "Unit"
                      }
                     ],
                     "type": "ModelReference"
@@ -8657,15 +8567,11 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "CapabilityRelations"
+                    "value": "SubjectSet"
                    },
                    {
-                    "type": "SubmodelElementList",
-                    "value": "Subjects"
-                   },
-                   {
-                    "type": "ReferenceElement",
-                    "value": "1"
+                    "type": "SubmodelElementCollection",
+                    "value": "Shuttle"
                    }
                   ],
                   "type": "ModelReference"
@@ -8821,15 +8727,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "0"
+                      "type": "SubmodelElementCollection",
+                      "value": "Resource"
                      }
                     ],
                     "type": "ModelReference"
@@ -8871,15 +8773,11 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "CapabilityRelations"
+                    "value": "SubjectSet"
                    },
                    {
-                    "type": "SubmodelElementList",
-                    "value": "Subjects"
-                   },
-                   {
-                    "type": "ReferenceElement",
-                    "value": "3"
+                    "type": "SubmodelElementCollection",
+                    "value": "Task"
                    }
                   ],
                   "type": "ModelReference"
@@ -8951,6 +8849,247 @@
             ],
             "type": "ExternalReference"
            }
+          }
+         ]
+        },
+        {
+         "idShort": "SubjectSet",
+         "description": [
+          {
+           "language": "en",
+           "text": "Who takes part in the capability."
+          }
+         ],
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "type": "ExternalReference",
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/execution/SubjectSet/1/0"
+           }
+          ]
+         },
+         "value": [
+          {
+           "idShort": "Resource",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "The resource offering the capability."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "AssetAdministrationShell",
+                "value": "https://smartproductionlab.aau.dk/aas/FillingModule"
+               }
+              ],
+              "type": "ModelReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "This module"
+            }
+           ]
+          },
+          {
+           "idShort": "Shuttle",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A carrier."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/aas/types/Shuttle"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Delivering shuttle"
+            }
+           ]
+          },
+          {
+           "idShort": "Unit",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A unit of a product."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/aas/types/Product"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Unit received"
+            }
+           ]
+          },
+          {
+           "idShort": "Task",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "The task occupying the resource."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/semantics/Task"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Task served"
+            }
+           ]
           }
          ]
         }
@@ -9061,170 +9200,6 @@
             ],
             "type": "ExternalReference"
            }
-          },
-          {
-           "description": [
-            {
-             "language": "en",
-             "text": "Who takes part, in order."
-            }
-           ],
-           "idShort": "Subjects",
-           "modelType": "SubmodelElementList",
-           "orderRelevant": true,
-           "semanticId": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://smartproductionlab.aau.dk/execution/Subjects/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "semanticIdListElement": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "typeValueListElement": "ReferenceElement",
-           "value": [
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "The resource offering the capability."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "This module"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "AssetAdministrationShell",
-                "value": "https://smartproductionlab.aau.dk/aas/FillingModule"
-               }
-              ],
-              "type": "ModelReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A carrier."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Collecting shuttle"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/aas/types/Shuttle"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A unit of a product."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Unit released"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/aas/types/Product"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            },
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "The task occupying the resource."
-              }
-             ],
-             "displayName": [
-              {
-               "language": "en",
-               "text": "Task served"
-              }
-             ],
-             "modelType": "ReferenceElement",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "value": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://smartproductionlab.aau.dk/semantics/Task"
-               }
-              ],
-              "type": "ExternalReference"
-             }
-            }
-           ]
           },
           {
            "description": [
@@ -9370,15 +9345,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "2"
+                      "type": "SubmodelElementCollection",
+                      "value": "Unit"
                      }
                     ],
                     "type": "ModelReference"
@@ -9420,15 +9391,11 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "CapabilityRelations"
+                    "value": "SubjectSet"
                    },
                    {
-                    "type": "SubmodelElementList",
-                    "value": "Subjects"
-                   },
-                   {
-                    "type": "ReferenceElement",
-                    "value": "1"
+                    "type": "SubmodelElementCollection",
+                    "value": "Shuttle"
                    }
                   ],
                   "type": "ModelReference"
@@ -9542,15 +9509,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "0"
+                      "type": "SubmodelElementCollection",
+                      "value": "Resource"
                      }
                     ],
                     "type": "ModelReference"
@@ -9592,15 +9555,11 @@
                    },
                    {
                     "type": "SubmodelElementCollection",
-                    "value": "CapabilityRelations"
+                    "value": "SubjectSet"
                    },
                    {
-                    "type": "SubmodelElementList",
-                    "value": "Subjects"
-                   },
-                   {
-                    "type": "ReferenceElement",
-                    "value": "3"
+                    "type": "SubmodelElementCollection",
+                    "value": "Task"
                    }
                   ],
                   "type": "ModelReference"
@@ -9756,15 +9715,11 @@
                      },
                      {
                       "type": "SubmodelElementCollection",
-                      "value": "CapabilityRelations"
+                      "value": "SubjectSet"
                      },
                      {
-                      "type": "SubmodelElementList",
-                      "value": "Subjects"
-                     },
-                     {
-                      "type": "ReferenceElement",
-                      "value": "0"
+                      "type": "SubmodelElementCollection",
+                      "value": "Resource"
                      }
                     ],
                     "type": "ModelReference"
@@ -9838,6 +9793,247 @@
             ],
             "type": "ExternalReference"
            }
+          }
+         ]
+        },
+        {
+         "idShort": "SubjectSet",
+         "description": [
+          {
+           "language": "en",
+           "text": "Who takes part in the capability."
+          }
+         ],
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "type": "ExternalReference",
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://smartproductionlab.aau.dk/execution/SubjectSet/1/0"
+           }
+          ]
+         },
+         "value": [
+          {
+           "idShort": "Resource",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "The resource offering the capability."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "AssetAdministrationShell",
+                "value": "https://smartproductionlab.aau.dk/aas/FillingModule"
+               }
+              ],
+              "type": "ModelReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "This module"
+            }
+           ]
+          },
+          {
+           "idShort": "Shuttle",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A carrier."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/aas/types/Shuttle"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Collecting shuttle"
+            }
+           ]
+          },
+          {
+           "idShort": "Unit",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A unit of a product."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/aas/types/Product"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Unit released"
+            }
+           ]
+          },
+          {
+           "idShort": "Task",
+           "description": [
+            {
+             "language": "en",
+             "text": "One subject of the capability."
+            }
+           ],
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "type": "ExternalReference",
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://smartproductionlab.aau.dk/execution/SubjectContainer/1/0"
+             }
+            ]
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "The task occupying the resource."
+              }
+             ],
+             "modelType": "ReferenceElement",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/Subject/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/semantics/Task"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "idShort": "Subject"
+            }
+           ],
+           "displayName": [
+            {
+             "language": "en",
+             "text": "Task served"
+            }
+           ]
           }
          ]
         }

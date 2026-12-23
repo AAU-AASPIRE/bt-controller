@@ -1,5 +1,6 @@
 #include "exec/reading.h"
 
+#include "exec/capability.h"
 #include "exec/graph.h"
 
 #include <algorithm>
@@ -17,6 +18,7 @@ namespace exec::reading
         const std::string EXECUTION = "https://smartproductionlab.aau.dk/execution/";
         const std::string RELATIONS = "https://admin-shell.io/idta/CapabilityDescription/CapabilityRelations/1/0";
         const std::string SUBJECTS = EXECUTION + "Subjects/1/0";
+        const std::string SUBJECT_SET = EXECUTION + "SubjectSet/1/0";
         const std::string SUBJECT_REQUIREMENT = EXECUTION + "Subject/Requirement/1/0";
         const std::string CONDITION_SET = EXECUTION + "ConditionSet/1/0";
         const std::string EFFECT_SET = EXECUTION + "EffectSet/1/0";
@@ -159,7 +161,7 @@ namespace exec::reading
             std::string submodel;
             std::string aas;
             std::string subjects; // the Subjects' path
-            size_t subject_count = 0;
+            std::vector<std::string> subject_names; // what a reference names each by: its index, or its name in a SubjectSet
         };
 
         class Reader
@@ -352,7 +354,7 @@ namespace exec::reading
                     marked = marked || modelType(child) == "Capability";
                 if (relations && marked)
                 {
-                    if (find(*relations, SUBJECTS) || find(*relations, CONDITION_SET) || find(*relations, EFFECT_SET))
+                    if (find(element, SUBJECT_SET) || find(*relations, SUBJECTS) || find(*relations, CONDITION_SET) || find(*relations, EFFECT_SET))
                         reading.capabilities.push_back(capability(submodel, element, *relations, path));
                     return;
                 }
@@ -369,16 +371,14 @@ namespace exec::reading
                     scan(submodel, all[i], path + "/" + named(all[i], i), reading);
             }
 
-            std::vector<Subject> subjects(const nlohmann::json &relations)
+            std::vector<Subject> subjects(const nlohmann::json &container)
             {
                 std::vector<Subject> found;
-                const auto *element = find(relations, SUBJECTS);
-                if (!element)
-                    return found;
-                for (const auto &item : children(*element))
+                for (const auto &held : capabilitySubjects(container))
                 {
+                    const auto &item = *held.reference;
                     Subject subject;
-                    subject.name = english(item).value_or("");
+                    subject.name = english(*held.labelled).value_or("");
                     const auto *reference = item.contains("value") && item["value"].is_object() ? &item["value"] : nullptr;
                     const auto &keys = reference ? reference->value("keys", EMPTY) : EMPTY;
                     if (keys.empty())
@@ -487,13 +487,14 @@ namespace exec::reading
                 found.aas = env_.owner(submodel["id"]);
                 found.path = path;
                 const auto relations_path = path + "/" + relations.value("idShort", "");
-                Context context{submodel["id"], found.aas, "", 0};
-                if (const auto *s = find(relations, SUBJECTS))
-                {
+                Context context{submodel["id"], found.aas, "", {}};
+                if (const auto *set = find(container, SUBJECT_SET))
+                    context.subjects = path + "/" + set->value("idShort", "");
+                else if (const auto *s = find(relations, SUBJECTS))
                     context.subjects = relations_path + "/" + s->value("idShort", "");
-                    context.subject_count = children(*s).size();
-                }
-                found.subjects = subjects(relations);
+                for (const auto &subject : capabilitySubjects(container))
+                    context.subject_names.push_back(subject.name.empty() ? std::to_string(context.subject_names.size()) : subject.name);
+                found.subjects = subjects(container);
                 const std::vector<std::tuple<std::string, std::string, std::vector<Term> *>> phases = {
                     {CONDITION_SET, PRE, &found.pre}, {CONDITION_SET, INVARIANT, &found.invariant},
                     {CONDITION_SET, POST, &found.post}, {EFFECT_SET, START, &found.start}, {EFFECT_SET, END, &found.end}};
@@ -525,7 +526,10 @@ namespace exec::reading
                         }
                 }
                 if (found.duration_formula)
+                {
                     found.duration_signature = formulaSignature(*found.duration_formula);
+                    found.duration_formula = bySubjectIndex(container, *found.duration_formula);
+                }
                 found.learned = learned(submodel, relations_path);
                 if (const auto *call = find(relations, CALL))
                 {
@@ -680,9 +684,9 @@ namespace exec::reading
                 if (slash == std::string::npos)
                     return -1;
                 const auto parent = text.substr(0, slash), last = text.substr(slash + 1);
-                if (parent == context.subjects && digits(last) && std::stoul(last) < context.subject_count)
-                    return static_cast<int>(std::stoul(last));
-                return -1;
+                const auto &names = context.subject_names;
+                const auto named = std::find(names.begin(), names.end(), last);
+                return parent == context.subjects && named != names.end() ? static_cast<int>(named - names.begin()) : -1;
             }
 
             Operand fluentOperand(const nlohmann::json &element, Context &context)
@@ -786,7 +790,8 @@ namespace exec::reading
                         return found;
                     }
                 }
-                if (target->nodes.size() > 1 && semanticId(*target->nodes[target->nodes.size() - 2]) == SUBJECTS)
+                if (target->nodes.size() > 1 && (semanticId(*target->nodes[target->nodes.size() - 2]) == SUBJECTS ||
+                                                 semanticId(*target->nodes[target->nodes.size() - 2]) == SUBJECT_SET))
                     return found; // a subject of another capability
                 if (target->operation_at && target->path.size() > *target->operation_at + 1)
                 {
