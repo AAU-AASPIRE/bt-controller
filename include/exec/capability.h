@@ -32,6 +32,11 @@ namespace exec
     /// The hash the planner writes into the tree for a Call it checked: sha256 of the Call element's JSON dump.
     std::string callHash(const nlohmann::json &call);
 
+    /// `call` (the Call of the capability `container`) with an Input for every input it has none for that a property of the
+    /// capability is linked to (02020's PropertyRealizedBy, D74; section 9.1 of aas-model's execution-model.md): the Formula of the
+    /// property's PropertyCalculatedBy; else, for a Range, the requirement subject with its meaning; else the property's value.
+    nlohmann::json withLinkedInputs(const nlohmann::json &container, nlohmann::json call);
+
     /// A submodel by its id.
     using SubmodelSource = std::function<nlohmann::json(const std::string &submodel_id)>;
 

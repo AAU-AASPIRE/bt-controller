@@ -1,5 +1,5 @@
 {
- "source": "aas-model examples/aas/FillingModule.json at c1b1af8: the Filling capability, the Filling skill and the module's Variables (its coordinates)",
+ "source": "aas-model examples/aas/FillingModule.json at c1b1af8: the Filling capability, the Filling skill and the module's Variables (its coordinates); Filling's properties as of its draft 21 (their PropertyRealizedBy)",
  "submodels": [
   {
    "description": [
@@ -71,259 +71,6 @@
             }
            ],
            "type": "ExternalReference"
-          }
-         ]
-        },
-        {
-         "description": [
-          {
-           "language": "en",
-           "text": "Set of properties describing the capability in more detail, if existing."
-          }
-         ],
-         "idShort": "PropertySet",
-         "modelType": "SubmodelElementCollection",
-         "semanticId": {
-          "keys": [
-           {
-            "type": "GlobalReference",
-            "value": "https://admin-shell.io/idta/CapabilityDescription/PropertySet/1/0"
-           }
-          ],
-          "type": "ExternalReference"
-         },
-         "value": [
-          {
-           "description": [
-            {
-             "language": "en",
-             "text": "Information for a certain property as defined by CapabilityPropertyType and its descriptive elements."
-            }
-           ],
-           "idShort": "FillVolume",
-           "modelType": "SubmodelElementCollection",
-           "semanticId": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://admin-shell.io/idta/CapabilityDescription/PropertyContainer/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "value": [
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "Range made of min and max values forming an interval. A valueId shall be set to define the semantic for the values."
-              }
-             ],
-             "idShort": "Value",
-             "max": "10.0",
-             "min": "0.5",
-             "modelType": "Range",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://admin-shell.io/idta/CapabilityPropertyEnumType/Range/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "supplementalSemanticIds": [
-              {
-               "keys": [
-                {
-                 "type": "GlobalReference",
-                 "value": "https://smartproductionlab.aau.dk/semantics/FillVolume"
-                }
-               ],
-               "type": "ExternalReference"
-              }
-             ],
-             "valueType": "xs:double"
-            }
-           ]
-          },
-          {
-           "description": [
-            {
-             "language": "en",
-             "text": "Information for a certain property as defined by CapabilityPropertyType and its descriptive elements."
-            }
-           ],
-           "idShort": "ContainerType",
-           "modelType": "SubmodelElementCollection",
-           "semanticId": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://admin-shell.io/idta/CapabilityDescription/PropertyContainer/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "value": [
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "A list of one or more elements defined by only the enum type CapabilityPropertyType. "
-              }
-             ],
-             "idShort": "Value",
-             "modelType": "SubmodelElementList",
-             "orderRelevant": true,
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://admin-shell.io/idta/CapabilityPropertyType/SubmodelElementList/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "supplementalSemanticIds": [
-              {
-               "keys": [
-                {
-                 "type": "GlobalReference",
-                 "value": "https://smartproductionlab.aau.dk/semantics/ContainerType"
-                }
-               ],
-               "type": "ExternalReference"
-              }
-             ],
-             "typeValueListElement": "Property",
-             "value": [
-              {
-               "modelType": "Property",
-               "value": "vial",
-               "valueType": "xs:string"
-              },
-              {
-               "modelType": "Property",
-               "value": "syringe",
-               "valueType": "xs:string"
-              },
-              {
-               "modelType": "Property",
-               "value": "cartridge",
-               "valueType": "xs:string"
-              }
-             ],
-             "valueTypeListElement": "xs:string"
-            }
-           ]
-          },
-          {
-           "description": [
-            {
-             "language": "en",
-             "text": "Information for a certain property as defined by CapabilityPropertyType and its descriptive elements."
-            }
-           ],
-           "idShort": "GraspDiameter",
-           "modelType": "SubmodelElementCollection",
-           "semanticId": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://admin-shell.io/idta/CapabilityDescription/PropertyContainer/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "value": [
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "Range made of min and max values forming an interval. A valueId shall be set to define the semantic for the values."
-              }
-             ],
-             "idShort": "Value",
-             "max": "30.0",
-             "min": "6.0",
-             "modelType": "Range",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://admin-shell.io/idta/CapabilityPropertyEnumType/Range/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "supplementalSemanticIds": [
-              {
-               "keys": [
-                {
-                 "type": "GlobalReference",
-                 "value": "https://smartproductionlab.aau.dk/semantics/GraspDiameter"
-                }
-               ],
-               "type": "ExternalReference"
-              }
-             ],
-             "valueType": "xs:double"
-            }
-           ]
-          },
-          {
-           "description": [
-            {
-             "language": "en",
-             "text": "Information for a certain property as defined by CapabilityPropertyType and its descriptive elements."
-            }
-           ],
-           "idShort": "AbsoluteFillError",
-           "modelType": "SubmodelElementCollection",
-           "semanticId": {
-            "keys": [
-             {
-              "type": "GlobalReference",
-              "value": "https://admin-shell.io/idta/CapabilityDescription/PropertyContainer/1/0"
-             }
-            ],
-            "type": "ExternalReference"
-           },
-           "value": [
-            {
-             "description": [
-              {
-               "language": "en",
-               "text": "Property with a value describing an information data point. A valueId shall be set to define the semantic for the value."
-              }
-             ],
-             "idShort": "Value",
-             "modelType": "Property",
-             "semanticId": {
-              "keys": [
-               {
-                "type": "GlobalReference",
-                "value": "https://admin-shell.io/idta/CapabilityPropertyType/Property/1/0"
-               }
-              ],
-              "type": "ExternalReference"
-             },
-             "supplementalSemanticIds": [
-              {
-               "keys": [
-                {
-                 "type": "GlobalReference",
-                 "value": "https://smartproductionlab.aau.dk/semantics/AbsoluteFillError"
-                }
-               ],
-               "type": "ExternalReference"
-              }
-             ],
-             "value": "0.05",
-             "valueType": "xs:double"
-            }
-           ]
           }
          ]
         },
@@ -4072,6 +3819,811 @@
               ],
               "type": "ModelReference"
              }
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "description": [
+          {
+           "language": "en",
+           "text": "Set of properties describing the capability in more detail, if existing."
+          }
+         ],
+         "idShort": "PropertySet",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/CapabilityDescription/PropertySet/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Information for a certain property as defined by CapabilityPropertyType and its descriptive elements."
+            }
+           ],
+           "idShort": "FillVolume",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/CapabilityDescription/PropertyContainer/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "Relationship of the Property described in the Property container as first element and the realized property by a property of a Skill, not defined in this Submodel template, as second element in another Submodel or an external information source."
+              }
+             ],
+             "first": {
+              "keys": [
+               {
+                "type": "Submodel",
+                "value": "https://smartproductionlab.aau.dk/aas/FillingModule/submodels/CapabilityDescription"
+               },
+               {
+                "type": "SubmodelElementCollection",
+                "value": "OfferedCapabilities"
+               },
+               {
+                "type": "SubmodelElementCollection",
+                "value": "Filling"
+               },
+               {
+                "type": "SubmodelElementCollection",
+                "value": "PropertySet"
+               },
+               {
+                "type": "SubmodelElementCollection",
+                "value": "FillVolume"
+               },
+               {
+                "type": "Range",
+                "value": "Value"
+               }
+              ],
+              "type": "ModelReference"
+             },
+             "idShort": "PropertyRealizedBy",
+             "modelType": "RelationshipElement",
+             "second": {
+              "keys": [
+               {
+                "type": "Submodel",
+                "value": "https://smartproductionlab.aau.dk/aas/FillingModule/submodels/Skills"
+               },
+               {
+                "type": "SubmodelElementCollection",
+                "value": "Filling"
+               },
+               {
+                "type": "SubmodelElementCollection",
+                "value": "Start"
+               },
+               {
+                "type": "Operation",
+                "value": "Start"
+               },
+               {
+                "type": "Property",
+                "value": "Volume"
+               }
+              ],
+              "type": "ModelReference"
+             },
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/CapabilityDescription/PropertyRealizedBy/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             }
+            },
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "Range made of min and max values forming an interval. A valueId shall be set to define the semantic for the values."
+              }
+             ],
+             "idShort": "Value",
+             "max": "10.0",
+             "min": "0.5",
+             "modelType": "Range",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/CapabilityPropertyType/Range/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "supplementalSemanticIds": [
+              {
+               "keys": [
+                {
+                 "type": "GlobalReference",
+                 "value": "https://smartproductionlab.aau.dk/semantics/FillVolume"
+                }
+               ],
+               "type": "ExternalReference"
+              }
+             ],
+             "valueType": "xs:double"
+            }
+           ]
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Information for a certain property as defined by CapabilityPropertyType and its descriptive elements."
+            }
+           ],
+           "idShort": "ContainerType",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/CapabilityDescription/PropertyContainer/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "A list of one or more elements defined by only the enum type CapabilityPropertyType. "
+              }
+             ],
+             "idShort": "Value",
+             "modelType": "SubmodelElementList",
+             "orderRelevant": true,
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/CapabilityPropertyType/SubmodelElementList/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "supplementalSemanticIds": [
+              {
+               "keys": [
+                {
+                 "type": "GlobalReference",
+                 "value": "https://smartproductionlab.aau.dk/semantics/ContainerType"
+                }
+               ],
+               "type": "ExternalReference"
+              }
+             ],
+             "typeValueListElement": "Property",
+             "value": [
+              {
+               "modelType": "Property",
+               "value": "vial",
+               "valueType": "xs:string"
+              },
+              {
+               "modelType": "Property",
+               "value": "syringe",
+               "valueType": "xs:string"
+              },
+              {
+               "modelType": "Property",
+               "value": "cartridge",
+               "valueType": "xs:string"
+              }
+             ],
+             "valueTypeListElement": "xs:string"
+            }
+           ]
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Information for a certain property as defined by CapabilityPropertyType and its descriptive elements."
+            }
+           ],
+           "idShort": "GraspDiameter",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/CapabilityDescription/PropertyContainer/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "Range made of min and max values forming an interval. A valueId shall be set to define the semantic for the values."
+              }
+             ],
+             "idShort": "Value",
+             "max": "30.0",
+             "min": "6.0",
+             "modelType": "Range",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/CapabilityPropertyType/Range/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "supplementalSemanticIds": [
+              {
+               "keys": [
+                {
+                 "type": "GlobalReference",
+                 "value": "https://smartproductionlab.aau.dk/semantics/GraspDiameter"
+                }
+               ],
+               "type": "ExternalReference"
+              }
+             ],
+             "valueType": "xs:double"
+            }
+           ]
+          },
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Information for a certain property as defined by CapabilityPropertyType and its descriptive elements."
+            }
+           ],
+           "idShort": "AbsoluteFillError",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/CapabilityDescription/PropertyContainer/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "Property with a value describing an information data point. A valueId shall be set to define the semantic for the value."
+              }
+             ],
+             "idShort": "Value",
+             "modelType": "Property",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/CapabilityPropertyType/Property/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "supplementalSemanticIds": [
+              {
+               "keys": [
+                {
+                 "type": "GlobalReference",
+                 "value": "https://smartproductionlab.aau.dk/semantics/AbsoluteFillError"
+                }
+               ],
+               "type": "ExternalReference"
+              }
+             ],
+             "value": "0.05",
+             "valueType": "xs:double"
+            }
+           ]
+          }
+         ]
+        },
+        {
+         "description": [
+          {
+           "language": "en",
+           "text": "Set of properties describing the capability in more detail, if existing."
+          }
+         ],
+         "idShort": "SkillParameters",
+         "modelType": "SubmodelElementCollection",
+         "semanticId": {
+          "keys": [
+           {
+            "type": "GlobalReference",
+            "value": "https://admin-shell.io/idta/CapabilityDescription/PropertySet/1/0"
+           }
+          ],
+          "type": "ExternalReference"
+         },
+         "value": [
+          {
+           "description": [
+            {
+             "language": "en",
+             "text": "Information for a certain property as defined by CapabilityPropertyType and its descriptive elements."
+            }
+           ],
+           "idShort": "InsertPosition",
+           "modelType": "SubmodelElementCollection",
+           "semanticId": {
+            "keys": [
+             {
+              "type": "GlobalReference",
+              "value": "https://admin-shell.io/idta/CapabilityDescription/PropertyContainer/1/0"
+             }
+            ],
+            "type": "ExternalReference"
+           },
+           "value": [
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "Relationship of the Property described in the Property container as first element and the realized property by a property of a Skill, not defined in this Submodel template, as second element in another Submodel or an external information source."
+              }
+             ],
+             "first": {
+              "keys": [
+               {
+                "type": "Submodel",
+                "value": "https://smartproductionlab.aau.dk/aas/FillingModule/submodels/CapabilityDescription"
+               },
+               {
+                "type": "SubmodelElementCollection",
+                "value": "OfferedCapabilities"
+               },
+               {
+                "type": "SubmodelElementCollection",
+                "value": "Filling"
+               },
+               {
+                "type": "SubmodelElementCollection",
+                "value": "SkillParameters"
+               },
+               {
+                "type": "SubmodelElementCollection",
+                "value": "InsertPosition"
+               },
+               {
+                "type": "Range",
+                "value": "Value"
+               }
+              ],
+              "type": "ModelReference"
+             },
+             "idShort": "PropertyRealizedBy",
+             "modelType": "RelationshipElement",
+             "second": {
+              "keys": [
+               {
+                "type": "Submodel",
+                "value": "https://smartproductionlab.aau.dk/aas/FillingModule/submodels/Skills"
+               },
+               {
+                "type": "SubmodelElementCollection",
+                "value": "Filling"
+               },
+               {
+                "type": "SubmodelElementCollection",
+                "value": "Start"
+               },
+               {
+                "type": "Operation",
+                "value": "Start"
+               },
+               {
+                "type": "Property",
+                "value": "InsertPosition"
+               }
+              ],
+              "type": "ModelReference"
+             },
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/CapabilityDescription/PropertyRealizedBy/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             }
+            },
+            {
+             "description": [
+              {
+               "language": "en",
+               "text": "Range made of min and max values forming an interval. A valueId shall be set to define the semantic for the values."
+              }
+             ],
+             "idShort": "Value",
+             "max": "60.0",
+             "min": "0.0",
+             "modelType": "Range",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://admin-shell.io/idta/CapabilityPropertyType/Range/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "supplementalSemanticIds": [
+              {
+               "keys": [
+                {
+                 "type": "GlobalReference",
+                 "value": "https://smartproductionlab.aau.dk/semantics/InsertPosition"
+                }
+               ],
+               "type": "ExternalReference"
+              }
+             ],
+             "valueType": "xs:double"
+            },
+            {
+             "idShort": "PropertyCalculatedBy",
+             "modelType": "SubmodelElementCollection",
+             "semanticId": {
+              "keys": [
+               {
+                "type": "GlobalReference",
+                "value": "https://smartproductionlab.aau.dk/execution/PropertyCalculatedBy/1/0"
+               }
+              ],
+              "type": "ExternalReference"
+             },
+             "value": [
+              {
+               "idShort": "Text",
+               "modelType": "Property",
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/execution/Term/Formula/Text/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "value": "$0 - $1 - $2 + $3",
+               "valueType": "xs:string"
+              },
+              {
+               "description": [
+                {
+                 "language": "en",
+                 "text": "What the formula's $0, $1, ... stand for, in order."
+                }
+               ],
+               "idShort": "Arguments",
+               "modelType": "SubmodelElementList",
+               "orderRelevant": true,
+               "semanticId": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/execution/Term/Arguments/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "semanticIdListElement": {
+                "keys": [
+                 {
+                  "type": "GlobalReference",
+                  "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                 }
+                ],
+                "type": "ExternalReference"
+               },
+               "typeValueListElement": "RelationshipElement",
+               "value": [
+                {
+                 "displayName": [
+                  {
+                   "language": "en",
+                   "text": "AxisOrigin"
+                  }
+                 ],
+                 "first": {
+                  "keys": [
+                   {
+                    "type": "AssetAdministrationShell",
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModule"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 },
+                 "modelType": "RelationshipElement",
+                 "second": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModule/submodels/Variables"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Measurements"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Coordinates"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "LinearAxisOrigin"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 },
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 },
+                 "supplementalSemanticIds": [
+                  {
+                   "keys": [
+                    {
+                     "type": "GlobalReference",
+                     "value": "https://smartproductionlab.aau.dk/semantics/AbsoluteZ"
+                    }
+                   ],
+                   "type": "ExternalReference"
+                  }
+                 ]
+                },
+                {
+                 "displayName": [
+                  {
+                   "language": "en",
+                   "text": "Mount"
+                  }
+                 ],
+                 "first": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModule/submodels/CapabilityDescription"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "OfferedCapabilities"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Filling"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "CapabilityRelations"
+                   },
+                   {
+                    "type": "SubmodelElementList",
+                    "value": "Subjects"
+                   },
+                   {
+                    "type": "ReferenceElement",
+                    "value": "4"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 },
+                 "modelType": "RelationshipElement",
+                 "second": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/types/Shuttle/submodels/Variables"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Measurements"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Coordinates"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Mount"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 },
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 },
+                 "supplementalSemanticIds": [
+                  {
+                   "keys": [
+                    {
+                     "type": "GlobalReference",
+                     "value": "https://smartproductionlab.aau.dk/semantics/AbsoluteZ"
+                    }
+                   ],
+                   "type": "ExternalReference"
+                  }
+                 ]
+                },
+                {
+                 "displayName": [
+                  {
+                   "language": "en",
+                   "text": "RimHeight"
+                  }
+                 ],
+                 "first": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModule/submodels/CapabilityDescription"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "OfferedCapabilities"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Filling"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "CapabilityRelations"
+                   },
+                   {
+                    "type": "SubmodelElementList",
+                    "value": "Subjects"
+                   },
+                   {
+                    "type": "ReferenceElement",
+                    "value": "1"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 },
+                 "modelType": "RelationshipElement",
+                 "second": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/types/LiquidProduct/submodels/Variables"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Knowledge"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "RimHeight"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 },
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 },
+                 "supplementalSemanticIds": [
+                  {
+                   "keys": [
+                    {
+                     "type": "GlobalReference",
+                     "value": "https://smartproductionlab.aau.dk/semantics/RimHeight"
+                    }
+                   ],
+                   "type": "ExternalReference"
+                  }
+                 ]
+                },
+                {
+                 "displayName": [
+                  {
+                   "language": "en",
+                   "text": "InsertDepth"
+                  }
+                 ],
+                 "first": {
+                  "keys": [
+                   {
+                    "type": "AssetAdministrationShell",
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModule"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 },
+                 "modelType": "RelationshipElement",
+                 "second": {
+                  "keys": [
+                   {
+                    "type": "Submodel",
+                    "value": "https://smartproductionlab.aau.dk/aas/FillingModule/submodels/CapabilityDescription"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "AuxiliaryCapabilities"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "Dosing"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "PropertySet"
+                   },
+                   {
+                    "type": "SubmodelElementCollection",
+                    "value": "InsertDepth"
+                   },
+                   {
+                    "type": "Property",
+                    "value": "Value"
+                   }
+                  ],
+                  "type": "ModelReference"
+                 },
+                 "semanticId": {
+                  "keys": [
+                   {
+                    "type": "GlobalReference",
+                    "value": "https://smartproductionlab.aau.dk/execution/Term/Argument/1/0"
+                   }
+                  ],
+                  "type": "ExternalReference"
+                 }
+                }
+               ]
+              }
+             ]
             }
            ]
           }
