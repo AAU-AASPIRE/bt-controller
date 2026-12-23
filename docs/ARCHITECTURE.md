@@ -51,9 +51,9 @@ The controller needs one thing from it: the tree, in the Policy submodel's eleme
 Everything else the tree says itself, as the planner generates it:
 
 - conditions (Pre, Post, branch points), lookups and effects are SPARQL nodes with the query in the XML;
-- each `Skill` names its capability by a ModelReference; the controller reads that capability's Call, the
+- each `Skill` names its capability by a ModelReference; the controller reads that capability's SkillInvocation, the
   Operation of the skill it is realized by, its outcomes and its skill's errors from the resource's AAS when the tree
-  is built; the `call` attribute, the SHA-256 of the Call element's JSON (nlohmann's dump: keys sorted, compact), pins the Call the
+  is built; the `call` attribute, the SHA-256 of the SkillInvocation element's JSON (nlohmann's dump: keys sorted, compact), pins the SkillInvocation the
   planner checked.
 
 The state store is `STATE_STORE_URL`.
@@ -72,7 +72,7 @@ anything else an IRI.
 | `Update update bindings` | One update: an effect phase, a unit's admission; it also binds `$writer` and `$time` for the provenance record |
 | `AwaitQuery query bindings timeout_ms poll_ms phase check` | RUNNING until the ASK holds (SUCCESS) or the timeout (FAILURE): an effect on an observed or derived variable (D36), or a condition waited for (`phase="cond-wait" check="Pre"`: an Occupying waiting for its resource) |
 | `Step node capability resource role` | A decorator: the leaf of the process graph its child runs, one span of the unit's trace (below) |
-| `Skill capability subjects call outcome error` | Runs the capability: its subjects bound, its state read, the Call's inputs evaluated, the Operation invoked, the answer read by the Call, on a thread of its own; the outcome on `outcome`, a skill's error on `error`; with `results="<prefix>"` each output of the answer on `<prefix><idShort>` and the call's IRI on `<prefix>invocation` |
+| `Skill capability subjects call outcome error` | Runs the capability: its subjects bound, its state read, the SkillInvocation's inputs evaluated, the Operation invoked, the answer read by the SkillInvocation, on a thread of its own; the outcome on `outcome`, a skill's error on `error`; with `results="<prefix>"` each output of the answer on `<prefix><idShort>` and the call's IRI on `<prefix>invocation` |
 
 A `Skill`'s `subjects` is a JSON array in the order of the capability's Subjects: `{"id": IRI}` or
 `{"key": blackboard key}`, with `"value"` (a constant from planning) or `"element"` (ModelReference keys, read once from
@@ -80,7 +80,7 @@ the AAS) for what the subject is bound to. Each subject's state comes from the s
 `parameters` (optional) is a JSON object of the inputs the plan gives, by the Operation's idShorts, sent as given in place
 of their operands (D40): what the planner resolved and the tree cannot (Filling's `InsertPosition`, from an absolute Z through
 the frame chain), or an output of an earlier call handed on through the blackboard (`parameters="{handed}"`).
-The Call says what to send and how to read the answer (below); an outcome the model does not declare fails the node. One call node in the tree:
+The SkillInvocation says what to send and how to read the answer (below); an outcome the model does not declare fails the node. One call node in the tree:
 
 ```xml
 <Sequence>
@@ -171,10 +171,10 @@ or fails a node: what cannot be written is a gap in history.
 | `state/state_store` | The state store: SPARQL 1.1 Protocol (ASK, SELECT, UPDATE) against Oxigraph; `bindQuery` binds a compiled query's `$variables` |
 | `exec/journal` | The journal of units and calls (above) |
 | `trace/trace` | The trace (above): line protocol, the InfluxDB sink, a task's spans, a false check's evidence |
-| `exec/capability` | A capability resolved from its resource's AAS: Call (with the End terms and the AAS elements its operands reference), Operation, outcomes, errors (code to idShort), Subjects |
+| `exec/capability` | A capability resolved from its resource's AAS: SkillInvocation (with the End terms and the AAS elements its operands reference), Operation, outcomes, errors (code to idShort), Subjects |
 | `exec/operation` | Invoking an Operation as declared: typed input and in-out variables, references where `AcceptsReference` (D27), outputs read by type |
 | `http` | One HTTP request per handle, safe from any thread |
-| `exec/call` | The Call (D40; aas-model's `docs/execution-model.md` section 9, reference evaluator `tests/call_reference.py`): `callInputs` (an Input's `Value`, `ValueReference`, `Formula` or `Fluent`; the `Uuid` supplemental id sends the uuid of a `urn:uuid:` IRI), `callReply` (`ErrorCode` before `Success`; a nonzero code names the SkillError with that code), `callOutcome` (the state after the action: the subjects' state with the End effects that assign overlaid; the one Outcome whose `Condition` holds; `eq`, `neq`, `lt`, `leq`, `gt`, `geq`, `in`, `notin`, `And`, `Or`, `Not`), and a recursive-descent formula evaluator (numbers, `pi`, `+ - * /`, parentheses, `min`, `max`). A Fluent the state does not give fails the call before it is made |
+| `exec/call` | The SkillInvocation (D40; aas-model's `docs/execution-model.md` section 9, reference evaluator `tests/call_reference.py`): `callInputs` (an Input's `Value`, `ValueReference`, `Formula` or `Fluent`; the `Uuid` supplemental id sends the uuid of a `urn:uuid:` IRI), `callReply` (`ErrorCode` before `Success`; a nonzero code names the SkillError with that code), `callOutcome` (the state after the action: the subjects' state with the End effects that assign overlaid; the one Outcome whose `Condition` holds; `eq`, `neq`, `lt`, `leq`, `gt`, `geq`, `in`, `notin`, `And`, `Or`, `Not`), and a recursive-descent formula evaluator (numbers, `pi`, `+ - * /`, parentheses, `min`, `max`). A Fluent the state does not give fails the call before it is made |
 
 ## Build and test
 

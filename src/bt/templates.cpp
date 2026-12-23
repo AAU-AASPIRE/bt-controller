@@ -25,7 +25,7 @@ namespace bt_nodes
       <input_port name="post" default="">Post, an ASK</input_port>
       <input_port name="capability">the capability (ModelReference keys, a JSON array)</input_port>
       <input_port name="subjects">its subjects (a JSON array)</input_port>
-      <input_port name="call" default="">the Call's hash the plan was made with</input_port>
+      <input_port name="call" default="">the SkillInvocation's hash the plan was made with</input_port>
       <input_port name="parameters" default="">the inputs the plan gives, [{name, value}]</input_port>
       <input_port name="results" default="">the blackboard prefix of the answer's outputs and invocation</input_port>
       <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>

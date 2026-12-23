@@ -15,7 +15,7 @@
 /// or an edge by its idShort path from the submodel (`ProcessStructure/Processes/Filling`).
 namespace exec::graph
 {
-    /// A value handed to an input of the leaf's Call: a constant (`value`, what the planner resolved) or a product's
+    /// A value handed to an input of the leaf's SkillInvocation: a constant (`value`, what the planner resolved) or a product's
     /// element (`source`, a model reference's keys as (type, value)), for the Operation's variable at `variable`.
     struct Input
     {
@@ -34,7 +34,7 @@ namespace exec::graph
     };
 
     /// Who runs a leaf, the instance filling `role` (D53), and with what: its capability's subjects by index, and the
-    /// inputs handed to its Call.
+    /// inputs handed to its SkillInvocation.
     struct Binding
     {
         std::string role;

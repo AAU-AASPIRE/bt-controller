@@ -40,7 +40,7 @@ namespace exec
         virtual nlohmann::json invoke(const OperationRef &operation, const nlohmann::json &inputs) = 0;
     };
 
-    /// The invocation request for `inputs` (what a Call script returned) to the Operation declared by `operation`
+    /// The invocation request for `inputs` (what a SkillInvocation script returned) to the Operation declared by `operation`
     /// (its AAS JSON): each input becomes its variable typed as declared, in inputArguments or inoutputArguments.
     /// A key that is not an input of the Operation, or a reference ({reference = ...}) in a slot without the
     /// qualifier AcceptsReference, is an InvokeError.

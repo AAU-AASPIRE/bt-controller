@@ -1,6 +1,6 @@
 #pragma once
 
-// Builders for the AAS JSON of a Call (D40) in the tests: references, operands, terms, and the CallModel the
+// Builders for the AAS JSON of a SkillInvocation (D40) in the tests: references, operands, terms, and the CallModel the
 // evaluator reads; and the fixtures taken from aas-model.
 
 #include <nlohmann/json.hpp>
@@ -115,7 +115,7 @@ namespace call_helpers
         json item = collection("", {reference("Variable", variable(variable_name)), operand});
         item.erase("idShort");
         if (uuid)
-            item = withSupplemental(item, {LAB + "execution/Call/Uuid/1/0"});
+            item = withSupplemental(item, {LAB + "execution/SkillInvocation/Uuid/1/0"});
         return item;
     }
 
@@ -149,7 +149,7 @@ namespace call_helpers
 
     inline json call(std::initializer_list<json> inputs, std::initializer_list<json> more = {})
     {
-        json c = collection("Call", {}, LAB + "execution/Call/1/0");
+        json c = collection("SkillInvocation", {}, LAB + "execution/SkillInvocation/1/0");
         c["value"].push_back({{"idShort", "Inputs"}, {"modelType", "SubmodelElementList"}, {"value", list(inputs)}});
         for (const auto &m : more)
             c["value"].push_back(m);

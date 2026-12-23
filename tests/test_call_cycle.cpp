@@ -1,5 +1,5 @@
-// One call node's cycle (plan D34, D36): Pre, Start effects, the subjects' state, Call, invoke, Reply, the End
-// effects of the outcome the Call selects, awaiting what the store must show, Post; against a store and an Operation of the test's.
+// One call node's cycle (plan D34, D36): Pre, Start effects, the subjects' state, SkillInvocation, invoke, Reply, the End
+// effects of the outcome the SkillInvocation selects, awaiting what the store must show, Post; against a store and an Operation of the test's.
 
 #include <gtest/gtest.h>
 
@@ -66,7 +66,7 @@ namespace
         }
     };
 
-    /// Filling as aas-model has it (tests/fixtures/filling_module.json): its Call and End effects, read from the AAS.
+    /// Filling as aas-model has it (tests/fixtures/filling_module.json): its SkillInvocation and End effects, read from the AAS.
     std::shared_ptr<const CallModel> fillingCall()
     {
         return resolveCapability(ch::fixture("filling_module.json"),

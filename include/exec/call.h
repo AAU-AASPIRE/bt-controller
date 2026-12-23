@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 
-/// A capability's Call (plan D40, aas-model's docs/execution-model.md section 9): what the tree sends the realizing
+/// A capability's SkillInvocation (plan D40, aas-model's docs/execution-model.md section 9): what the tree sends the realizing
 /// Operation and how it reads the answer, as data (no script). This is the evaluator; the Python reference of the
 /// same semantics is aas-model's tests/call_reference.py.
 namespace exec
@@ -16,7 +16,7 @@ namespace exec
     /// What the evaluator needs of a capability, read from its AAS once (capability.cpp: resolveCapability).
     struct CallModel
     {
-        nlohmann::json call;     // the Call SMC as the AAS holds it (null: none)
+        nlohmann::json call;     // the SkillInvocation SMC as the AAS holds it (null: none)
         nlohmann::json end;      // the capability's EffectSet/End SMC (null: none)
         /// The value-only form of each AAS element an operand references, by the reference's keys (keys.dump()).
         nlohmann::json elements = nlohmann::json::object();
@@ -29,7 +29,7 @@ namespace exec
         using std::runtime_error::runtime_error;
     };
 
-    /// What Call says of the Operation's answer: whether the call succeeded, and with which SkillError if it did not.
+    /// What SkillInvocation says of the Operation's answer: whether the call succeeded, and with which SkillError if it did not.
     struct CallReply
     {
         bool ok = false;
@@ -40,7 +40,7 @@ namespace exec
     /// capability's Subjects: [{"id": IRI, "value": the bound element's value (absent: none), "state": {meaning: value}}].
     /// `planned`: the values the plan gives inputs by idShort, sent as given in place of their operands (what the planner
     /// resolved and the tree cannot, as a coordinate's absolute position; an output handed on through the blackboard).
-    /// Throws UnknownOperand (a Fluent the state does not give) or std::runtime_error (a malformed Call).
+    /// Throws UnknownOperand (a Fluent the state does not give) or std::runtime_error (a malformed SkillInvocation).
     nlohmann::json callInputs(const CallModel &model, const nlohmann::json &subjects,
                               const nlohmann::json &planned = nlohmann::json::object());
 

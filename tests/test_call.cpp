@@ -1,5 +1,5 @@
-// A capability's Call (plan D40) as the evaluator reads it: aas-model's own Calls (tests/fixtures: the Filling module
-// and the planar shuttle) with the cases of aas-model's tests/test_call.py, and the operands and terms the Call
+// A capability's SkillInvocation (plan D40) as the evaluator reads it: aas-model's own SkillInvocations (tests/fixtures: the Filling module
+// and the planar shuttle) with the cases of aas-model's tests/test_call.py, and the operands and terms the SkillInvocation
 // allows, built here.
 
 #include <gtest/gtest.h>
@@ -39,7 +39,7 @@ namespace
     exec::CallReply reply(const CallModel &m, const json &outputs) { return exec::callReply(m, outputs); }
 }
 
-// ── aas-model's Calls ────────────────────────────────────────────────
+// ── aas-model's SkillInvocations ────────────────────────────────────────────────
 
 TEST(Call, FillingSendsTheVolumeTheProductRequires)
 {
@@ -57,7 +57,7 @@ TEST(CallInputs, AnInputThePlanGivesIsSentAsGiven)
     const auto sent = exec::callInputs(*filling, fillingSubjects(), {{"InsertPosition", 38.5}, {"Volume", 1.5}, {"Other", 1.0}});
     EXPECT_EQ(sent["Volume"], 1.5) << "the plan's value wins over the operand";
     EXPECT_EQ(sent["InsertPosition"], 38.5);
-    EXPECT_FALSE(sent.contains("Other")) << "only the Call's inputs are sent";
+    EXPECT_FALSE(sent.contains("Other")) << "only the SkillInvocation's inputs are sent";
 }
 
 TEST(Call, FillingClassifiesTheWeightAgainstWhatTheProductRequires)
@@ -100,7 +100,7 @@ TEST(Call, FillingWithoutAWeightDecidesNoOutcome)
 
 namespace
 {
-    /// A Call of the planar shuttle's CapabilityDescription, read directly: MoveToPosition has no realizing skill in
+    /// A SkillInvocation of the planar shuttle's CapabilityDescription, read directly: MoveToPosition has no realizing skill in
     /// the type AAS yet, so resolveCapability cannot be used for it.
     CallModel shuttleCall(const std::string &set, const std::string &capability_name)
     {
@@ -112,13 +112,13 @@ namespace
                         for (const auto &r : capability["value"])
                             if (r["idShort"] == "CapabilityRelations")
                                 for (const auto &e : r["value"])
-                                    if (e["idShort"] == "Call")
+                                    if (e["idShort"] == "SkillInvocation")
                                     {
                                         CallModel model;
                                         model.call = e;
                                         return model;
                                     }
-        throw std::runtime_error("no Call of " + capability_name);
+        throw std::runtime_error("no SkillInvocation of " + capability_name);
     }
 }
 

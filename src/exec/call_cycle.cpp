@@ -69,7 +69,7 @@ namespace exec
                     }
                     catch (const std::exception &e)
                     {
-                        stop(CallStatus::Failed, std::string("the Call cannot read the answer: ") + e.what());
+                        stop(CallStatus::Failed, std::string("the SkillInvocation cannot read the answer: ") + e.what());
                     }
                     step("reply");
                     replying.done();
@@ -83,8 +83,8 @@ namespace exec
                     if (auto found = spec_.outcomes.find(outcome); found != spec_.outcomes.end())
                         end = &found->second;
                     else if (!spec_.outcomes.empty() || selected)
-                        stop(CallStatus::Failed, selected ? "the Call selected the outcome " + outcome + ", which the capability does not declare"
-                                                          : "the Call selected no outcome; the capability's End effects hold a OneOf");
+                        stop(CallStatus::Failed, selected ? "the SkillInvocation selected the outcome " + outcome + ", which the capability does not declare"
+                                                          : "the SkillInvocation selected no outcome; the capability's End effects hold a OneOf");
                     if (selected)
                         result_.outcome = selected;
                     answered();
@@ -375,7 +375,7 @@ namespace exec
                 }
                 catch (const std::exception &e)
                 {
-                    stop(CallStatus::Failed, std::string("the Call cannot be made: ") + e.what());
+                    stop(CallStatus::Failed, std::string("the SkillInvocation cannot be made: ") + e.what());
                 }
                 step("call");
             }
@@ -444,7 +444,7 @@ namespace exec
         if (!spec.call)
         {
             CallResult result;
-            result.message = spec.node + ": no Call";
+            result.message = spec.node + ": no SkillInvocation";
             return result;
         }
         auto result = Cycle(spec, host, cancelled).run();

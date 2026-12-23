@@ -20,7 +20,7 @@ namespace exec
         const std::string AND = LAB + "execution/And/1/0";
         const std::string OR = LAB + "execution/Or/1/0";
         const std::string NOT = LAB + "execution/Not/1/0";
-        const std::string UUID_INPUT = LAB + "execution/Call/Uuid/1/0";
+        const std::string UUID_INPUT = LAB + "execution/SkillInvocation/Uuid/1/0";
         const std::string ASSIGN = LAB + "cd/exec-effects#assign";
         const std::string URN_UUID = "urn:uuid:";
 
@@ -299,7 +299,7 @@ namespace exec
                 {
                     const auto *variable = child(item, "Variable");
                     if (!variable)
-                        throw std::runtime_error("an Input of the Call has no Variable");
+                        throw std::runtime_error("an Input of the SkillInvocation has no Variable");
                     const auto name = lastKey(referenceOf(*variable));
                     if (planned.is_object() && planned.contains(name))
                     {
@@ -341,7 +341,7 @@ namespace exec
                     const auto *output = child(*success, "Output");
                     const auto *value = child(*success, "Value");
                     if (!output || !value)
-                        throw std::runtime_error("the Call's Success needs an Output and a Value");
+                        throw std::runtime_error("the SkillInvocation's Success needs an Output and a Value");
                     const auto name = lastKey(referenceOf(*output));
                     const auto found = outputs_.find(name);
                     if (found == outputs_.end() || *found != valueOnly(*value))
@@ -667,14 +667,14 @@ namespace exec
     json callInputs(const CallModel &model, const json &subjects, const json &planned)
     {
         if (model.call.is_null())
-            throw std::runtime_error("the capability has no Call");
+            throw std::runtime_error("the capability has no SkillInvocation");
         return Evaluation(model, subjects, json::object()).inputs(planned);
     }
 
     CallReply callReply(const CallModel &model, const json &outputs)
     {
         if (model.call.is_null())
-            throw std::runtime_error("the capability has no Call");
+            throw std::runtime_error("the capability has no SkillInvocation");
         return Evaluation(model, json::array(), outputs).reply();
     }
 

@@ -1,5 +1,5 @@
 // A capability resolved from its resource's AAS as the tree's Skill node needs it (plan D34, D40): aas-model's Filling
-// module (tests/fixtures/filling_module.json): the Call, the Operation it is realized by, outcomes, errors.
+// module (tests/fixtures/filling_module.json): the SkillInvocation, the Operation it is realized by, outcomes, errors.
 
 #include <gtest/gtest.h>
 
@@ -39,9 +39,9 @@ namespace
     json &callOf(json &all)
     {
         for (auto &c : relations(all)["value"])
-            if (c["idShort"] == "Call")
+            if (c["idShort"] == "SkillInvocation")
                 return c;
-        throw std::runtime_error("no Call");
+        throw std::runtime_error("no SkillInvocation");
     }
 }
 
@@ -56,15 +56,15 @@ TEST(Capability, ResolvesFillingFromTheModulesAas)
     EXPECT_EQ(resolved.subjects[0]["keys"][0]["value"], AAS);
 
     ASSERT_TRUE(resolved.call);
-    EXPECT_EQ(resolved.call->call["idShort"], "Call");
+    EXPECT_EQ(resolved.call->call["idShort"], "SkillInvocation");
     EXPECT_EQ(resolved.call->end["idShort"], "End");
     EXPECT_EQ(resolved.call->errors, resolved.errors);
     EXPECT_EQ(resolved.call_hash, exec::callHash(resolved.call->call));
     EXPECT_EQ(resolved.call_hash.size(), 64u);
-    // what the planner pins in the tree (pddl-planner's execution.skill.call_hash, the same dump of the Call)
+    // what the planner pins in the tree (pddl-planner's execution.skill.call_hash, the same dump of the SkillInvocation)
     EXPECT_EQ(resolved.call_hash, "96918cbfcc2a41045a2d135be1121ed6a7beb693b57b4e495ad7b73afb7e62a9");
 
-    // the Call evaluates as aas-model's test expects
+    // the SkillInvocation evaluates as aas-model's test expects
     const json rim = {{"https://smartproductionlab.aau.dk/semantics/RimHeight", 35.0}};
     const json subjects = json::array({{{"id", AAS}}, {{"id", "urn:uuid:1"}, {"state", rim}}, {{"id", "x"}, {"value", 2.0}},
                                        {{"id", "y"}, {"value", {{"min", 1.9}, {"max", 2.1}}}}, {{"id", "shuttle"}}});
@@ -129,8 +129,8 @@ TEST(Capability, RefusesWhatIsNotACapabilityTheTreeCanRun)
 
     auto all = loadFixture("filling_module.json");
     auto &c = relations(all)["value"];
-    c.erase(std::remove_if(c.begin(), c.end(), [](const json &e) { return e["idShort"] == "Call"; }), c.end());
-    EXPECT_THROW(exec::resolveCapability(source(all), filling()), std::runtime_error) << "no Call";
+    c.erase(std::remove_if(c.begin(), c.end(), [](const json &e) { return e["idShort"] == "SkillInvocation"; }), c.end());
+    EXPECT_THROW(exec::resolveCapability(source(all), filling()), std::runtime_error) << "no SkillInvocation";
 }
 
 TEST(Capability, ElementsReadAsTheirValues)

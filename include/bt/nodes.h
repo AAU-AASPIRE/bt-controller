@@ -31,7 +31,7 @@ namespace bt_nodes
         exec::CapabilityResolver *capabilities = nullptr;
         exec::Journal *journal = nullptr; // when given: calls recorded, writes settle the unit's calls (plan 4.9)
         std::string writer; // bt:<instance>
-        /// The graph of the current state (spec 13): where a subject's state is read for the Call.
+        /// The graph of the current state (spec 13): where a subject's state is read for the SkillInvocation.
         std::string state_graph = "https://smartproductionlab.aau.dk/state";
         /// When given: the nodes record the trace (D48) of the task whose TaskTrace the blackboard holds under
         /// TRACE_KEY; checks that are false read their evidence from the store.
@@ -143,10 +143,10 @@ namespace bt_nodes
 
     /// <Skill capability='[ModelReference keys]' subjects='[...]' call="<sha256>" outcome="{outcome}"
     ///        error="{error}"/>
-    /// Runs the capability (D34): its subjects bound, its Call's inputs, the Operation of the skill it is realized
-    /// by, the Call's reading of the answer (D40). Conditions and effects are the tree's own nodes around it. The capability, its Call and
+    /// Runs the capability (D34): its subjects bound, its SkillInvocation's inputs, the Operation of the skill it is realized
+    /// by, the SkillInvocation's reading of the answer (D40). Conditions and effects are the tree's own nodes around it. The capability, its SkillInvocation and
     /// Operation are read from the resource's AAS when the tree is built (prepare); `call`, when given, must
-    /// be the hash of the Call the planner checked (callHash). `subjects` lists the capability's Subjects in order, each
+    /// be the hash of the SkillInvocation the planner checked (callHash). `subjects` lists the capability's Subjects in order, each
     /// {"id": IRI} or {"key": blackboard key}, with "value" (a constant) or "element" (ModelReference keys, read once
     /// from the AAS) for what the subject is bound to. The call runs on a thread of its own; SUCCESS with the outcome
     /// on `outcome`, FAILURE otherwise, a skill's error on `error`. With `results="<prefix>"`, once the call was made,

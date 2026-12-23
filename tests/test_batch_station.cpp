@@ -1,5 +1,5 @@
 // Instances of a batch share a station through its process queue (plan D35, D37; phase 7: "two instances queue for
-// the module through Occupy"): real Skill nodes, aas-model's Calls for Occupying, Filling and Releasing,
+// the module through Occupy"): real Skill nodes, aas-model's SkillInvocations for Occupying, Filling and Releasing,
 // and a station of the test's that serves the unit at the head of its queue, as the simulated stations do.
 
 #include <gtest/gtest.h>
@@ -19,7 +19,7 @@ namespace
 {
     const std::string STATION = "https://smartproductionlab.aau.dk/aas/FillingModule";
 
-    /// aas-model's Call of a station command (resource_template, stations/dispensing_station.py): the unit's uuid is
+    /// aas-model's SkillInvocation of a station command (resource_template, stations/dispensing_station.py): the unit's uuid is
     /// sent as Uuid, and the command succeeded where State is SUCCESS.
     std::shared_ptr<const exec::CallModel> commandForUnit()
     {

@@ -12,7 +12,7 @@ namespace exec
     {
         const std::string LAB = "https://smartproductionlab.aau.dk/";
         const std::string ONE_OF = LAB + "execution/OneOf/1/0";
-        const std::string CALL = LAB + "execution/Call/1/0";
+        const std::string CALL = LAB + "execution/SkillInvocation/1/0";
         const std::string EFFECT_END = LAB + "execution/EffectSet/End/1/0";
         const std::string REALIZED_BY = "https://admin-shell.io/idta/CapabilityDescription/CapabilityRealizedBy/1/0";
 
@@ -228,7 +228,7 @@ namespace exec
                     throw std::runtime_error(out.container + " is realized by more than one skill");
                 realized_by = &c;
             }
-            if (semanticId(c) == CALL || c.value("idShort", "") == "Call")
+            if (semanticId(c) == CALL || c.value("idShort", "") == "SkillInvocation")
                 call = &c;
             if (c.value("idShort", "") == "Subjects")
                 for (const auto &subject : children(c))
@@ -242,7 +242,7 @@ namespace exec
         if (!realized_by)
             throw std::runtime_error(out.container + " is realized by no skill (RealizedBy)");
         if (!call)
-            throw std::runtime_error(out.container + " has no Call");
+            throw std::runtime_error(out.container + " has no SkillInvocation");
         auto model = std::make_shared<CallModel>();
         model->call = *call;
         out.call_hash = callHash(*call);
@@ -271,7 +271,7 @@ namespace exec
             }
         model->errors = out.errors;
 
-        // the AAS elements the operands reference, resolved once: the Call's must resolve, the End terms' may not
+        // the AAS elements the operands reference, resolved once: the SkillInvocation's must resolve, the End terms' may not
         std::vector<nlohmann::json> references;
         operandReferences(*call, references);
         for (const auto &keys : references)
@@ -282,7 +282,7 @@ namespace exec
             }
             catch (const std::exception &e)
             {
-                throw std::runtime_error(out.container + "'s Call references " + keysText(keys) + ": " + e.what());
+                throw std::runtime_error(out.container + "'s SkillInvocation references " + keysText(keys) + ": " + e.what());
             }
         }
         references.clear();

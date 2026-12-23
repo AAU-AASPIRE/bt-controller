@@ -721,7 +721,7 @@ namespace exec::compile
                     {"role", step.role}, {"bindings", join(binding_parts, ";")}, {"pre", pre}, {"start", start},
                     {"start_awaits", start_awaits}, {"invariant", invariant}, {"post", post},
                     {"capability", reference(capability.aas, capability.path).dump()}, {"subjects", skill_subjects.dump()},
-                    {"call", capability.has_call ? callHash(at(capability.aas, capability.path + "/CapabilityRelations/Call")) : ""},
+                    {"call", capability.has_call ? callHash(at(capability.aas, capability.path + "/CapabilityRelations/SkillInvocation")) : ""},
                     {"parameters", parameters.empty() ? "" : pyJson(parameters)}, {"results", results},
                     {"outcomes", endings.dump()}, {"planned", ""}};
                 if (const auto subject = claimed(step))

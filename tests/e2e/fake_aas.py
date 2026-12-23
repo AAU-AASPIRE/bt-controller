@@ -31,22 +31,22 @@ def sid(iri):
 
 
 def call(name):
-    """The Call (D40): the unit's uuid is sent as Uuid, and the command succeeded where State is SUCCESS."""
+    """The SkillInvocation (D40): the unit's uuid is sent as Uuid, and the command succeeded where State is SUCCESS."""
     subject = ref(("Submodel", CD), ("SubmodelElementCollection", "OfferedCapabilities"),
                   ("SubmodelElementCollection", name), ("SubmodelElementCollection", "CapabilityRelations"),
                   ("SubmodelElementList", "Subjects"), ("ReferenceElement", "1"))
     variable = ref(("Submodel", SKILLS), ("SubmodelElementCollection", COMMANDS[name]),
                    ("SubmodelElementCollection", "Start"), ("Operation", "Start"))
     operation_variable = lambda v: {**variable, "keys": variable["keys"] + [{"type": "Property", "value": v}]}
-    return {"idShort": "Call", "modelType": "SubmodelElementCollection", **sid(LAB + "execution/Call/1/0"), "value": [
+    return {"idShort": "SkillInvocation", "modelType": "SubmodelElementCollection", **sid(LAB + "execution/SkillInvocation/1/0"), "value": [
         {"idShort": "Inputs", "modelType": "SubmodelElementList", "orderRelevant": True,
-         "typeValueListElement": "SubmodelElementCollection", **sid(LAB + "execution/Call/Inputs/1/0"), "value": [
-             {"modelType": "SubmodelElementCollection", **sid(LAB + "execution/Call/Input/1/0"),
-              "supplementalSemanticIds": [ext(LAB + "execution/Call/Uuid/1/0")], "value": [
+         "typeValueListElement": "SubmodelElementCollection", **sid(LAB + "execution/SkillInvocation/Inputs/1/0"), "value": [
+             {"modelType": "SubmodelElementCollection", **sid(LAB + "execution/SkillInvocation/Input/1/0"),
+              "supplementalSemanticIds": [ext(LAB + "execution/SkillInvocation/Uuid/1/0")], "value": [
                   {"idShort": "Variable", "modelType": "ReferenceElement", "value": operation_variable("Uuid")},
                   {"idShort": "ValueReference", "modelType": "ReferenceElement",
                    **sid(LAB + "execution/Term/ValueReference/1/0"), "value": subject}]}]},
-        {"idShort": "Success", "modelType": "SubmodelElementCollection", **sid(LAB + "execution/Call/Success/1/0"), "value": [
+        {"idShort": "Success", "modelType": "SubmodelElementCollection", **sid(LAB + "execution/SkillInvocation/Success/1/0"), "value": [
             {"idShort": "Output", "modelType": "ReferenceElement", "value": operation_variable("State")},
             {"idShort": "Value", "modelType": "Property", "valueType": "xs:string", "value": "SUCCESS"}]}]}
 
@@ -55,7 +55,7 @@ COMMANDS = {"Occupying": "Occupy", "Filling": "Dispense", "Releasing": "Release"
 
 
 def call_hash(name):
-    """What the controller hashes: sha256 of the Call's JSON, compact, keys sorted."""
+    """What the controller hashes: sha256 of the SkillInvocation's JSON, compact, keys sorted."""
     text = json.dumps(call(name), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
     return hashlib.sha256(text.encode()).hexdigest()
 

@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-/// What a capability the tree runs needs from its resource's AAS (plan D34, D40): the Call, the Operation of the
+/// What a capability the tree runs needs from its resource's AAS (plan D34, D40): the SkillInvocation, the Operation of the
 /// skill it is realized by, the outcomes of its OneOf, the errors of the skill, and its Subjects. Read from the AAS
 /// once when the tree is built, so the Process AAS holds only the tree.
 namespace exec
@@ -21,15 +21,15 @@ namespace exec
     struct ResolvedCapability
     {
         std::string container;                         // its idShort path, for messages
-        std::string call_hash;                         // sha256 of the Call element's JSON (callHash)
-        std::shared_ptr<const CallModel> call;         // the Call, the End terms, the elements they reference, the errors
+        std::string call_hash;                         // sha256 of the SkillInvocation element's JSON (callHash)
+        std::shared_ptr<const CallModel> call;         // the SkillInvocation, the End terms, the elements they reference, the errors
         OperationRef operation;
         std::set<std::string> outcomes;                // empty: its End effects hold no OneOf
         std::map<long long, std::string> errors;       // the skill's SkillErrors: code -> idShort
         std::vector<nlohmann::json> subjects;          // its Subjects' references, in order
     };
 
-    /// The hash the planner writes into the tree for a Call it checked: sha256 of the Call element's JSON dump.
+    /// The hash the planner writes into the tree for a SkillInvocation it checked: sha256 of the SkillInvocation element's JSON dump.
     std::string callHash(const nlohmann::json &call);
 
     /// A submodel by its id.

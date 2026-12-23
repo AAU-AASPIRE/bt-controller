@@ -50,7 +50,7 @@ namespace
         }
     };
 
-    /// The Call of the capability as the module's AAS holds it: the unit's IRI, the volume the third subject is bound to, a
+    /// The SkillInvocation of the capability as the module's AAS holds it: the unit's IRI, the volume the third subject is bound to, a
     /// state variable of the station; the weight answered classifies the fill (assigned to the unit, decided by its Conditions).
     std::shared_ptr<const exec::CallModel> fillCall()
     {

@@ -32,10 +32,10 @@ namespace exec::reading
         const std::string RATE = EXECUTION + "Effect/Rate/1/0";
         const std::string OUTCOME = EXECUTION + "OneOf/Outcome/1/0";
         const std::string OUTCOME_CONDITION = EXECUTION + "OneOf/Outcome/Condition/1/0";
-        const std::string CALL = EXECUTION + "Call/1/0";
+        const std::string CALL = EXECUTION + "SkillInvocation/1/0";
         const std::string DURATION = EXECUTION + "Duration/1/0";
-        const std::string CALL_INPUTS = EXECUTION + "Call/Inputs/1/0";
-        const std::string CALL_VARIABLE = EXECUTION + "Call/Input/Variable/1/0";
+        const std::string CALL_INPUTS = EXECUTION + "SkillInvocation/Inputs/1/0";
+        const std::string CALL_VARIABLE = EXECUTION + "SkillInvocation/Input/Variable/1/0";
         const std::string BASE = "https://smartproductionlab.aau.dk/";
         const std::string KNOWLEDGE = BASE + "variables/Knowledge/1/0";
         const std::string STATE_VARIABLE = BASE + "state/StateVariable/1/0";

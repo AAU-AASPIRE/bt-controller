@@ -55,7 +55,7 @@ namespace exec::reading
             Literal,   // type: number, boolean, iri or string; value: a double, bool or string
             Subject,   // index: the capability's subject
             Element,   // identity: what the store calls it (an AAS's id, or <submodel id>#<path>)
-            Parameter, // target: the Operation's variable as a Call input names it; output: an output variable
+            Parameter, // target: the Operation's variable as a SkillInvocation input names it; output: an output variable
             Fluent,    // property, index (-1: unresolved)
             Formula,
         };

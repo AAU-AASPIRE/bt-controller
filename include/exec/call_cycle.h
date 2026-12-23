@@ -32,7 +32,7 @@ namespace exec
         std::string name;          // its pre-bound variable in the queries and updates: `$name`
         state::Term id;            // the bound IRI
         nlohmann::json value;      // null when the subject is bound to no element
-        std::string state_query;   // SELECT ?property ?value; empty: the subject has no state for the Call
+        std::string state_query;   // SELECT ?property ?value; empty: the subject has no state for the SkillInvocation
     };
 
     /// The effects of one phase: one SPARQL update for the asserted variables (empty: none), and for each effect on
@@ -56,7 +56,7 @@ namespace exec
         std::vector<SubjectSpec> subjects;
         std::string pre;                                  // ASK of the Pre conditions; empty: none
         EffectPhase start;
-        std::shared_ptr<const CallModel> call;            // its Call (D40): what to send, how to read the answer
+        std::shared_ptr<const CallModel> call;            // its SkillInvocation (D40): what to send, how to read the answer
         nlohmann::json parameters = nlohmann::json::object(); // inputs the plan gives (by idShort), sent as given
         OperationRef operation;
         std::map<std::string, EffectPhase> outcomes;      // End effects by Outcome idShort; "" without a OneOf
@@ -69,11 +69,11 @@ namespace exec
     {
         Succeeded,          // the outcome's End effects applied, observed ones seen, Post holds
         PreconditionFailed, // Pre did not hold: nothing was written or called
-        SkillFailed,        // the Call read the answer as a failure, naming an error of the skill or none
+        SkillFailed,        // the SkillInvocation read the answer as a failure, naming an error of the skill or none
         TimedOut,           // an observed or derived effect did not show in time
         PostconditionFailed,
         Cancelled,          // halted before the call was sent
-        Failed,             // the host failed: the store, the Call's evaluation, the call, or an outcome the capability does not declare
+        Failed,             // the host failed: the store, the SkillInvocation's evaluation, the call, or an outcome the capability does not declare
     };
 
     const char *toString(CallStatus status);
@@ -87,7 +87,7 @@ namespace exec
         bool invoked = false;          // the call was sent (the device may have acted)
         bool answered = false;         // its answer is in the journal (recorded before its End effects, which settle it)
         std::string invocation;        // the call's IRI ($invocation)
-        nlohmann::json inputs;         // what the Call sent
+        nlohmann::json inputs;         // what the SkillInvocation sent
         nlohmann::json outputs;        // what the Operation answered
         nlohmann::json subjects;       // the subjects' ids and state as read for the call (a Duration's Arguments among them)
         std::vector<std::string> steps; // what was done, in order, for the log (and the journal, phase 8)
@@ -108,7 +108,7 @@ namespace exec
         std::function<nlohmann::json(const state::Bindings &)> evidence;
     };
 
-    /// Run one call to its end: Pre, Start effects, the subjects' state, the Call's inputs, invoke, the Call's reading of
+    /// Run one call to its end: Pre, Start effects, the subjects' state, the SkillInvocation's inputs, invoke, the SkillInvocation's reading of
     /// the answer, the End effects of the outcome its Condition selects (or none on a failure), awaiting the observed ones, Post. Blocks.
     /// `cancelled` is read before the call is sent; once it has been, the cycle goes on to write what the device
     /// did (its reading and the End effects) and then stops.

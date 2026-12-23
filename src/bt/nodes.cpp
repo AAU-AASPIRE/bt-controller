@@ -492,7 +492,7 @@ namespace bt_nodes
             throw BT::RuntimeError(name() + ": " + e.what());
         }
         if (auto hash = getInput<std::string>("call"); hash && !hash.value().empty() && hash.value() != resolved->call_hash)
-            throw BT::RuntimeError(name() + ": the Call of " + resolved->container +
+            throw BT::RuntimeError(name() + ": the SkillInvocation of " + resolved->container +
                                    " is not the one the plan was made with (" + resolved->call_hash + ")");
 
         const auto list = nlohmann::json::parse(required(*this, "subjects"), nullptr, false);
