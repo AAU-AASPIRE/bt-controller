@@ -253,19 +253,16 @@ namespace exec::scheduling
     {
         const auto assumed = assumedOutcomes(graph, known);
         const std::map<std::string, std::string> outcome_of(assumed.begin(), assumed.end());
-        std::set<std::string> start;
-        const auto before = graph.before();
-        for (const auto &[path, _] : graph.processes)
-            if (auto it = before.find(path); it == before.end() || it->second.empty())
-                start.insert(path);
-        return reached(graph, start, [&](const graph::Edge &edge)
-                       {
-                           if (edge.condition)
-                               return false;
-                           if (!edge.outcome)
-                               return true;
-                           auto it = outcome_of.find(edge.first);
-                           return it != outcome_of.end() && it->second == *edge.outcome; });
+        std::set<std::string> found;
+        for (const auto &[path, runs] : graph.runs([&](const graph::Edge &edge)
+                                                   {
+                                                       if (!edge.outcome)
+                                                           return false; // a Guard's condition: not foreseen
+                                                       auto it = outcome_of.find(edge.first);
+                                                       return it != outcome_of.end() && it->second == *edge.outcome; }))
+            if (runs)
+                found.insert(path);
+        return found;
     }
 
     schedule::Problem problem(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,

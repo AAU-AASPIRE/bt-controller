@@ -40,8 +40,8 @@ namespace exec::scheduling
     using Outcomes = std::map<std::string, std::string>;
     std::vector<std::pair<std::string, std::string>> assumedOutcomes(const graph::Graph &graph, const Outcomes &known = {});
 
-    /// The leaves on the assumed path: reached from the leaves no edge leads to, through unguarded edges and edges
-    /// guarded by the assumed outcome.
+    /// The leaves on the assumed path: those that run (section 17.2 (3), each by its Join) where every guarded leaf ends with
+    /// its assumed outcome.
     std::set<std::string> assumedLeaves(const graph::Graph &graph, const Outcomes &known = {});
 
     /// The problem: one process (the graph on its assumed path; each leaf on its role, its duration its capability's

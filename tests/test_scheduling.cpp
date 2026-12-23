@@ -89,6 +89,26 @@ TEST(Scheduling, AssumesTheOutcomeWhoseBranchRejectsNothing)
         EXPECT_NE(f.graph.processes.at(path).capability, exec::scheduling::REJECTING) << path;
 }
 
+TEST(Scheduling, AfterOneFailedInspectionOfTwoOnlyTheRejectionIsPlanned)
+{
+    exec::graph::Graph graph;
+    for (const auto &[name, capability, join] : {std::tuple{"Top", "Inspection", ""}, {"Side", "Inspection", ""},
+                                                 {"Unload", "Unloading", "All"}, {"Reject", "Rejecting", "Any"}, {"Release", "Releasing", ""}})
+        graph.processes[name] = {name, name, LAB + capability, std::nullopt, std::nullopt,
+                                 *join ? std::optional<std::string>(join) : std::nullopt};
+    for (const std::string first : {"Top", "Side"})
+    {
+        graph.edges.push_back({first + "_Unload", first, "Unload", LAB + "Passed", std::nullopt});
+        graph.edges.push_back({first + "_Reject", first, "Reject", LAB + "Failed", std::nullopt});
+    }
+    graph.edges.push_back({"Unload_Release", "Unload", "Release", std::nullopt, std::nullopt});
+    graph.edges.push_back({"Reject_Release", "Reject", "Release", std::nullopt, std::nullopt});
+    using Leaves = std::set<std::string>;
+    EXPECT_EQ(exec::scheduling::assumedLeaves(graph), (Leaves{"Release", "Side", "Top", "Unload"}));
+    EXPECT_EQ(exec::scheduling::assumedLeaves(graph, {{"Side", LAB + "Failed"}}), (Leaves{"Reject", "Release", "Side", "Top"}))
+        << "the unloading station is not booked for a unit it will not get";
+}
+
 TEST(Scheduling, EveryShuttleMayFillTheShuttleRole)
 {
     const auto &f = fixture();
