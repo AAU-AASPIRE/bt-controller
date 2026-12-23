@@ -77,9 +77,11 @@ namespace exec::compile
     /// reason where it cannot (a finding of the graph, a role no instance fills, a term not compiled).
     /// `assigned`: the instance the schedule gives a role (one unit's, step 8); a role it does not name is grounded as
     /// before, to the eligible instance named after it, else the first. Refused where an assigned instance cannot fill
-    /// its role.
+    /// its role. `among`: of each role, the instances it may be grounded to (an order's Eligibility, plan D76); a role it
+    /// does not name, any.
     Compiled compile(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
-                     const std::string &product, const std::map<std::string, std::string> &assigned = {});
+                     const std::string &product, const std::map<std::string, std::string> &assigned = {},
+                     const std::map<std::string, std::vector<std::string>> &among = {});
 
     /// The tree "Release" that releases what a failed unit's task still holds (spec 17.4, plan D62), built when the unit
     /// fails: for each resource of `held` (what the store shows OccupiedBy the task), the Releasing its graph planned for
@@ -104,4 +106,17 @@ namespace exec::compile
     /// capability its leaves require. What the scheduler chooses among (step 8).
     std::map<std::string, std::vector<std::string>> eligibleInstances(const graph::Graph &graph, const reading::Environment &line,
                                                                       const reading::Reading &reading);
+
+    /// The instances an order says may fill each role (its AAS's Eligibility submodel, plan D76: what the order manager's
+    /// matcher found against the product's requirements); throws where the submodel does not have that form.
+    std::map<std::string, std::vector<std::string>> declaredInstances(const nlohmann::json &eligibility);
+
+    /// `able` (eligibleInstances) as `declared` has it: of each role, the declared instances the line has, of the role's
+    /// type and offering what its leaves require. The declared may be of another behaviour than the role's name says: which
+    /// instances are interchangeable is the order manager's to tell. Throws where a role of `graph` is not declared.
+    std::map<std::string, std::vector<std::string>> eligibleInstances(
+        const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
+        const std::map<std::string, std::vector<std::string>> &declared);
+
+    const std::string ELIGIBILITY = "https://smartproductionlab.aau.dk/submodels/Eligibility/1/0";
 }

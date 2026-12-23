@@ -61,6 +61,8 @@ public:
         exec::reading::Environment line;
         exec::reading::Reading reading;
         std::string product;
+        /// The instances the order says may fill each role (its Eligibility, plan D76); none where it does not say.
+        std::optional<std::map<std::string, std::vector<std::string>>> declared;
     };
     BehaviorTreeController(int argc, char *argv[]);
     ~BehaviorTreeController();
@@ -125,6 +127,9 @@ private:
     void recordSchedule();
     /// Where the order declares its trace goes (its Variables/Log, spec 17.10); empty without an order or a declaration.
     std::map<std::string, trace::Series> orderSeries(const std::string &order_aas_id);
+    /// The instances the order's AAS says may fill each role (its Eligibility, plan D76); none where it has none (a task's
+    /// Process AAS, an order of before). Throws where it cannot be read: which instances may run it is then not known.
+    std::optional<std::map<std::string, std::vector<std::string>>> orderInstances(const std::string &order_aas_id);
     std::map<std::string, std::string> unit_xml_;  // task -> its tree, compiled with its instances by the schedule
     /// The batch's schedule: its tasks named, the scheduler's problem solved, each task's tree compiled with the
     /// instances it assigns and `options` given the tasks and the schedule's N. False, and nothing changed, where there
@@ -216,7 +221,7 @@ private:
 
     // ── BT initialization pipeline helpers ──────────────────────
     bool setupEquipmentAndNodes(const std::string &process_id);
-    bool createBehaviorTree(const std::string &process_id);
+    bool createBehaviorTree(const std::string &process_id, const std::string &order_aas_id);
     BT::Tree makeInstance(BT::Blackboard::Ptr blackboard);
 
     // Methods for node registration

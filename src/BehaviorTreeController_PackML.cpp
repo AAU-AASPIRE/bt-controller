@@ -171,7 +171,7 @@ void BehaviorTreeController::Starting()
     }
     stop_command_ = reset_command_ = abort_command_ = false;
     if (pid.empty() || options.quantity == 0 || !setupEquipmentAndNodes(pid) ||
-        !createBehaviorTree(pid))
+        !createBehaviorTree(pid, batch_id))
     {
         Aborting();
         return;
@@ -302,7 +302,8 @@ void BehaviorTreeController::Starting()
         if (schedule_)
             if (auto it = schedule_->assignments.find(unit.task); it != schedule_->assignments.end())
                 assigned = it->second;
-        const auto compiled = exec::compile::compile(process.graph, process.line, process.reading, process.product, assigned);
+        const auto compiled = exec::compile::compile(process.graph, process.line, process.reading, process.product, assigned,
+                                                     process.declared.value_or(std::map<std::string, std::vector<std::string>>{}));
         const auto takeout = exec::compile::takeouts(process.line, process.reading, holding);
         const auto xml = exec::compile::releases(compiled, process.graph, held, 6, 5000, takeout);
         if (xml.empty())

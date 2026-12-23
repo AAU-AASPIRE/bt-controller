@@ -1217,8 +1217,11 @@ namespace exec::compile
                element("Sequence", {{"name", "After the failure"}}, "    ", body) + "  </BehaviorTree>\n</root>\n";
     }
 
-    std::map<std::string, std::vector<std::string>> eligibleInstances(const graph::Graph &graph, const reading::Environment &line,
-                                                                      const reading::Reading &reading)
+    namespace
+    {
+    /// Each role -> the line's instances of its type (or its Only) that offer every capability its leaves require.
+    std::map<std::string, std::vector<std::string>> ableInstances(const graph::Graph &graph, const reading::Environment &line,
+                                                                  const reading::Reading &reading)
     {
         std::map<std::string, std::vector<std::string>> found;
         std::vector<std::string> shells;
@@ -1251,9 +1254,21 @@ namespace exec::compile
                 if (offering)
                     eligible.push_back(aas);
             }
+        }
+        return found;
+    }
+
+    }
+
+    std::map<std::string, std::vector<std::string>> eligibleInstances(const graph::Graph &graph, const reading::Environment &line,
+                                                                      const reading::Reading &reading)
+    {
+        auto found = ableInstances(graph, line, reading);
+        for (auto &[name, eligible] : found)
+        {
             // A role named after an instance (the exporter names it after the one it planned on) is filled by that
             // instance or one interchangeable with it: of its type, offering the same capabilities, at least one
-            // (modorder's `representatives`, D58). The nests share a type but offer nothing: each keeps its own.
+            // (D58; where an order's Eligibility says which may, D76, the overload below). The nests share a type but offer nothing: each keeps its own.
             const auto named = std::find_if(eligible.begin(), eligible.end(), [&](const std::string &aas)
                                             { return roleName(*line.shell(aas)) == name; });
             if (named != eligible.end())
@@ -1274,6 +1289,46 @@ namespace exec::compile
                         kept.push_back(aas);
                 eligible = std::move(kept);
             }
+        }
+        return found;
+    }
+
+    std::map<std::string, std::vector<std::string>> eligibleInstances(
+        const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
+        const std::map<std::string, std::vector<std::string>> &declared)
+    {
+        auto found = ableInstances(graph, line, reading);
+        for (auto &[name, able] : found)
+        {
+            const auto given = declared.find(name);
+            if (given == declared.end())
+                throw Refused("the order's Eligibility says of no instance that it may fill the role " + name);
+            std::vector<std::string> kept;
+            for (const auto &aas : able)
+                if (std::find(given->second.begin(), given->second.end(), aas) != given->second.end())
+                    kept.push_back(aas);
+            able = std::move(kept);
+        }
+        return found;
+    }
+
+    std::map<std::string, std::vector<std::string>> declaredInstances(const nlohmann::json &eligibility)
+    {
+        const auto named = [](const nlohmann::json &elements, const std::string &name) -> const nlohmann::json &
+        {
+            for (const auto &e : elements)
+                if (e.value("idShort", "") == name)
+                    return e;
+            throw Refused("the order's Eligibility has no " + name);
+        };
+        std::map<std::string, std::vector<std::string>> found;
+        const auto submodel = eligibility.value("submodelElements", nlohmann::json::array()); // kept: `named` refers into it
+        for (const auto &item : named(submodel, "Roles").value("value", nlohmann::json::array()))
+        {
+            const auto &elements = item.at("value");
+            auto &instances = found[named(elements, "Role").at("value").get<std::string>()];
+            for (const auto &reference : named(elements, "Instances").value("value", nlohmann::json::array()))
+                instances.push_back(firstKey(reference.at("value")));
         }
         return found;
     }
@@ -1305,7 +1360,8 @@ namespace exec::compile
     }
 
     Compiled compile(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
-                     const std::string &product, const std::map<std::string, std::string> &assigned)
+                     const std::string &product, const std::map<std::string, std::string> &assigned,
+                     const std::map<std::string, std::vector<std::string>> &among)
     {
         if (!graph.findings.empty())
             throw Refused(graph.aas + "'s graph breaks its rules: " + join(graph.findings, ", "));
@@ -1343,6 +1399,9 @@ namespace exec::compile
                 for (const auto &[_, p] : graph.processes)
                     if (p.binding && p.binding->role == name && offers(aas, p.capability).empty())
                         offering = false;
+                if (const auto given = among.find(name); given != among.end() &&
+                    std::find(given->second.begin(), given->second.end(), aas) == given->second.end())
+                    offering = false;
                 if (!offering)
                     continue;
                 bool taken = false;

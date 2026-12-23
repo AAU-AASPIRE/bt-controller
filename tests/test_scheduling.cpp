@@ -366,6 +366,48 @@ namespace
     }
 }
 
+// An order's Eligibility (plan D76) says which instances may fill each role: only those, and every role said.
+TEST(Scheduling, AnOrderSaysWhichInstancesMayFillARole)
+{
+    const auto &f = fixture();
+    const auto able = exec::compile::eligibleInstances(f.graph, f.line, f.reading);
+    const auto shuttles = std::find_if(able.begin(), able.end(), [](const auto &r) { return r.second.size() > 1; });
+    ASSERT_NE(shuttles, able.end());
+
+    auto roles = nlohmann::json::array();
+    for (const auto &[role, instances] : able)
+    {
+        auto listed = nlohmann::json::array();
+        for (const auto &instance : instances)
+            if (role != shuttles->first || instance != instances.front())
+                listed.push_back({{"modelType", "ReferenceElement"},
+                                  {"value", {{"type", "ModelReference"},
+                                             {"keys", nlohmann::json::array({{{"type", "AssetAdministrationShell"}, {"value", instance}}})}}}});
+        roles.push_back({{"modelType", "SubmodelElementCollection"},
+                         {"value", {{{"idShort", "Role"}, {"value", role}}, {{"idShort", "Instances"}, {"value", listed}}}}});
+    }
+    const nlohmann::json submodel = {{"idShort", "Eligibility"},
+                                     {"submodelElements", {{{"idShort", "Steps"}, {"value", nlohmann::json::array()}},
+                                                           {{"idShort", "Roles"}, {"value", roles}}}}};
+    auto declared = exec::compile::declaredInstances(submodel);
+    const auto eligible = exec::compile::eligibleInstances(f.graph, f.line, f.reading, declared);
+    for (const auto &[role, instances] : able)
+        if (role == shuttles->first)
+            EXPECT_EQ(eligible.at(role), std::vector<std::string>(instances.begin() + 1, instances.end()));
+        else
+            EXPECT_EQ(eligible.at(role), instances);
+
+    // The tree compiled without a schedule keeps to them too.
+    EXPECT_EQ(exec::compile::compile(f.graph, f.line, f.reading, f.info.product, {}, declared).roles.at(shuttles->first),
+              shuttles->second.at(1));
+
+    declared.at(shuttles->first) = {"https://smartproductionlab.aau.dk/aas/NotOnTheLine"};
+    EXPECT_TRUE(exec::compile::eligibleInstances(f.graph, f.line, f.reading, declared).at(shuttles->first).empty());
+    declared.erase(shuttles->first);
+    EXPECT_THROW(exec::compile::eligibleInstances(f.graph, f.line, f.reading, declared), exec::compile::Refused);
+    EXPECT_THROW(exec::compile::declaredInstances({{"submodelElements", nlohmann::json::array()}}), exec::compile::Refused);
+}
+
 TEST(Scheduling, LearnedDurationsReplaceTheAuthoredWhereEnoughRunsStandBehindThemAndTheFormulaIsStillTheirs)
 {
     const auto &f = fixture();

@@ -56,6 +56,7 @@ namespace
     /// The unit's tree compiled from the Process AAS's graph (plan 4.14 step 7) on its line's AASs, the properties the
     /// store's vocabulary derives read from it; "" where the Process AAS has no ProcessStructure (a tree in its Policy).
     std::string compiledTree(AASClient &aas, state::StateStore *store, const std::string &pid,
+                             std::optional<std::map<std::string, std::vector<std::string>>> declared,
                              std::shared_ptr<BehaviorTreeController::CompiledProcess> &kept)
     {
         const auto shell = aas.fetchShell(pid);
@@ -84,9 +85,20 @@ namespace
                 if (auto p = row.find("p"); p != row.end())
                     derived.insert(p->second.value);
         auto reading = exec::reading::read(line, derived);
-        const auto compiled = exec::compile::compile(graph, line, reading, info.product);
+        if (declared) // checked now: a role the order says nothing of, or no instance for, stops it before any unit
+            for (const auto &[role, instances] : exec::compile::eligibleInstances(graph, line, reading, *declared))
+            {
+                if (instances.empty())
+                    throw std::runtime_error("no instance the order names may fill the role " + role);
+                std::cerr << "  " << role << " may be filled by";
+                for (const auto &instance : instances)
+                    std::cerr << " " << instance.substr(instance.rfind('/') + 1);
+                std::cerr << std::endl;
+            }
+        const auto compiled = exec::compile::compile(graph, line, reading, info.product, {},
+                                                     declared.value_or(std::map<std::string, std::vector<std::string>>{}));
         kept = std::make_shared<BehaviorTreeController::CompiledProcess>(
-            BehaviorTreeController::CompiledProcess{graph, line, std::move(reading), info.product});
+            BehaviorTreeController::CompiledProcess{graph, line, std::move(reading), info.product, std::move(declared)});
         std::cerr << pid << ": compiled " << compiled.leaves.size() << " leaves of its graph on " << info.line << ":";
         for (const auto &[role, instance] : compiled.roles)
             std::cerr << " " << role << "=" << instance;
@@ -101,7 +113,9 @@ std::map<std::string, std::vector<std::string>> BehaviorTreeController::instance
 {
     no_instance_.clear();
     const auto &process = *compiled_process_;
-    auto eligible = exec::compile::eligibleInstances(process.graph, process.line, process.reading);
+    auto eligible = process.declared
+                        ? exec::compile::eligibleInstances(process.graph, process.line, process.reading, *process.declared)
+                        : exec::compile::eligibleInstances(process.graph, process.line, process.reading);
     // Production only on what is in Production, serves no task and carries no unit (D64 (2), (7)): a resource the
     // store shows in another mode (a failed task took it out to Maintenance), still occupied (by a task that ended)
     // or with a unit on it (a restart forgot the claim, not the unit) is left out. Not for a task's graph (D64 (4)):
@@ -283,7 +297,26 @@ std::map<std::string, trace::Series> BehaviorTreeController::orderSeries(const s
     return {};
 }
 
-bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
+std::optional<std::map<std::string, std::vector<std::string>>> BehaviorTreeController::orderInstances(const std::string &order_aas_id)
+{
+    if (order_aas_id.empty() || !aas_client_)
+        return std::nullopt;
+    const auto shell = aas_client_->fetchShell(order_aas_id);
+    for (const auto &ref : shell.value("submodels", nlohmann::json::array()))
+        if (const auto &keys = ref.value("keys", nlohmann::json::array()); !keys.empty())
+        {
+            const auto id = keys.back().value("value", "");
+            const std::string name = "/Eligibility";
+            if (id.size() < name.size() || id.compare(id.size() - name.size(), name.size(), name) != 0)
+                continue;
+            const auto submodel = aas_client_->fetchSubmodel(id);
+            if (exec::reading::semanticId(submodel) == exec::compile::ELIGIBILITY)
+                return exec::compile::declaredInstances(submodel);
+        }
+    return std::nullopt;
+}
+
+bool BehaviorTreeController::createBehaviorTree(const std::string &pid, const std::string &order_aas_id)
 {
     try
     {
@@ -293,7 +326,7 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid)
         schedule_.reset();
         pending_solve_.reset();
         unit_xml_.clear();
-        tree_xml_ = compiledTree(*aas_client_, state_store_.get(), pid, compiled_process_);
+        tree_xml_ = compiledTree(*aas_client_, state_store_.get(), pid, orderInstances(order_aas_id), compiled_process_);
         if (tree_xml_.empty())
             tree_xml_ = aas_client_->fetchBehaviourTree(pid);
         // One tree built and checked now, so a tree that does not fit stops before any unit is admitted.
