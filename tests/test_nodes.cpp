@@ -689,7 +689,7 @@ TEST_F(Fixture, TheLabsCompiledGraphIsATreeTheControllerBuilds)
     const auto p = exec::reading::Environment::fromEnvironments(process), l = exec::reading::Environment::fromEnvironments(line);
     exec::graph::Graph graph;
     for (const auto &sm : p.submodels())
-        if (sm.value("idShort", "") == "ProcessStructure")
+        if (sm.value("idShort", "") == "ProcessStructures")
             graph = exec::graph::readGraph(sm, p.shells()[0]["id"]);
     const std::string lab = "https://smartproductionlab.aau.dk/semantics/";
     const auto compiled = exec::compile::compile(graph, l, exec::reading::read(l, {lab + "Free", lab + "Location"}),

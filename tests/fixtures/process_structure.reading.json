@@ -3,373 +3,373 @@
  "edges": [
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Capping",
+   "first": "ProcessStructures/Main/Processes/Capping",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Capping_MoveToPosition_8",
-   "second": "ProcessStructure/Processes/MoveToPosition_8"
+   "path": "ProcessStructures/Main/Precedes/Capping_MoveToPosition_8",
+   "second": "ProcessStructures/Main/Processes/MoveToPosition_8"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Capping",
+   "first": "ProcessStructures/Main/Processes/Capping",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Capping_Releasing_CappingModule",
-   "second": "ProcessStructure/Processes/Releasing_CappingModule"
+   "path": "ProcessStructures/Main/Precedes/Capping_Releasing_CappingModule",
+   "second": "ProcessStructures/Main/Processes/Releasing_CappingModule"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Filling",
+   "first": "ProcessStructures/Main/Processes/Filling",
    "outcome": "https://smartproductionlab.aau.dk/semantics/OutOfTolerance",
-   "path": "ProcessStructure/Precedes/Filling_MoveToPosition_10",
-   "second": "ProcessStructure/Processes/MoveToPosition_10"
+   "path": "ProcessStructures/Main/Precedes/Filling_MoveToPosition_10",
+   "second": "ProcessStructures/Main/Processes/MoveToPosition_10"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Filling",
+   "first": "ProcessStructures/Main/Processes/Filling",
    "outcome": "https://smartproductionlab.aau.dk/semantics/InTolerance",
-   "path": "ProcessStructure/Precedes/Filling_MoveToPosition_4",
-   "second": "ProcessStructure/Processes/MoveToPosition_4"
+   "path": "ProcessStructures/Main/Precedes/Filling_MoveToPosition_4",
+   "second": "ProcessStructures/Main/Processes/MoveToPosition_4"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Filling",
+   "first": "ProcessStructures/Main/Processes/Filling",
    "outcome": "https://smartproductionlab.aau.dk/semantics/InTolerance",
-   "path": "ProcessStructure/Precedes/Filling_Occupying_CappingModule",
-   "second": "ProcessStructure/Processes/Occupying_CappingModule"
+   "path": "ProcessStructures/Main/Precedes/Filling_Occupying_CappingModule",
+   "second": "ProcessStructures/Main/Processes/Occupying_CappingModule"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Filling",
+   "first": "ProcessStructures/Main/Processes/Filling",
    "outcome": "https://smartproductionlab.aau.dk/semantics/InTolerance",
-   "path": "ProcessStructure/Precedes/Filling_Occupying_InspectionModule",
-   "second": "ProcessStructure/Processes/Occupying_InspectionModule"
+   "path": "ProcessStructures/Main/Precedes/Filling_Occupying_InspectionModule",
+   "second": "ProcessStructures/Main/Processes/Occupying_InspectionModule"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Filling",
+   "first": "ProcessStructures/Main/Processes/Filling",
    "outcome": "https://smartproductionlab.aau.dk/semantics/InTolerance",
-   "path": "ProcessStructure/Precedes/Filling_Occupying_StopperingModule",
-   "second": "ProcessStructure/Processes/Occupying_StopperingModule"
+   "path": "ProcessStructures/Main/Precedes/Filling_Occupying_StopperingModule",
+   "second": "ProcessStructures/Main/Processes/Occupying_StopperingModule"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Filling",
+   "first": "ProcessStructures/Main/Processes/Filling",
    "outcome": "https://smartproductionlab.aau.dk/semantics/InTolerance",
-   "path": "ProcessStructure/Precedes/Filling_Releasing_FillingModule",
-   "second": "ProcessStructure/Processes/Releasing_FillingModule"
+   "path": "ProcessStructures/Main/Precedes/Filling_Releasing_FillingModule",
+   "second": "ProcessStructures/Main/Processes/Releasing_FillingModule"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Filling",
+   "first": "ProcessStructures/Main/Processes/Filling",
    "outcome": "https://smartproductionlab.aau.dk/semantics/OutOfTolerance",
-   "path": "ProcessStructure/Precedes/Filling_Releasing_FillingModule_2",
-   "second": "ProcessStructure/Processes/Releasing_FillingModule_2"
+   "path": "ProcessStructures/Main/Precedes/Filling_Releasing_FillingModule_2",
+   "second": "ProcessStructures/Main/Processes/Releasing_FillingModule_2"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Inspection",
+   "first": "ProcessStructures/Main/Processes/Inspection",
    "outcome": "https://smartproductionlab.aau.dk/semantics/Failed",
-   "path": "ProcessStructure/Precedes/Inspection_MoveToPosition_11",
-   "second": "ProcessStructure/Processes/MoveToPosition_11"
+   "path": "ProcessStructures/Main/Precedes/Inspection_MoveToPosition_11",
+   "second": "ProcessStructures/Main/Processes/MoveToPosition_11"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Inspection",
+   "first": "ProcessStructures/Main/Processes/Inspection",
    "outcome": "https://smartproductionlab.aau.dk/semantics/Passed",
-   "path": "ProcessStructure/Precedes/Inspection_MoveToPosition_12",
-   "second": "ProcessStructure/Processes/MoveToPosition_12"
+   "path": "ProcessStructures/Main/Precedes/Inspection_MoveToPosition_12",
+   "second": "ProcessStructures/Main/Processes/MoveToPosition_12"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Inspection",
+   "first": "ProcessStructures/Main/Processes/Inspection",
    "outcome": "https://smartproductionlab.aau.dk/semantics/Failed",
-   "path": "ProcessStructure/Precedes/Inspection_Releasing_InspectionModule",
-   "second": "ProcessStructure/Processes/Releasing_InspectionModule"
+   "path": "ProcessStructures/Main/Precedes/Inspection_Releasing_InspectionModule",
+   "second": "ProcessStructures/Main/Processes/Releasing_InspectionModule"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Inspection",
+   "first": "ProcessStructures/Main/Processes/Inspection",
    "outcome": "https://smartproductionlab.aau.dk/semantics/Passed",
-   "path": "ProcessStructure/Precedes/Inspection_Releasing_InspectionModule_2",
-   "second": "ProcessStructure/Processes/Releasing_InspectionModule_2"
+   "path": "ProcessStructures/Main/Precedes/Inspection_Releasing_InspectionModule_2",
+   "second": "ProcessStructures/Main/Processes/Releasing_InspectionModule_2"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Loading",
+   "first": "ProcessStructures/Main/Processes/Loading",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Loading_MoveToPosition_2",
-   "second": "ProcessStructure/Processes/MoveToPosition_2"
+   "path": "ProcessStructures/Main/Precedes/Loading_MoveToPosition_2",
+   "second": "ProcessStructures/Main/Processes/MoveToPosition_2"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Loading",
+   "first": "ProcessStructures/Main/Processes/Loading",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Loading_Occupying_FillingModule",
-   "second": "ProcessStructure/Processes/Occupying_FillingModule"
+   "path": "ProcessStructures/Main/Precedes/Loading_Occupying_FillingModule",
+   "second": "ProcessStructures/Main/Processes/Occupying_FillingModule"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Loading",
+   "first": "ProcessStructures/Main/Processes/Loading",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Loading_Releasing_LoadingModule",
-   "second": "ProcessStructure/Processes/Releasing_LoadingModule"
+   "path": "ProcessStructures/Main/Precedes/Loading_Releasing_LoadingModule",
+   "second": "ProcessStructures/Main/Processes/Releasing_LoadingModule"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/MoveToPosition_10",
+   "first": "ProcessStructures/Main/Processes/MoveToPosition_10",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/MoveToPosition_10_Occupying_UnloadingModule",
-   "second": "ProcessStructure/Processes/Occupying_UnloadingModule"
+   "path": "ProcessStructures/Main/Precedes/MoveToPosition_10_Occupying_UnloadingModule",
+   "second": "ProcessStructures/Main/Processes/Occupying_UnloadingModule"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/MoveToPosition_11",
+   "first": "ProcessStructures/Main/Processes/MoveToPosition_11",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/MoveToPosition_11_Occupying_UnloadingModule_2",
-   "second": "ProcessStructure/Processes/Occupying_UnloadingModule_2"
+   "path": "ProcessStructures/Main/Precedes/MoveToPosition_11_Occupying_UnloadingModule_2",
+   "second": "ProcessStructures/Main/Processes/Occupying_UnloadingModule_2"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/MoveToPosition_12",
+   "first": "ProcessStructures/Main/Processes/MoveToPosition_12",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/MoveToPosition_12_Occupying_UnloadingModule_3",
-   "second": "ProcessStructure/Processes/Occupying_UnloadingModule_3"
+   "path": "ProcessStructures/Main/Precedes/MoveToPosition_12_Occupying_UnloadingModule_3",
+   "second": "ProcessStructures/Main/Processes/Occupying_UnloadingModule_3"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/MoveToPosition_2",
+   "first": "ProcessStructures/Main/Processes/MoveToPosition_2",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/MoveToPosition_2_MoveToPosition_3",
-   "second": "ProcessStructure/Processes/MoveToPosition_3"
+   "path": "ProcessStructures/Main/Precedes/MoveToPosition_2_MoveToPosition_3",
+   "second": "ProcessStructures/Main/Processes/MoveToPosition_3"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/MoveToPosition_3",
+   "first": "ProcessStructures/Main/Processes/MoveToPosition_3",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/MoveToPosition_3_Filling",
-   "second": "ProcessStructure/Processes/Filling"
+   "path": "ProcessStructures/Main/Precedes/MoveToPosition_3_Filling",
+   "second": "ProcessStructures/Main/Processes/Filling"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/MoveToPosition_4",
+   "first": "ProcessStructures/Main/Processes/MoveToPosition_4",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/MoveToPosition_4_MoveToPosition_5",
-   "second": "ProcessStructure/Processes/MoveToPosition_5"
+   "path": "ProcessStructures/Main/Precedes/MoveToPosition_4_MoveToPosition_5",
+   "second": "ProcessStructures/Main/Processes/MoveToPosition_5"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/MoveToPosition_5",
+   "first": "ProcessStructures/Main/Processes/MoveToPosition_5",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/MoveToPosition_5_Stoppering",
-   "second": "ProcessStructure/Processes/Stoppering"
+   "path": "ProcessStructures/Main/Precedes/MoveToPosition_5_Stoppering",
+   "second": "ProcessStructures/Main/Processes/Stoppering"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/MoveToPosition_6",
+   "first": "ProcessStructures/Main/Processes/MoveToPosition_6",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/MoveToPosition_6_MoveToPosition_7",
-   "second": "ProcessStructure/Processes/MoveToPosition_7"
+   "path": "ProcessStructures/Main/Precedes/MoveToPosition_6_MoveToPosition_7",
+   "second": "ProcessStructures/Main/Processes/MoveToPosition_7"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/MoveToPosition_7",
+   "first": "ProcessStructures/Main/Processes/MoveToPosition_7",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/MoveToPosition_7_Capping",
-   "second": "ProcessStructure/Processes/Capping"
+   "path": "ProcessStructures/Main/Precedes/MoveToPosition_7_Capping",
+   "second": "ProcessStructures/Main/Processes/Capping"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/MoveToPosition_8",
+   "first": "ProcessStructures/Main/Processes/MoveToPosition_8",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/MoveToPosition_8_MoveToPosition_9",
-   "second": "ProcessStructure/Processes/MoveToPosition_9"
+   "path": "ProcessStructures/Main/Precedes/MoveToPosition_8_MoveToPosition_9",
+   "second": "ProcessStructures/Main/Processes/MoveToPosition_9"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/MoveToPosition_9",
+   "first": "ProcessStructures/Main/Processes/MoveToPosition_9",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/MoveToPosition_9_Inspection",
-   "second": "ProcessStructure/Processes/Inspection"
+   "path": "ProcessStructures/Main/Precedes/MoveToPosition_9_Inspection",
+   "second": "ProcessStructures/Main/Processes/Inspection"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/MoveToPosition",
+   "first": "ProcessStructures/Main/Processes/MoveToPosition",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/MoveToPosition_Loading",
-   "second": "ProcessStructure/Processes/Loading"
+   "path": "ProcessStructures/Main/Precedes/MoveToPosition_Loading",
+   "second": "ProcessStructures/Main/Processes/Loading"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Occupying_CappingModule",
+   "first": "ProcessStructures/Main/Processes/Occupying_CappingModule",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_CappingModule_Capping",
-   "second": "ProcessStructure/Processes/Capping"
+   "path": "ProcessStructures/Main/Precedes/Occupying_CappingModule_Capping",
+   "second": "ProcessStructures/Main/Processes/Capping"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Occupying_FillingModule",
+   "first": "ProcessStructures/Main/Processes/Occupying_FillingModule",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_FillingModule_Filling",
-   "second": "ProcessStructure/Processes/Filling"
+   "path": "ProcessStructures/Main/Precedes/Occupying_FillingModule_Filling",
+   "second": "ProcessStructures/Main/Processes/Filling"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Occupying_InspectionModule",
+   "first": "ProcessStructures/Main/Processes/Occupying_InspectionModule",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_InspectionModule_Inspection",
-   "second": "ProcessStructure/Processes/Inspection"
+   "path": "ProcessStructures/Main/Precedes/Occupying_InspectionModule_Inspection",
+   "second": "ProcessStructures/Main/Processes/Inspection"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Occupying_LoadingModule",
+   "first": "ProcessStructures/Main/Processes/Occupying_LoadingModule",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_LoadingModule_Loading",
-   "second": "ProcessStructure/Processes/Loading"
+   "path": "ProcessStructures/Main/Precedes/Occupying_LoadingModule_Loading",
+   "second": "ProcessStructures/Main/Processes/Loading"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Occupying_PlanarShuttle1",
+   "first": "ProcessStructures/Main/Processes/Occupying_PlanarShuttle1",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_PlanarShuttle1_MoveToPosition",
-   "second": "ProcessStructure/Processes/MoveToPosition"
+   "path": "ProcessStructures/Main/Precedes/Occupying_PlanarShuttle1_MoveToPosition",
+   "second": "ProcessStructures/Main/Processes/MoveToPosition"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Occupying_StopperingModule",
+   "first": "ProcessStructures/Main/Processes/Occupying_StopperingModule",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_StopperingModule_Stoppering",
-   "second": "ProcessStructure/Processes/Stoppering"
+   "path": "ProcessStructures/Main/Precedes/Occupying_StopperingModule_Stoppering",
+   "second": "ProcessStructures/Main/Processes/Stoppering"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Occupying_UnloadingModule_2",
+   "first": "ProcessStructures/Main/Processes/Occupying_UnloadingModule_2",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_UnloadingModule_2_Rejecting_2",
-   "second": "ProcessStructure/Processes/Rejecting_2"
+   "path": "ProcessStructures/Main/Precedes/Occupying_UnloadingModule_2_Rejecting_2",
+   "second": "ProcessStructures/Main/Processes/Rejecting_2"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Occupying_UnloadingModule_2",
+   "first": "ProcessStructures/Main/Processes/Occupying_UnloadingModule_2",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_UnloadingModule_2_Releasing_PlanarShuttle1_2",
-   "second": "ProcessStructure/Processes/Releasing_PlanarShuttle1_2"
+   "path": "ProcessStructures/Main/Precedes/Occupying_UnloadingModule_2_Releasing_PlanarShuttle1_2",
+   "second": "ProcessStructures/Main/Processes/Releasing_PlanarShuttle1_2"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Occupying_UnloadingModule_3",
+   "first": "ProcessStructures/Main/Processes/Occupying_UnloadingModule_3",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_UnloadingModule_3_Releasing_PlanarShuttle1_3",
-   "second": "ProcessStructure/Processes/Releasing_PlanarShuttle1_3"
+   "path": "ProcessStructures/Main/Precedes/Occupying_UnloadingModule_3_Releasing_PlanarShuttle1_3",
+   "second": "ProcessStructures/Main/Processes/Releasing_PlanarShuttle1_3"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Occupying_UnloadingModule_3",
+   "first": "ProcessStructures/Main/Processes/Occupying_UnloadingModule_3",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_UnloadingModule_3_Unloading",
-   "second": "ProcessStructure/Processes/Unloading"
+   "path": "ProcessStructures/Main/Precedes/Occupying_UnloadingModule_3_Unloading",
+   "second": "ProcessStructures/Main/Processes/Unloading"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Occupying_UnloadingModule",
+   "first": "ProcessStructures/Main/Processes/Occupying_UnloadingModule",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_UnloadingModule_Rejecting",
-   "second": "ProcessStructure/Processes/Rejecting"
+   "path": "ProcessStructures/Main/Precedes/Occupying_UnloadingModule_Rejecting",
+   "second": "ProcessStructures/Main/Processes/Rejecting"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Occupying_UnloadingModule",
+   "first": "ProcessStructures/Main/Processes/Occupying_UnloadingModule",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Occupying_UnloadingModule_Releasing_PlanarShuttle1",
-   "second": "ProcessStructure/Processes/Releasing_PlanarShuttle1"
+   "path": "ProcessStructures/Main/Precedes/Occupying_UnloadingModule_Releasing_PlanarShuttle1",
+   "second": "ProcessStructures/Main/Processes/Releasing_PlanarShuttle1"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Rejecting_2",
+   "first": "ProcessStructures/Main/Processes/Rejecting_2",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Rejecting_2_Releasing_UnloadingModule_2",
-   "second": "ProcessStructure/Processes/Releasing_UnloadingModule_2"
+   "path": "ProcessStructures/Main/Precedes/Rejecting_2_Releasing_UnloadingModule_2",
+   "second": "ProcessStructures/Main/Processes/Releasing_UnloadingModule_2"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Rejecting",
+   "first": "ProcessStructures/Main/Processes/Rejecting",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Rejecting_Releasing_UnloadingModule",
-   "second": "ProcessStructure/Processes/Releasing_UnloadingModule"
+   "path": "ProcessStructures/Main/Precedes/Rejecting_Releasing_UnloadingModule",
+   "second": "ProcessStructures/Main/Processes/Releasing_UnloadingModule"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Releasing_CappingModule",
+   "first": "ProcessStructures/Main/Processes/Releasing_CappingModule",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Releasing_CappingModule_Inspection",
-   "second": "ProcessStructure/Processes/Inspection"
+   "path": "ProcessStructures/Main/Precedes/Releasing_CappingModule_Inspection",
+   "second": "ProcessStructures/Main/Processes/Inspection"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Releasing_FillingModule_2",
+   "first": "ProcessStructures/Main/Processes/Releasing_FillingModule_2",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Releasing_FillingModule_2_Occupying_UnloadingModule",
-   "second": "ProcessStructure/Processes/Occupying_UnloadingModule"
+   "path": "ProcessStructures/Main/Precedes/Releasing_FillingModule_2_Occupying_UnloadingModule",
+   "second": "ProcessStructures/Main/Processes/Occupying_UnloadingModule"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Releasing_FillingModule",
+   "first": "ProcessStructures/Main/Processes/Releasing_FillingModule",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Releasing_FillingModule_Inspection",
-   "second": "ProcessStructure/Processes/Inspection"
+   "path": "ProcessStructures/Main/Precedes/Releasing_FillingModule_Inspection",
+   "second": "ProcessStructures/Main/Processes/Inspection"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Releasing_InspectionModule_2",
+   "first": "ProcessStructures/Main/Processes/Releasing_InspectionModule_2",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Releasing_InspectionModule_2_Occupying_UnloadingModule_3",
-   "second": "ProcessStructure/Processes/Occupying_UnloadingModule_3"
+   "path": "ProcessStructures/Main/Precedes/Releasing_InspectionModule_2_Occupying_UnloadingModule_3",
+   "second": "ProcessStructures/Main/Processes/Occupying_UnloadingModule_3"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Releasing_InspectionModule",
+   "first": "ProcessStructures/Main/Processes/Releasing_InspectionModule",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Releasing_InspectionModule_Occupying_UnloadingModule_2",
-   "second": "ProcessStructure/Processes/Occupying_UnloadingModule_2"
+   "path": "ProcessStructures/Main/Precedes/Releasing_InspectionModule_Occupying_UnloadingModule_2",
+   "second": "ProcessStructures/Main/Processes/Occupying_UnloadingModule_2"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Releasing_LoadingModule",
+   "first": "ProcessStructures/Main/Processes/Releasing_LoadingModule",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Releasing_LoadingModule_Filling",
-   "second": "ProcessStructure/Processes/Filling"
+   "path": "ProcessStructures/Main/Precedes/Releasing_LoadingModule_Filling",
+   "second": "ProcessStructures/Main/Processes/Filling"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Releasing_StopperingModule",
+   "first": "ProcessStructures/Main/Processes/Releasing_StopperingModule",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Releasing_StopperingModule_Inspection",
-   "second": "ProcessStructure/Processes/Inspection"
+   "path": "ProcessStructures/Main/Precedes/Releasing_StopperingModule_Inspection",
+   "second": "ProcessStructures/Main/Processes/Inspection"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Stoppering",
+   "first": "ProcessStructures/Main/Processes/Stoppering",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Stoppering_MoveToPosition_6",
-   "second": "ProcessStructure/Processes/MoveToPosition_6"
+   "path": "ProcessStructures/Main/Precedes/Stoppering_MoveToPosition_6",
+   "second": "ProcessStructures/Main/Processes/MoveToPosition_6"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Stoppering",
+   "first": "ProcessStructures/Main/Processes/Stoppering",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Stoppering_Releasing_StopperingModule",
-   "second": "ProcessStructure/Processes/Releasing_StopperingModule"
+   "path": "ProcessStructures/Main/Precedes/Stoppering_Releasing_StopperingModule",
+   "second": "ProcessStructures/Main/Processes/Releasing_StopperingModule"
   },
   {
    "condition": null,
-   "first": "ProcessStructure/Processes/Unloading",
+   "first": "ProcessStructures/Main/Processes/Unloading",
    "outcome": null,
-   "path": "ProcessStructure/Precedes/Unloading_Releasing_UnloadingModule_3",
-   "second": "ProcessStructure/Processes/Releasing_UnloadingModule_3"
+   "path": "ProcessStructures/Main/Precedes/Unloading_Releasing_UnloadingModule_3",
+   "second": "ProcessStructures/Main/Processes/Releasing_UnloadingModule_3"
   }
  ],
  "findings": [],
- "name": "ProcessStructure",
+ "name": "ProcessStructures/Main",
  "processes": {
-  "ProcessStructure/Processes/Capping": {
+  "ProcessStructures/Main/Processes/Capping": {
    "binding": {
     "inputs": [],
     "role": "CappingModule",
@@ -384,7 +384,7 @@
    "name": "Capping",
    "refines": "https://smartproductionlab.aau.dk/sm/process-plan/aHR0cHM6Ly9zbWFydHByb2R1Y3Rpb25sYWIuYWF1LmRrL2Fhcy9WaWFsMm1MQUFT#Steps.Step_0002"
   },
-  "ProcessStructure/Processes/Filling": {
+  "ProcessStructures/Main/Processes/Filling": {
    "binding": {
     "inputs": [
      {
@@ -406,7 +406,7 @@
    "name": "Filling",
    "refines": "https://smartproductionlab.aau.dk/sm/process-plan/aHR0cHM6Ly9zbWFydHByb2R1Y3Rpb25sYWIuYWF1LmRrL2Fhcy9WaWFsMm1MQUFT#Steps.Step_0000"
   },
-  "ProcessStructure/Processes/Inspection": {
+  "ProcessStructures/Main/Processes/Inspection": {
    "binding": {
     "inputs": [],
     "role": "InspectionModule",
@@ -421,7 +421,7 @@
    "name": "Inspection",
    "refines": "https://smartproductionlab.aau.dk/sm/process-plan/aHR0cHM6Ly9zbWFydHByb2R1Y3Rpb25sYWIuYWF1LmRrL2Fhcy9WaWFsMm1MQUFT#Steps.Step_0003"
   },
-  "ProcessStructure/Processes/Loading": {
+  "ProcessStructures/Main/Processes/Loading": {
    "binding": {
     "inputs": [],
     "role": "LoadingModule",
@@ -436,7 +436,7 @@
    "name": "Loading",
    "refines": null
   },
-  "ProcessStructure/Processes/MoveToPosition": {
+  "ProcessStructures/Main/Processes/MoveToPosition": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -451,7 +451,7 @@
    "name": "MoveToPosition",
    "refines": null
   },
-  "ProcessStructure/Processes/MoveToPosition_10": {
+  "ProcessStructures/Main/Processes/MoveToPosition_10": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -466,7 +466,7 @@
    "name": "MoveToPosition_10",
    "refines": null
   },
-  "ProcessStructure/Processes/MoveToPosition_11": {
+  "ProcessStructures/Main/Processes/MoveToPosition_11": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -481,7 +481,7 @@
    "name": "MoveToPosition_11",
    "refines": null
   },
-  "ProcessStructure/Processes/MoveToPosition_12": {
+  "ProcessStructures/Main/Processes/MoveToPosition_12": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -496,7 +496,7 @@
    "name": "MoveToPosition_12",
    "refines": null
   },
-  "ProcessStructure/Processes/MoveToPosition_2": {
+  "ProcessStructures/Main/Processes/MoveToPosition_2": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -511,7 +511,7 @@
    "name": "MoveToPosition_2",
    "refines": null
   },
-  "ProcessStructure/Processes/MoveToPosition_3": {
+  "ProcessStructures/Main/Processes/MoveToPosition_3": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -526,7 +526,7 @@
    "name": "MoveToPosition_3",
    "refines": null
   },
-  "ProcessStructure/Processes/MoveToPosition_4": {
+  "ProcessStructures/Main/Processes/MoveToPosition_4": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -541,7 +541,7 @@
    "name": "MoveToPosition_4",
    "refines": null
   },
-  "ProcessStructure/Processes/MoveToPosition_5": {
+  "ProcessStructures/Main/Processes/MoveToPosition_5": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -556,7 +556,7 @@
    "name": "MoveToPosition_5",
    "refines": null
   },
-  "ProcessStructure/Processes/MoveToPosition_6": {
+  "ProcessStructures/Main/Processes/MoveToPosition_6": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -571,7 +571,7 @@
    "name": "MoveToPosition_6",
    "refines": null
   },
-  "ProcessStructure/Processes/MoveToPosition_7": {
+  "ProcessStructures/Main/Processes/MoveToPosition_7": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -586,7 +586,7 @@
    "name": "MoveToPosition_7",
    "refines": null
   },
-  "ProcessStructure/Processes/MoveToPosition_8": {
+  "ProcessStructures/Main/Processes/MoveToPosition_8": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -601,7 +601,7 @@
    "name": "MoveToPosition_8",
    "refines": null
   },
-  "ProcessStructure/Processes/MoveToPosition_9": {
+  "ProcessStructures/Main/Processes/MoveToPosition_9": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -616,7 +616,7 @@
    "name": "MoveToPosition_9",
    "refines": null
   },
-  "ProcessStructure/Processes/Occupying_CappingModule": {
+  "ProcessStructures/Main/Processes/Occupying_CappingModule": {
    "binding": {
     "inputs": [],
     "role": "CappingModule",
@@ -631,7 +631,7 @@
    "name": "Occupying_CappingModule",
    "refines": null
   },
-  "ProcessStructure/Processes/Occupying_FillingModule": {
+  "ProcessStructures/Main/Processes/Occupying_FillingModule": {
    "binding": {
     "inputs": [],
     "role": "FillingModule",
@@ -646,7 +646,7 @@
    "name": "Occupying_FillingModule",
    "refines": null
   },
-  "ProcessStructure/Processes/Occupying_InspectionModule": {
+  "ProcessStructures/Main/Processes/Occupying_InspectionModule": {
    "binding": {
     "inputs": [],
     "role": "InspectionModule",
@@ -661,7 +661,7 @@
    "name": "Occupying_InspectionModule",
    "refines": null
   },
-  "ProcessStructure/Processes/Occupying_LoadingModule": {
+  "ProcessStructures/Main/Processes/Occupying_LoadingModule": {
    "binding": {
     "inputs": [],
     "role": "LoadingModule",
@@ -676,7 +676,7 @@
    "name": "Occupying_LoadingModule",
    "refines": null
   },
-  "ProcessStructure/Processes/Occupying_PlanarShuttle1": {
+  "ProcessStructures/Main/Processes/Occupying_PlanarShuttle1": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -686,7 +686,7 @@
    "name": "Occupying_PlanarShuttle1",
    "refines": null
   },
-  "ProcessStructure/Processes/Occupying_StopperingModule": {
+  "ProcessStructures/Main/Processes/Occupying_StopperingModule": {
    "binding": {
     "inputs": [],
     "role": "StopperingModule",
@@ -701,7 +701,7 @@
    "name": "Occupying_StopperingModule",
    "refines": null
   },
-  "ProcessStructure/Processes/Occupying_UnloadingModule": {
+  "ProcessStructures/Main/Processes/Occupying_UnloadingModule": {
    "binding": {
     "inputs": [],
     "role": "UnloadingModule",
@@ -716,7 +716,7 @@
    "name": "Occupying_UnloadingModule",
    "refines": null
   },
-  "ProcessStructure/Processes/Occupying_UnloadingModule_2": {
+  "ProcessStructures/Main/Processes/Occupying_UnloadingModule_2": {
    "binding": {
     "inputs": [],
     "role": "UnloadingModule",
@@ -731,7 +731,7 @@
    "name": "Occupying_UnloadingModule_2",
    "refines": null
   },
-  "ProcessStructure/Processes/Occupying_UnloadingModule_3": {
+  "ProcessStructures/Main/Processes/Occupying_UnloadingModule_3": {
    "binding": {
     "inputs": [],
     "role": "UnloadingModule",
@@ -746,7 +746,7 @@
    "name": "Occupying_UnloadingModule_3",
    "refines": null
   },
-  "ProcessStructure/Processes/Rejecting": {
+  "ProcessStructures/Main/Processes/Rejecting": {
    "binding": {
     "inputs": [],
     "role": "UnloadingModule",
@@ -761,7 +761,7 @@
    "name": "Rejecting",
    "refines": null
   },
-  "ProcessStructure/Processes/Rejecting_2": {
+  "ProcessStructures/Main/Processes/Rejecting_2": {
    "binding": {
     "inputs": [],
     "role": "UnloadingModule",
@@ -776,7 +776,7 @@
    "name": "Rejecting_2",
    "refines": null
   },
-  "ProcessStructure/Processes/Releasing_CappingModule": {
+  "ProcessStructures/Main/Processes/Releasing_CappingModule": {
    "binding": {
     "inputs": [],
     "role": "CappingModule",
@@ -791,7 +791,7 @@
    "name": "Releasing_CappingModule",
    "refines": null
   },
-  "ProcessStructure/Processes/Releasing_FillingModule": {
+  "ProcessStructures/Main/Processes/Releasing_FillingModule": {
    "binding": {
     "inputs": [],
     "role": "FillingModule",
@@ -806,7 +806,7 @@
    "name": "Releasing_FillingModule",
    "refines": null
   },
-  "ProcessStructure/Processes/Releasing_FillingModule_2": {
+  "ProcessStructures/Main/Processes/Releasing_FillingModule_2": {
    "binding": {
     "inputs": [],
     "role": "FillingModule",
@@ -821,7 +821,7 @@
    "name": "Releasing_FillingModule_2",
    "refines": null
   },
-  "ProcessStructure/Processes/Releasing_InspectionModule": {
+  "ProcessStructures/Main/Processes/Releasing_InspectionModule": {
    "binding": {
     "inputs": [],
     "role": "InspectionModule",
@@ -836,7 +836,7 @@
    "name": "Releasing_InspectionModule",
    "refines": null
   },
-  "ProcessStructure/Processes/Releasing_InspectionModule_2": {
+  "ProcessStructures/Main/Processes/Releasing_InspectionModule_2": {
    "binding": {
     "inputs": [],
     "role": "InspectionModule",
@@ -851,7 +851,7 @@
    "name": "Releasing_InspectionModule_2",
    "refines": null
   },
-  "ProcessStructure/Processes/Releasing_LoadingModule": {
+  "ProcessStructures/Main/Processes/Releasing_LoadingModule": {
    "binding": {
     "inputs": [],
     "role": "LoadingModule",
@@ -861,7 +861,7 @@
    "name": "Releasing_LoadingModule",
    "refines": null
   },
-  "ProcessStructure/Processes/Releasing_PlanarShuttle1": {
+  "ProcessStructures/Main/Processes/Releasing_PlanarShuttle1": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -871,7 +871,7 @@
    "name": "Releasing_PlanarShuttle1",
    "refines": null
   },
-  "ProcessStructure/Processes/Releasing_PlanarShuttle1_2": {
+  "ProcessStructures/Main/Processes/Releasing_PlanarShuttle1_2": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -881,7 +881,7 @@
    "name": "Releasing_PlanarShuttle1_2",
    "refines": null
   },
-  "ProcessStructure/Processes/Releasing_PlanarShuttle1_3": {
+  "ProcessStructures/Main/Processes/Releasing_PlanarShuttle1_3": {
    "binding": {
     "inputs": [],
     "role": "PlanarShuttle",
@@ -891,7 +891,7 @@
    "name": "Releasing_PlanarShuttle1_3",
    "refines": null
   },
-  "ProcessStructure/Processes/Releasing_StopperingModule": {
+  "ProcessStructures/Main/Processes/Releasing_StopperingModule": {
    "binding": {
     "inputs": [],
     "role": "StopperingModule",
@@ -906,7 +906,7 @@
    "name": "Releasing_StopperingModule",
    "refines": null
   },
-  "ProcessStructure/Processes/Releasing_UnloadingModule": {
+  "ProcessStructures/Main/Processes/Releasing_UnloadingModule": {
    "binding": {
     "inputs": [],
     "role": "UnloadingModule",
@@ -916,7 +916,7 @@
    "name": "Releasing_UnloadingModule",
    "refines": null
   },
-  "ProcessStructure/Processes/Releasing_UnloadingModule_2": {
+  "ProcessStructures/Main/Processes/Releasing_UnloadingModule_2": {
    "binding": {
     "inputs": [],
     "role": "UnloadingModule",
@@ -926,7 +926,7 @@
    "name": "Releasing_UnloadingModule_2",
    "refines": null
   },
-  "ProcessStructure/Processes/Releasing_UnloadingModule_3": {
+  "ProcessStructures/Main/Processes/Releasing_UnloadingModule_3": {
    "binding": {
     "inputs": [],
     "role": "UnloadingModule",
@@ -936,7 +936,7 @@
    "name": "Releasing_UnloadingModule_3",
    "refines": null
   },
-  "ProcessStructure/Processes/Stoppering": {
+  "ProcessStructures/Main/Processes/Stoppering": {
    "binding": {
     "inputs": [],
     "role": "StopperingModule",
@@ -951,7 +951,7 @@
    "name": "Stoppering",
    "refines": "https://smartproductionlab.aau.dk/sm/process-plan/aHR0cHM6Ly9zbWFydHByb2R1Y3Rpb25sYWIuYWF1LmRrL2Fhcy9WaWFsMm1MQUFT#Steps.Step_0001"
   },
-  "ProcessStructure/Processes/Unloading": {
+  "ProcessStructures/Main/Processes/Unloading": {
    "binding": {
     "inputs": [],
     "role": "UnloadingModule",

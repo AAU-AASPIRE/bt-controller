@@ -54,7 +54,7 @@ namespace BT
 class BehaviorTreeController
 {
 public:
-    /// What the tree was compiled from (a Process AAS with a ProcessStructure), kept for the schedule (step 8).
+    /// What the tree was compiled from (a Process AAS with ProcessStructures), kept for the schedule (step 8).
     struct CompiledProcess
     {
         exec::graph::Graph graph;

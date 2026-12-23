@@ -54,7 +54,7 @@ bool BehaviorTreeController::setupEquipmentAndNodes(const std::string &)
 namespace
 {
     /// The unit's tree compiled from the Process AAS's graph (plan 4.14 step 7) on its line's AASs, the properties the
-    /// store's vocabulary derives read from it; "" where the Process AAS has no ProcessStructure (a tree in its Policy).
+    /// store's vocabulary derives read from it; "" where the Process AAS has no ProcessStructures (a tree in its Policy).
     std::string compiledTree(AASClient &aas, state::StateStore *store, const std::string &pid,
                              std::optional<std::map<std::string, std::vector<std::string>>> declared,
                              std::shared_ptr<BehaviorTreeController::CompiledProcess> &kept)
@@ -65,13 +65,14 @@ namespace
             if (const auto &keys = reference.value("keys", nlohmann::json::array()); !keys.empty())
                 submodels.push_back(aas.fetchSubmodel(keys[0].value("value", "")));
         const exec::reading::Environment process({shell}, std::move(submodels));
-        const nlohmann::json *structure = nullptr;
+        const nlohmann::json *structures = nullptr;
         for (const auto &submodel : process.submodels())
-            if (exec::reading::semanticId(submodel) == exec::graph::PROCESS_STRUCTURE)
-                structure = &submodel;
-        if (!structure)
+            if (exec::graph::holdsGraphs(submodel) &&
+                (!structures || exec::reading::semanticId(submodel) == exec::graph::PROCESS_STRUCTURES))
+                structures = &submodel;
+        if (!structures)
             return "";
-        const auto graph = exec::graph::readGraph(*structure, pid);
+        const auto graph = exec::graph::readGraph(*structures, pid);
         const auto info = exec::compile::processInformation(process);
         if (info.line.empty() || info.product.empty())
             throw std::runtime_error(pid + "'s ProcessInformation names no Line or no Product");

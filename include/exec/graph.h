@@ -11,9 +11,9 @@
 #include <vector>
 
 /// The process graph of a Process AAS (aas-model's execution model, section 17; plan D53, D54, 4.14 step 7): its
-/// ProcessStructure 2.0, flat, with the roles the process needs and each process's binding. What the controller compiles
+/// ProcessStructure 3.0 (in its ProcessStructures, D77), flat, with the roles the process needs and each process's binding. What the controller compiles
 /// each task's tree from. Read as aaspire-tools' `modplan.execution.graph` reads it, and named the same way: a process
-/// or an edge by its idShort path from the submodel (`ProcessStructure/Processes/Filling`).
+/// or an edge by its idShort path from the submodel (`ProcessStructures/Main/Processes/Filling`).
 namespace exec::graph
 {
     /// A value handed to an input of the leaf's SkillInvocation: a constant (`value`, what the planner resolved) or a product's
@@ -85,7 +85,7 @@ namespace exec::graph
     {
         std::string aas;
         std::string submodel;
-        std::string name; // the submodel's idShort, the paths' first segment
+        std::string name; // its path, <submodel idShort>/<structure>: the paths start with it
         std::map<std::string, Process> processes;
         std::vector<Edge> edges;
         std::map<std::string, Role> roles;
@@ -102,12 +102,18 @@ namespace exec::graph
         std::map<std::string, bool> runs(const std::function<bool(const Edge &)> &holds) const;
     };
 
-    inline constexpr const char *PROCESS_STRUCTURE = "https://smartproductionlab.aau.dk/ProcessStructure/2/0/Submodel";
+    /// The submodel of a Process AAS's possible structures, and one of them, a collection in it.
+    inline constexpr const char *PROCESS_STRUCTURES = "https://smartproductionlab.aau.dk/ProcessStructures/1/0/Submodel";
+    inline constexpr const char *PROCESS_STRUCTURE = "https://smartproductionlab.aau.dk/ProcessStructure/3/0";
+
+    /// Whether a submodel is a Process AAS's graphs, as they are now or as they were (a ProcessStructure submodel, before
+    /// D77), which readGraph refuses: it is planned anew, not taken for a Process AAS without a graph.
+    bool holdsGraphs(const nlohmann::json &submodel);
 
     /// `<submodel id>#<idShortPath>` (a list item as `[i]`); the submodel's id where there are no parts.
     std::string elementIdentity(const std::string &submodel_id, const std::vector<std::string> &parts);
 
-    /// The graph of a ProcessStructure 2.0 submodel of the Process AAS `aas`; throws std::invalid_argument if the
-    /// submodel is no ProcessStructure 2.0.
+    /// The graph of the one structure in a ProcessStructures 1.0 submodel of the Process AAS `aas`; throws
+    /// std::invalid_argument if the submodel is none or holds none or several (choosing among them is not built, D77).
     Graph readGraph(const nlohmann::json &submodel, const std::string &aas);
 }

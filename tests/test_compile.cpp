@@ -42,7 +42,7 @@ namespace
             f.process = exec::reading::Environment::fromEnvironments(process);
             f.line = exec::reading::Environment::fromEnvironments(line);
             for (const auto &sm : f.process.submodels())
-                if (sm.value("idShort", "") == "ProcessStructure")
+                if (sm.value("idShort", "") == "ProcessStructures")
                     f.graph = exec::graph::readGraph(sm, f.process.shells()[0]["id"]);
             f.reading = exec::reading::read(f.line, {LAB + "Free", LAB + "Location"});
             f.info = exec::compile::processInformation(f.process);
@@ -113,7 +113,7 @@ TEST(Compile, ChainsTheGraphWithItsGuards)
     const auto compiled = exec::compile::compile(f.graph, f.line, f.reading, f.info.product);
     const auto index = [&](const std::string &name)
     {
-        const auto at = std::find(compiled.order.begin(), compiled.order.end(), "ProcessStructure/Processes/" + name);
+        const auto at = std::find(compiled.order.begin(), compiled.order.end(), "ProcessStructures/Main/Processes/" + name);
         char buffer[8];
         std::snprintf(buffer, sizeof buffer, "%02zu", static_cast<size_t>(at - compiled.order.begin()));
         return std::string(buffer);
@@ -148,7 +148,7 @@ TEST(Compile, WhatTwoBranchesShareRunsAfterEitherAndAfterBothWhereItsJoinIsAll)
         if (e.first == unloading && graph.processes.at(e.second).capability == LAB + "Releasing")
             shared = e.second;
     ASSERT_FALSE(shared.empty());
-    graph.edges.push_back({"ProcessStructure/Precedes/shared", rejecting, shared, std::nullopt, std::nullopt});
+    graph.edges.push_back({"ProcessStructures/Main/Precedes/shared", rejecting, shared, std::nullopt, std::nullopt});
     const auto after = [&](const std::string &xml)
     {
         const auto at = xml.find("<After after=\"", xml.rfind("<After", xml.find("name=\"After " + graph.processes.at(shared).name + "\"")));
@@ -175,7 +175,7 @@ TEST(Compile, WhatTwoBranchesShareRunsAfterEitherAndAfterBothWhereItsJoinIsAll)
 TEST(Compile, RefusesAGraphThatBreaksItsRules)
 {
     auto graph = fixture().graph;
-    graph.findings.push_back("graph.cycle ProcessStructure");
+    graph.findings.push_back("graph.cycle ProcessStructures/Main");
     EXPECT_THROW(exec::compile::compile(graph, fixture().line, fixture().reading, fixture().info.product), exec::compile::Refused);
 }
 
@@ -283,7 +283,7 @@ TEST(Compile, ARecoveryRunsOnTheUnitItIsGivenAndAFailedShuttleIsStoppedFirst)
     const auto reading = exec::reading::read(line, {LAB + "Free", LAB + "Location"});
     exec::graph::Graph graph;
     for (const auto &sm : process_env.submodels())
-        if (sm.value("idShort", "") == "ProcessStructure")
+        if (sm.value("idShort", "") == "ProcessStructures")
             graph = exec::graph::readGraph(sm, process_env.shells()[0]["id"]);
     const auto compiled = exec::compile::compile(graph, line, reading, info.product);
     EXPECT_TRUE(compiled.admit.empty()) << "it makes no unit";

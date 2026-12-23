@@ -44,7 +44,7 @@ namespace
             f.process = exec::reading::Environment::fromEnvironments(process);
             f.line = exec::reading::Environment::fromEnvironments(line);
             for (const auto &sm : f.process.submodels())
-                if (sm.value("idShort", "") == "ProcessStructure")
+                if (sm.value("idShort", "") == "ProcessStructures")
                     f.graph = exec::graph::readGraph(sm, f.process.shells()[0]["id"]);
             f.reading = exec::reading::read(f.line, {LAB + "Free", LAB + "Location"});
             f.info = exec::compile::processInformation(f.process);

@@ -71,21 +71,44 @@ TEST(Graph, KnowsWhatComesBeforeAndAfterAProcess)
 {
     const auto graph = exec::graph::readGraph(load("process_structure.json"), "p");
     const auto after = graph.after(), before = graph.before();
-    const std::string filling = "ProcessStructure/Processes/Filling";
+    const std::string filling = "ProcessStructures/Main/Processes/Filling";
     ASSERT_TRUE(after.count(filling));
     for (const auto &next : after.at(filling))
         EXPECT_TRUE(before.at(next).count(filling));
 }
 
-TEST(Graph, RefusesASubmodelThatIsNoProcessStructure)
+TEST(Graph, RefusesASubmodelThatIsNoProcessStructures)
 {
     EXPECT_THROW(exec::graph::readGraph({{"idShort", "Policy"}}, "p"), std::invalid_argument);
+    EXPECT_FALSE(exec::graph::holdsGraphs({{"idShort", "Policy"}}));
+    // A graph of before D77 is a graph, refused: not a Process AAS without one.
+    auto old = load("process_structure.json");
+    EXPECT_TRUE(exec::graph::holdsGraphs(old));
+    old["semanticId"]["keys"][0]["value"] = "https://smartproductionlab.aau.dk/ProcessStructure/2/0/Submodel";
+    EXPECT_TRUE(exec::graph::holdsGraphs(old));
+    EXPECT_THROW(exec::graph::readGraph(old, "p"), std::invalid_argument);
+}
+
+TEST(Graph, TakesOneStructureAndItsOwnElementsOnly)
+{
+    auto sm = load("process_structure.json");
+    auto other = sm["submodelElements"][0];
+    other["idShort"] = "Other"; // its references still name Main's processes and roles
+    auto two = sm, stray = sm;
+    two["submodelElements"].push_back(other);
+    EXPECT_THROW(exec::graph::readGraph(two, "p"), std::invalid_argument);
+    stray["submodelElements"][0] = other;
+    const auto graph = exec::graph::readGraph(stray, "p");
+    EXPECT_EQ(graph.name, "ProcessStructures/Other");
+    EXPECT_FALSE(graph.findings.empty());
+    sm["submodelElements"] = nlohmann::json::array();
+    EXPECT_THROW(exec::graph::readGraph(sm, "p"), std::invalid_argument);
 }
 
 TEST(Graph, SaysWhatBreaksTheGraphsOwnRules)
 {
     auto sm = load("process_structure.json");
-    for (auto &top : sm["submodelElements"])
+    for (auto &top : sm["submodelElements"][0]["value"])
         if (top["idShort"] == "Precedes")
         {
             auto edge = top["value"][0];               // an edge back from its second to its first: a cycle
@@ -94,7 +117,7 @@ TEST(Graph, SaysWhatBreaksTheGraphsOwnRules)
             top["value"].push_back(edge);
         }
     const auto graph = exec::graph::readGraph(sm, "p");
-    EXPECT_NE(std::find(graph.findings.begin(), graph.findings.end(), "graph.cycle ProcessStructure"), graph.findings.end());
+    EXPECT_NE(std::find(graph.findings.begin(), graph.findings.end(), "graph.cycle ProcessStructures/Main"), graph.findings.end());
 }
 
 namespace
@@ -107,6 +130,7 @@ namespace
         const auto process = [&](const std::string &name)
         {
             return nlohmann::json{{"type", "ModelReference"}, {"keys", {{{"type", "Submodel"}, {"value", "urn:s"}},
+                                                                        {{"type", "SubmodelElementCollection"}, {"value", "Main"}},
                                                                         {{"type", "SubmodelElementCollection"}, {"value", "Processes"}},
                                                                         {{"type", "SubmodelElementCollection"}, {"value", name}}}}};
         };
@@ -126,11 +150,14 @@ namespace
                                  {"semanticId", sid(S + "/Precedes/1/0")}, {"first", process(first)}, {"second", process(second)},
                                  {"annotations", {{{"idShort", "Outcome"}, {"modelType", "ReferenceElement"},
                                                    {"semanticId", sid(S + "/Precedes/Outcome/1/0")}, {"value", sid(outcome)}}}}});
-        return {{"idShort", "S"}, {"id", "urn:s"}, {"semanticId", sid(exec::graph::PROCESS_STRUCTURE)},
-                {"submodelElements", {{{"idShort", "Processes"}, {"modelType", "SubmodelElementCollection"},
-                                       {"semanticId", sid(S + "/Processes/1/0")}, {"value", processes}},
-                                      {{"idShort", "Precedes"}, {"modelType", "SubmodelElementCollection"},
-                                       {"semanticId", sid(S + "/PrecedesSet/1/0")}, {"value", edges}}}}};
+        const nlohmann::json main = {{"idShort", "Main"}, {"modelType", "SubmodelElementCollection"},
+                                     {"semanticId", sid(exec::graph::PROCESS_STRUCTURE)},
+                                     {"value", {{{"idShort", "Processes"}, {"modelType", "SubmodelElementCollection"},
+                                                 {"semanticId", sid(S + "/Processes/1/0")}, {"value", processes}},
+                                                {{"idShort", "Precedes"}, {"modelType", "SubmodelElementCollection"},
+                                                 {"semanticId", sid(S + "/PrecedesSet/1/0")}, {"value", edges}}}}};
+        return {{"idShort", "S"}, {"id", "urn:s"}, {"semanticId", sid(exec::graph::PROCESS_STRUCTURES)},
+                {"submodelElements", nlohmann::json::array({main})}};
     }
 
     std::vector<std::string> joinFindings(const exec::graph::Graph &graph)
@@ -162,8 +189,8 @@ TEST(Graph, AProcessRunsByItsJoin)
     const auto runs = [&](const std::string &top, const std::string &side)
     {
         const auto ran = graph.runs([&](const exec::graph::Edge &edge)
-                                    { return *edge.outcome == (edge.first == "S/Processes/Top" ? top : side); });
-        return std::pair(ran.at("S/Processes/Unload"), ran.at("S/Processes/Reject"));
+                                    { return *edge.outcome == (edge.first == "S/Main/Processes/Top" ? top : side); });
+        return std::pair(ran.at("S/Main/Processes/Unload"), ran.at("S/Main/Processes/Reject"));
     };
     EXPECT_EQ(runs("Passed", "Passed"), std::pair(true, false));
     EXPECT_EQ(runs("Passed", "Failed"), std::pair(false, true));

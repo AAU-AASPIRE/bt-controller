@@ -103,16 +103,23 @@ namespace exec::graph
             return value->is_string() ? value->get<std::string>() : value->dump();
         }
 
-        /// The idShort of the element of `collection` (a top-level collection of the submodel) a model reference names.
-        std::optional<std::string> inCollection(const nlohmann::json *reference, const std::string &submodel,
-                                                const std::string &collection)
+        /// The structure an element's references are read in: its submodel's id and its idShort.
+        struct At
+        {
+            std::string submodel, structure;
+        };
+
+        /// The idShort of the element of `collection` of the structure `at` a model reference names; none where it names
+        /// anything else, another structure's element too.
+        std::optional<std::string> inCollection(const nlohmann::json *reference, const At &at, const std::string &collection)
         {
             if (reference == nullptr || !reference->is_object() || reference->value("type", "") != "ModelReference")
                 return std::nullopt;
             const auto &k = keys(reference);
-            if (k.size() != 3 || k[0].value("value", "") != submodel || k[1].value("value", "") != collection)
+            if (k.size() != 4 || k[0].value("value", "") != at.submodel || k[1].value("value", "") != at.structure ||
+                k[2].value("value", "") != collection)
                 return std::nullopt;
-            return k[2].value("value", "");
+            return k[3].value("value", "");
         }
 
         std::optional<std::string> shell(const nlohmann::json *reference)
@@ -264,21 +271,33 @@ namespace exec::graph
         return found;
     }
 
+    bool holdsGraphs(const nlohmann::json &submodel)
+    {
+        const auto id = sid(submodel);
+        return id == PROCESS_STRUCTURES || id.rfind(STRUCTURE + "/", 0) == 0;
+    }
+
     Graph readGraph(const nlohmann::json &submodel, const std::string &aas)
     {
-        if (sid(submodel) != PROCESS_STRUCTURE)
-            throw std::invalid_argument(idShort(submodel) + " is no ProcessStructure 2.0 (" + sid(submodel) + ")");
+        if (sid(submodel) != PROCESS_STRUCTURES)
+            throw std::invalid_argument(aas + ": " + idShort(submodel) + " is no ProcessStructures 1.0 (" + sid(submodel) +
+                                        "); a Process AAS of an older form is planned anew");
+        const auto structures = all(submodel, PROCESS_STRUCTURE);
+        if (structures.size() != 1)
+            throw std::invalid_argument(aas + ": " + idShort(submodel) + " holds " + std::to_string(structures.size()) +
+                                        " process structures; one is taken, choosing among several is not built (D77)");
+        const auto &structure = *structures.front();
         Graph graph;
         graph.aas = aas;
         graph.submodel = submodel.value("id", "");
-        graph.name = idShort(submodel);
-        const auto &id = graph.submodel;
+        graph.name = idShort(submodel) + "/" + idShort(structure);
+        const At id{graph.submodel, idShort(structure)};
         const auto &name = graph.name;
         const auto report = [&](const std::string &code, const std::string &path)
         { graph.findings.push_back(code + " " + path); };
 
         const nlohmann::json *processes = nullptr, *precedes = nullptr, *guards = nullptr, *roles = nullptr;
-        for (const auto &e : statements(submodel))
+        for (const auto &e : statements(structure))
         {
             const auto s = sid(e);
             if (s == PROCESSES && !processes)
