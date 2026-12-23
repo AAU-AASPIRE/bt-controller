@@ -830,7 +830,8 @@ namespace bt_nodes
     BT::PortsList After::providedPorts()
     {
         return {BT::InputPort<std::string>("after", "", "the done flags of the leaves before it, ';'-separated"),
-                BT::InputPort<std::string>("when", "", "the guards: key=outcome, ';'-separated"),
+                BT::InputPort<std::string>("when", "", "the guards: key=value, ';'-separated"),
+                BT::InputPort<std::string>("join", "All", "All: it runs if no leaf before it was skipped and every guard holds; Any: if one guard holds"),
                 BT::InputPort<std::string>("done", "its own done flag")};
     }
 
@@ -857,7 +858,10 @@ namespace bt_nodes
         const std::string done = required(*this, "done");
         if (!started_)
         {
-            bool skip = false;
+            const auto join = getInput<std::string>("join").value_or("All");
+            if (join != "All" && join != "Any")
+                throw BT::RuntimeError(name() + ": its join is All or Any, not " + join);
+            bool skip = false, one = false;
             for (const auto &key : parts(getInput<std::string>("after").value_or("")))
             {
                 const auto flag = text(key);
@@ -868,10 +872,12 @@ namespace bt_nodes
             for (const auto &guard : parts(getInput<std::string>("when").value_or("")))
             {
                 const auto eq = guard.find('=');
-                const auto outcome = text(guard.substr(0, eq));
-                skip = skip || !outcome || *outcome != guard.substr(eq + 1);
+                const auto value = text(guard.substr(0, eq));
+                const bool holds = value && *value == guard.substr(eq + 1);
+                one = one || holds;
+                skip = skip || !holds;
             }
-            if (skip)
+            if (join == "Any" ? !one : skip)
             {
                 bb->set(done, std::string("skipped"));
                 return BT::NodeStatus::SUCCESS;

@@ -1583,10 +1583,20 @@ namespace exec::compile
             if (auto it = before.find(head); it != before.end())
                 for (const auto &p : it->second)
                     waits.push_back(key("done_", p));
+            // An edge alone, or every one needed: what is not true skips it. Of several, any: each edge is a guard, an
+            // unguarded one that the leaf before it ran.
+            const auto into = std::count_if(graph.edges.begin(), graph.edges.end(), [&](const auto &e) { return e.second == head; });
+            const bool any = into > 1 && !graph.processes.at(head).needsAll();
             for (const auto &e : graph.edges)
             {
-                if (e.second != head || !e.guarded())
+                if (e.second != head)
                     continue;
+                if (!e.guarded())
+                {
+                    if (any)
+                        guards.push_back(key("done_", e.first) + "=ran");
+                    continue;
+                }
                 if (e.condition)
                     throw Refused(e.path + ": a Guard's condition is not compiled yet");
                 const auto *first = capability_of.at(e.first);
@@ -1600,9 +1610,11 @@ namespace exec::compile
                     throw Refused(e.path + ": " + first->path + " has no outcome " + *e.outcome);
                 guards.push_back(key("outcome_", e.first) + "=" + id);
             }
-            chains += element("After", {{"name", "After " + graph.processes.at(head).name},
-                                        {"after", join(waits, ";")}, {"when", join(guards, ";")}, {"done", key("done_", tail)}},
-                              "      ", inner);
+            std::map<std::string, std::string> after = {{"name", "After " + graph.processes.at(head).name}, {"after", join(waits, ";")},
+                                                        {"when", join(guards, ";")}, {"done", key("done_", tail)}};
+            if (any)
+                after["join"] = graph::ANY;
+            chains += element("After", after, "      ", inner);
         }
         const auto sequence = (compiled.admit.empty() ? std::string() : element("Update", compiled.admit, "      ")) +
                               element("Parallel", {{"name", "The graph"}, {"success_count", "-1"}, {"failure_count", "1"}},

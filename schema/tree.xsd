@@ -179,6 +179,7 @@
         <xs:attributeGroup ref="commonAttributeGroup"/>
         <xs:attribute name="after" type="stringOrBlackboardType" default=""/>
         <xs:attribute name="done" type="stringOrBlackboardType" use="required"/>
+        <xs:attribute name="join" type="stringOrBlackboardType" default="All"/>
         <xs:attribute name="when" type="stringOrBlackboardType" default=""/>
     </xs:complexType>
     <xs:complexType name="AlwaysFailureType">

@@ -130,6 +130,48 @@ TEST(Compile, ChainsTheGraphWithItsGuards)
     EXPECT_EQ(compiled.xml.find("<BehaviorTree ID=\"Unit\""), compiled.xml.find("<BehaviorTree"));
 }
 
+TEST(Compile, WhatTwoBranchesShareRunsAfterEitherAndAfterBothWhereItsJoinIsAll)
+{
+    // the shuttle's release after Unloading, made the rejected unit's too: one process for both branches (17.7)
+    const auto &f = fixture();
+    auto graph = f.graph;
+    const auto of = [&](const std::string &capability)
+    {
+        for (const auto &[path, p] : graph.processes)
+            if (p.capability == LAB + capability)
+                return path;
+        return std::string();
+    };
+    const auto unloading = of("Unloading"), rejecting = of("Rejecting");
+    std::string shared;
+    for (const auto &e : graph.edges)
+        if (e.first == unloading && graph.processes.at(e.second).capability == LAB + "Releasing")
+            shared = e.second;
+    ASSERT_FALSE(shared.empty());
+    graph.edges.push_back({"ProcessStructure/Precedes/shared", rejecting, shared, std::nullopt, std::nullopt});
+    const auto after = [&](const std::string &xml)
+    {
+        const auto at = xml.find("<After after=\"", xml.rfind("<After", xml.find("name=\"After " + graph.processes.at(shared).name + "\"")));
+        return xml.substr(at, xml.find('>', at) - at);
+    };
+    const auto compiled = exec::compile::compile(graph, f.line, f.reading, f.info.product);
+    const auto ran = [&](const std::string &path)
+    {
+        char buffer[16];
+        std::snprintf(buffer, sizeof buffer, "done_%02zu=ran", static_cast<size_t>(
+                          std::find(compiled.order.begin(), compiled.order.end(), path) - compiled.order.begin()));
+        return std::string(buffer);
+    };
+    const auto either = after(compiled.xml);
+    EXPECT_NE(either.find("join=\"Any\""), std::string::npos) << either;
+    EXPECT_NE(either.find(ran(unloading)), std::string::npos) << either;
+    EXPECT_NE(either.find(ran(rejecting)), std::string::npos) << either;
+    graph.processes.at(shared).join = "All";
+    const auto both = after(exec::compile::compile(graph, f.line, f.reading, f.info.product).xml);
+    EXPECT_EQ(both.find("join="), std::string::npos) << both;
+    EXPECT_EQ(both.find("=ran"), std::string::npos) << both;
+}
+
 TEST(Compile, RefusesAGraphThatBreaksItsRules)
 {
     auto graph = fixture().graph;

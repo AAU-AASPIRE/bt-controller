@@ -639,6 +639,45 @@ TEST_F(Fixture, AChainStartsOnceThoseBeforeItEndedAndIsSkippedWhereItsGuardDoesN
     EXPECT_FALSE(bb->getAnyLocked("later") && !bb->getAnyLocked("later")->empty());
 }
 
+TEST_F(Fixture, AChainAfterTwoBranchesRunsAfterEitherWhereItsJoinIsAny)
+{
+    invoker.answer = [this](const json &inputs)
+    {
+        calls.push_back(inputs);
+        return json{{"ErrorID", 0}, {"Weight", 2.5}};
+    };
+    // Filling out of tolerance: rejected, not unloaded; the shuttle is released after either (spec 17.7)
+    auto t = factory.createTreeFromText(leafTree(R"(<Parallel success_count="-1" failure_count="1">
+        <After name="unload" after="done_00" when="outcome_00=InTolerance" done="done_01"><Script code="unloaded:=true"/></After>
+        <After name="reject" after="done_00" when="outcome_00=OutOfTolerance" done="done_02"><Script code="rejected:=true"/></After>
+        <After name="release" after="done_01;done_02" when="done_01=ran;done_02=ran" join="Any" done="done_03"><Script code="released:=true"/></After>
+        <After name="never" after="done_01" when="done_01=ran" join="Any" done="done_04"><Script code="wrong:=true"/></After>
+        <After name="fill" after="" when="" done="done_00">)" + fillLeaf("", "Leaf", R"(outcome="{outcome_00}")") + R"(</After>
+        </Parallel>)"));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    const auto bb = t.rootBlackboard();
+    EXPECT_EQ(bb->get<std::string>("done_01"), "skipped");
+    EXPECT_EQ(bb->get<std::string>("done_02"), "ran");
+    EXPECT_EQ(bb->get<std::string>("done_03"), "ran") << "one true edge is enough";
+    EXPECT_EQ(bb->get<std::string>("done_04"), "skipped") << "no edge is true";
+}
+
+TEST_F(Fixture, AfterTwoInspectionsAUnitIsUnloadedOnlyIfBothPassedAndRejectedIfOneFailed)
+{
+    for (const auto &[top, side, unloaded] : {std::tuple{"Passed", "Passed", true}, {"Passed", "Failed", false}, {"Failed", "Failed", false}})
+    {
+        auto t = factory.createTreeFromText(leafTree(R"(<Parallel success_count="-1" failure_count="1">
+            <After name="top" after="" done="done_00"><Script code="outcome_00:=')" + std::string(top) + R"('"/></After>
+            <After name="side" after="" done="done_01"><Script code="outcome_01:=')" + std::string(side) + R"('"/></After>
+            <After name="unload" after="done_00;done_01" when="outcome_00=Passed;outcome_01=Passed" done="done_02"><AlwaysSuccess/></After>
+            <After name="reject" after="done_00;done_01" when="outcome_00=Failed;outcome_01=Failed" join="Any" done="done_03"><AlwaysSuccess/></After>
+            </Parallel>)"));
+        ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+        EXPECT_EQ(t.rootBlackboard()->get<std::string>("done_02"), unloaded ? "ran" : "skipped") << top << " " << side;
+        EXPECT_EQ(t.rootBlackboard()->get<std::string>("done_03"), unloaded ? "skipped" : "ran") << top << " " << side;
+    }
+}
+
 TEST_F(Fixture, TheLabsCompiledGraphIsATreeTheControllerBuilds)
 {
     std::ifstream in(std::string(FIXTURES_DIR) + "/line_envs.json");
