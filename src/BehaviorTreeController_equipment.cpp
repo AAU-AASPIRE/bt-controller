@@ -332,6 +332,8 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid, const st
         tree_xml_ = compiledTree(*aas_client_, state_store_.get(), pid, orderInstances(order_aas_id), compiled_process_);
         if (tree_xml_.empty())
             tree_xml_ = aas_client_->fetchBehaviourTree(pid);
+        else
+            capabilities_->keep(compiled_process_->line.submodels());
         // One tree built and checked now, so a tree that does not fit stops before any unit is admitted.
         auto bb = BT::Blackboard::create();
         bb->set("unit", std::string("urn:uuid:00000000-0000-0000-0000-000000000000"));

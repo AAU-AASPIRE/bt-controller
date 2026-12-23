@@ -392,6 +392,13 @@ namespace exec
         return valueOnly(resolveElement([this](const std::string &id) { return submodel(id); }, keys));
     }
 
+    void AasCapabilityResolver::keep(const std::vector<nlohmann::json> &submodels)
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        for (const auto &submodel : submodels)
+            submodels_.insert_or_assign(submodel.value("id", ""), submodel);
+    }
+
     void AasCapabilityResolver::clear()
     {
         std::lock_guard<std::mutex> lock(mutex_);

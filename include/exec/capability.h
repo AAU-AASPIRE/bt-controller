@@ -78,6 +78,8 @@ namespace exec
         nlohmann::json elementValue(const nlohmann::json &keys) override;
         /// Forget what was read (a new run reads the AAS again).
         void clear();
+        /// Take submodels read already, instead of reading them again.
+        void keep(const std::vector<nlohmann::json> &submodels);
 
     private:
         std::string base_url_;
