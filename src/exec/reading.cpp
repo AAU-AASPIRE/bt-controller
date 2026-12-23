@@ -1,6 +1,5 @@
 #include "exec/reading.h"
 
-#include "exec/capability.h"
 #include "exec/graph.h"
 
 #include <algorithm>
@@ -531,8 +530,7 @@ namespace exec::reading
                 if (const auto *call = find(relations, CALL))
                 {
                     found.has_call = true;
-                    const auto linked = withLinkedInputs(container, *call); // the properties' PropertyRealizedBy (D74)
-                    if (const auto *listed = find(linked, CALL_INPUTS))
+                    if (const auto *listed = find(*call, CALL_INPUTS))
                         for (const auto &item : children(*listed))
                         {
                             CallInput input;

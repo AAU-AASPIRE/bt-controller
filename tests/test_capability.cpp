@@ -4,7 +4,6 @@
 #include <gtest/gtest.h>
 
 #include "call_helpers.h"
-#include "exec/reading.h"
 
 using namespace call_helpers;
 using nlohmann::json;
@@ -72,43 +71,6 @@ TEST(Capability, ResolvesFillingFromTheModulesAas)
     EXPECT_EQ(exec::callInputs(*resolved.call, subjects, {{"InsertPosition", 40.0}}),
               (json{{"Volume", 2.0}, {"InsertPosition", 40.0}}));
     EXPECT_EQ(exec::callOutcome(*resolved.call, {{"ErrorID", 0}, {"Weight", 2.3}}, subjects), "OutOfTolerance");
-}
-
-TEST(Capability, ThePropertiesLinkedToTheInputsSayWhatTheCallsInputsSay)
-{
-    // Filling's FillVolume and InsertPosition name the input they are sent to (PropertyRealizedBy, D74): without the Call's
-    // Inputs the same is sent, and the same inputs are read for the compilation.
-    auto all = loadFixture("filling_module.json");
-    all["assetAdministrationShells"] = json::array({{{"id", AAS}, {"submodels", json::array()}}});
-    for (const auto &submodel : all["submodels"])
-        all["assetAdministrationShells"][0]["submodels"].push_back(
-            {{"type", "ModelReference"}, {"keys", json::array({key("Submodel", submodel["id"])})}});
-    auto bare = all;
-    auto &call = callOf(bare)["value"];
-    const auto inputs = std::find_if(call.begin(), call.end(), [](const json &e) { return e["idShort"] == "Inputs"; });
-    ASSERT_NE(inputs, call.end());
-    call.erase(inputs);
-
-    const auto stated = exec::resolveCapability(source(all), filling()), linked = exec::resolveCapability(source(bare), filling());
-    EXPECT_EQ(callOf(all), stated.call->call) << "an input the Call states is not sent twice";
-    const json rim = {{"https://smartproductionlab.aau.dk/semantics/RimHeight", 35.0}};
-    const json subjects = json::array({{{"id", AAS}}, {{"id", "urn:uuid:1"}, {"state", rim}}, {{"id", "x"}, {"value", 2.0}},
-                                       {{"id", "y"}, {"value", {{"min", 1.9}, {"max", 2.1}}}}, {{"id", "shuttle"}}});
-    const json sent = {{"Volume", 2.0}, {"InsertPosition", 40.0}};
-    EXPECT_EQ(exec::callInputs(*stated.call, subjects, {{"InsertPosition", 40.0}}), sent);
-    EXPECT_EQ(exec::callInputs(*linked.call, subjects, {{"InsertPosition", 40.0}}), sent);
-    EXPECT_ANY_THROW(exec::callInputs(*linked.call, subjects)) << "the insert position is still the plan's to give";
-
-    const auto read = [](const json &environment)
-    {
-        std::map<std::string, std::pair<int, int>> found;
-        for (const auto &c : exec::reading::read(exec::reading::Environment::fromEnvironments(json::array({environment})), {}).capabilities)
-            for (const auto &input : c.inputs)
-                found[input.target] = {static_cast<int>(input.operand.kind), input.operand.index};
-        return found;
-    };
-    EXPECT_EQ(read(all).size(), 2u);
-    EXPECT_EQ(read(all), read(bare));
 }
 
 TEST(Capability, TheHashIsThatOfTheCallsJsonAndChangesWithIt)

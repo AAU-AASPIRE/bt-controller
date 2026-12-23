@@ -3,7 +3,6 @@
 #include "http.h"
 #include "utils.h"
 
-#include <algorithm>
 #include <deque>
 #include <stdexcept>
 
@@ -15,15 +14,6 @@ namespace exec
         const std::string ONE_OF = LAB + "execution/OneOf/1/0";
         const std::string CALL = LAB + "execution/Call/1/0";
         const std::string EFFECT_END = LAB + "execution/EffectSet/End/1/0";
-        const std::string CALL_INPUTS = LAB + "execution/Call/Inputs/1/0";
-        const std::string CALL_INPUT = LAB + "execution/Call/Input/1/0";
-        const std::string CALL_VARIABLE = LAB + "execution/Call/Input/Variable/1/0";
-        const std::string TERM_FORMULA = LAB + "execution/Term/Formula/1/0";
-        const std::string TERM_VALUE_REFERENCE = LAB + "execution/Term/ValueReference/1/0";
-        const std::string SUBJECT_REQUIREMENT = LAB + "execution/Subject/Requirement/1/0";
-        const std::string CALCULATED_BY = LAB + "execution/PropertyCalculatedBy/1/0";
-        const std::string PROPERTY_SET = "https://admin-shell.io/idta/CapabilityDescription/PropertySet/1/0";
-        const std::string PROPERTY_REALIZED_BY = "https://admin-shell.io/idta/CapabilityDescription/PropertyRealizedBy/1/0";
         const std::string REALIZED_BY = "https://admin-shell.io/idta/CapabilityDescription/CapabilityRealizedBy/1/0";
 
         std::string semanticId(const nlohmann::json &element)
@@ -51,68 +41,6 @@ namespace exec
                 if (c.value("idShort", "") == id_short)
                     return &c;
             return nullptr;
-        }
-
-        nlohmann::json semantic(const std::string &iri)
-        {
-            return {{"type", "ExternalReference"}, {"keys", nlohmann::json::array({{{"type", "GlobalReference"}, {"value", iri}}})}};
-        }
-
-        std::vector<std::string> supplemental(const nlohmann::json &element)
-        {
-            std::vector<std::string> out;
-            for (const auto &id : element.value("supplementalSemanticIds", nlohmann::json::array()))
-                if (const auto keys = id.value("keys", nlohmann::json::array()); !keys.empty())
-                    out.push_back(keys[0].value("value", ""));
-            return out;
-        }
-
-        bool has(const std::vector<std::string> &all, const std::string &one)
-        {
-            return std::find(all.begin(), all.end(), one) != all.end();
-        }
-
-        nlohmann::json referenceElement(const std::string &id_short, const std::string &iri, const nlohmann::json &reference)
-        {
-            return {{"modelType", "ReferenceElement"}, {"idShort", id_short}, {"semanticId", semantic(iri)}, {"value", reference}};
-        }
-
-        /// The operand a property linked to an input gives it (withLinkedInputs).
-        nlohmann::json linkedOperand(const nlohmann::json &container, const nlohmann::json &property, const nlohmann::json &link)
-        {
-            const nlohmann::json *value = nullptr;
-            for (const auto &c : children(property))
-            {
-                if (semanticId(c) == CALCULATED_BY)
-                {
-                    auto formula = c;
-                    formula["idShort"] = "Formula";
-                    formula["semanticId"] = semantic(TERM_FORMULA);
-                    return formula;
-                }
-                if (!value && !supplemental(c).empty())
-                    value = &c;
-            }
-            const auto first = link.value("first", nlohmann::json::object());
-            const auto *relations = child(container, "CapabilityRelations");
-            const auto *subjects = relations ? child(*relations, "Subjects") : nullptr;
-            const auto keys = first.value("keys", nlohmann::json::array());
-            // first names .../<capability>/<property set>/<property>/<value>
-            if (value && value->value("modelType", "") == "Range" && subjects && keys.size() > 3)
-                for (size_t i = 0; i < children(*subjects).size(); ++i)
-                {
-                    const auto &subject = children(*subjects)[i];
-                    const auto stands_for = subject.value("value", nlohmann::json::object()).value("keys", nlohmann::json::array());
-                    if (!has(supplemental(subject), SUBJECT_REQUIREMENT) || stands_for.empty() ||
-                        !has(supplemental(*value), stands_for[0].value("value", "")))
-                        continue;
-                    nlohmann::json at(keys.begin(), keys.end() - 3);
-                    at.push_back({{"type", "SubmodelElementCollection"}, {"value", "CapabilityRelations"}});
-                    at.push_back({{"type", "SubmodelElementList"}, {"value", "Subjects"}});
-                    at.push_back({{"type", "ReferenceElement"}, {"value", std::to_string(i)}});
-                    return referenceElement("ValueReference", TERM_VALUE_REFERENCE, {{"type", "ModelReference"}, {"keys", at}});
-                }
-            return referenceElement("ValueReference", TERM_VALUE_REFERENCE, first);
         }
 
         std::string keysText(const nlohmann::json &keys)
@@ -224,38 +152,6 @@ namespace exec
         return bt_utils::sha256Hex(call.dump());
     }
 
-    nlohmann::json withLinkedInputs(const nlohmann::json &container, nlohmann::json call)
-    {
-        auto linked = nlohmann::json::array();
-        std::set<std::string> stated;
-        for (const auto &c : children(call))
-            if (semanticId(c) == CALL_INPUTS)
-                for (const auto &input : children(c))
-                    if (const auto *variable = child(input, "Variable"))
-                        stated.insert(keysText(keysOf(variable->at("value"))));
-        for (const auto &set : children(container))
-            if (semanticId(set) == PROPERTY_SET)
-                for (const auto &property : children(set))
-                    for (const auto &link : children(property))
-                        if (semanticId(link) == PROPERTY_REALIZED_BY && stated.insert(keysText(keysOf(link.at("second")))).second)
-                            linked.push_back({{"modelType", "SubmodelElementCollection"},
-                                              {"semanticId", semantic(CALL_INPUT)},
-                                              {"value", nlohmann::json::array({referenceElement("Variable", CALL_VARIABLE, link["second"]),
-                                                                               linkedOperand(container, property, link)})}});
-        if (linked.empty())
-            return call;
-        for (auto &c : call["value"])
-            if (semanticId(c) == CALL_INPUTS)
-            {
-                for (auto &input : linked)
-                    c["value"].push_back(std::move(input));
-                return call;
-            }
-        call["value"].push_back({{"modelType", "SubmodelElementList"}, {"idShort", "Inputs"}, {"semanticId", semantic(CALL_INPUTS)},
-                                 {"value", std::move(linked)}});
-        return call;
-    }
-
     nlohmann::json resolveElement(const SubmodelSource &submodels, const nlohmann::json &reference)
     {
         const auto keys = keysOf(reference);
@@ -348,7 +244,7 @@ namespace exec
         if (!call)
             throw std::runtime_error(out.container + " has no Call");
         auto model = std::make_shared<CallModel>();
-        model->call = withLinkedInputs(container, *call);
+        model->call = *call;
         out.call_hash = callHash(*call);
         if (effects)
             for (const auto &section : children(*effects))
@@ -377,7 +273,7 @@ namespace exec
 
         // the AAS elements the operands reference, resolved once: the Call's must resolve, the End terms' may not
         std::vector<nlohmann::json> references;
-        operandReferences(model->call, references);
+        operandReferences(*call, references);
         for (const auto &keys : references)
         {
             try
