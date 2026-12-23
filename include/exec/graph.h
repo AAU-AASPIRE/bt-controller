@@ -2,6 +2,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -52,7 +53,10 @@ namespace exec::graph
         std::vector<std::string> distinct_from;
     };
 
-    /// A leaf: the capability it requires (its meaning, a vocabulary IRI), its binding, and the product step it refines.
+    inline constexpr const char *ANY = "Any", *ALL = "All"; // a process's Join
+
+    /// A leaf: the capability it requires (its meaning, a vocabulary IRI), its binding, the product step it refines, and
+    /// what it needs of several edges into it (its Join): one of them true (Any, also where it states none) or All.
     struct Process
     {
         std::string path;
@@ -60,6 +64,9 @@ namespace exec::graph
         std::string capability;
         std::optional<Binding> binding;
         std::optional<std::string> refines;
+        std::optional<std::string> join;
+
+        bool needsAll() const { return join == ALL; }
     };
 
     /// first ends before second starts; guarded by an outcome of first's capability (its meaning) or by a Guard.
@@ -90,6 +97,9 @@ namespace exec::graph
         std::map<std::string, std::set<std::string>> after() const;
         /// Each process -> the processes an edge leads to it from.
         std::map<std::string, std::set<std::string>> before() const;
+        /// Each process -> whether it runs or is skipped (section 17.2 (3)), where `holds` says of each guarded edge whether
+        /// its guard holds once its first process has succeeded.
+        std::map<std::string, bool> runs(const std::function<bool(const Edge &)> &holds) const;
     };
 
     inline constexpr const char *PROCESS_STRUCTURE = "https://smartproductionlab.aau.dk/ProcessStructure/2/0/Submodel";

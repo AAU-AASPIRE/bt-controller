@@ -14,7 +14,8 @@ namespace exec::graph
         const std::string PRECEDES_SET = STRUCTURE + "/PrecedesSet/1/0", PRECEDES = STRUCTURE + "/Precedes/1/0";
         const std::string OUTCOME = STRUCTURE + "/Precedes/Outcome/1/0", CONDITION = STRUCTURE + "/Precedes/Condition/1/0";
         const std::string GUARDS = STRUCTURE + "/Guards/1/0", GUARD = STRUCTURE + "/Guard/1/0";
-        const std::string REFINES = STRUCTURE + "/Refines/1/0";
+        const std::string REFINES = STRUCTURE + "/Refines/1/0", JOIN = STRUCTURE + "/Process/Join/1/0";
+        constexpr std::size_t JOIN_RUNS = 4096; // combinations of outcomes a Join is judged by (section 17.8)
         const std::string ROLES = STRUCTURE + "/Roles/1/0", ROLE = STRUCTURE + "/Role/1/0";
         const std::string ROLE_TYPE = STRUCTURE + "/Role/Type/1/0", ROLE_ONLY = STRUCTURE + "/Role/Only/1/0",
                           ROLE_DISTINCT = STRUCTURE + "/Role/DistinctFrom/1/0";
@@ -145,6 +146,71 @@ namespace exec::graph
         }
     }
 
+    namespace
+    {
+        /// Whether the process at `path` has to state a Join and does not (section 17.8, as modplan's _join_missing): what is
+        /// decided before it can make the edges into it true in more than one way, neither always all nor always one.
+        bool joinMissing(const Graph &graph, const std::string &path)
+        {
+            std::map<std::string, std::vector<const Edge *>> into;
+            for (const auto &edge : graph.edges)
+                into[edge.second].push_back(&edge);
+            if (graph.processes.at(path).join || into[path].size() < 2)
+                return false;
+            Graph part; // the processes before it, and it
+            std::vector<std::string> open{path};
+            while (!open.empty())
+            {
+                const auto at = open.back();
+                open.pop_back();
+                if (!part.processes.emplace(at, graph.processes.at(at)).second)
+                    continue;
+                for (const auto *edge : into[at])
+                {
+                    part.edges.push_back(*edge);
+                    open.push_back(edge->first);
+                }
+            }
+            // what is decided: (process, "") its outcome, "" being one no guard names; (process, guard) whether it holds
+            std::map<std::pair<std::string, std::string>, std::vector<std::string>> options;
+            for (const auto &edge : part.edges)
+                if (edge.outcome)
+                {
+                    auto &named = options.try_emplace({edge.first, ""}, std::vector<std::string>{""}).first->second;
+                    if (std::find(named.begin(), named.end(), *edge.outcome) == named.end())
+                        named.push_back(*edge.outcome);
+                }
+                else if (edge.condition)
+                    options[{edge.first, *edge.condition}] = {"holds", ""};
+            std::size_t runs = 1;
+            for (const auto &[_, values] : options)
+                if ((runs *= values.size()) > JOIN_RUNS)
+                    return true;
+            std::set<std::size_t> counts;
+            for (std::size_t run = 0; run < runs; ++run)
+            {
+                std::map<std::pair<std::string, std::string>, std::string> decided;
+                auto rest = run;
+                for (const auto &[what, values] : options)
+                {
+                    decided[what] = values[rest % values.size()];
+                    rest /= values.size();
+                }
+                const auto holds = [&](const Edge &edge)
+                {
+                    if (edge.outcome)
+                        return decided.at({edge.first, ""}) == *edge.outcome;
+                    return !edge.condition || !decided.at({edge.first, *edge.condition}).empty();
+                };
+                const auto ran = part.runs(holds);
+                if (const auto n = std::count_if(into[path].begin(), into[path].end(),
+                                                 [&](const Edge *edge) { return ran.at(edge->first) && holds(*edge); }))
+                    counts.insert(static_cast<std::size_t>(n));
+            }
+            return counts.size() > 1 || (counts.size() == 1 && *counts.begin() != 1 && *counts.begin() != into[path].size());
+        }
+    }
+
     std::string elementIdentity(const std::string &submodel_id, const std::vector<std::string> &parts)
     {
         std::string path;
@@ -170,6 +236,31 @@ namespace exec::graph
         std::map<std::string, std::set<std::string>> found;
         for (const auto &e : edges)
             found[e.second].insert(e.first);
+        return found;
+    }
+
+    std::map<std::string, bool> Graph::runs(const std::function<bool(const Edge &)> &holds) const
+    {
+        std::map<std::string, std::vector<const Edge *>> into;
+        for (const auto &e : edges)
+            into[e.second].push_back(&e);
+        std::map<std::string, bool> found;
+        const std::function<bool(const std::string &)> run = [&](const std::string &path) -> bool
+        {
+            if (const auto it = found.find(path); it != found.end())
+                return it->second;
+            found[path] = false; // a cycle (graph.cycle) decides nothing
+            const auto process = processes.find(path);
+            if (process == processes.end())
+                return false;
+            const auto &incoming = into[path];
+            const auto edge = [&](const Edge *e) { return run(e->first) && (!e->guarded() || holds(*e)); };
+            return found[path] = incoming.empty() || (process->second.needsAll()
+                                                          ? std::all_of(incoming.begin(), incoming.end(), edge)
+                                                          : std::any_of(incoming.begin(), incoming.end(), edge));
+        };
+        for (const auto &[path, _] : processes)
+            run(path);
         return found;
     }
 
@@ -245,6 +336,8 @@ namespace exec::graph
                         process.refines = elementIdentity(k[0].value("value", ""), parts);
                     }
                 }
+                if (const auto *join = one(*element, JOIN))
+                    process.join = text(join);
                 if (const auto *binding = one(*element, BINDING))
                 {
                     Binding b;
@@ -316,6 +409,7 @@ namespace exec::graph
                 report("graph.binding", path);
         }
         std::map<std::string, std::set<std::string>> order;
+        bool sound = true; // the edges: whether the joins can be judged
         for (const auto &[path, _] : graph.processes)
             order[path];
         for (size_t i = 0; i < graph.edges.size(); ++i)
@@ -324,17 +418,30 @@ namespace exec::graph
             if (!graph.processes.count(edge.first) || !graph.processes.count(edge.second) || edge.first == edge.second)
             {
                 report("graph.precedes", edge.path);
+                sound = false;
                 continue;
             }
             order[edge.first].insert(edge.second);
             const bool annotated = edges[i]->value("modelType", "") == "AnnotatedRelationshipElement";
             if (annotated && edge.outcome.has_value() == edge.condition.has_value())
+            {
                 report("graph.guard", edge.path);
+                sound = false;
+            }
             if (edge.condition && !graph.guards.count(*edge.condition))
+            {
                 report("graph.guard-condition", edge.path);
+                sound = false;
+            }
         }
         if (cyclic(order))
+        {
             report("graph.cycle", name);
+            sound = false;
+        }
+        for (const auto &[path, process] : graph.processes)
+            if ((process.join && process.join != ANY && process.join != ALL) || (sound && joinMissing(graph, path)))
+                report("graph.join", path);
         std::sort(graph.findings.begin(), graph.findings.end());
         graph.findings.erase(std::unique(graph.findings.begin(), graph.findings.end()), graph.findings.end());
         return graph;

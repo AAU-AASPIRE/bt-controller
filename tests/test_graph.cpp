@@ -97,6 +97,80 @@ TEST(Graph, SaysWhatBreaksTheGraphsOwnRules)
     EXPECT_NE(std::find(graph.findings.begin(), graph.findings.end(), "graph.cycle ProcessStructure"), graph.findings.end());
 }
 
+namespace
+{
+    /// Two inspections in parallel, then Unload where both passed and Reject where one failed, each stating `joins` of it.
+    nlohmann::json inspected(const std::map<std::string, std::string> &joins)
+    {
+        const std::string S = "https://smartproductionlab.aau.dk/ProcessStructure";
+        const auto sid = [](const std::string &id) { return nlohmann::json{{"keys", {{{"type", "GlobalReference"}, {"value", id}}}}}; };
+        const auto process = [&](const std::string &name)
+        {
+            return nlohmann::json{{"type", "ModelReference"}, {"keys", {{{"type", "Submodel"}, {"value", "urn:s"}},
+                                                                        {{"type", "SubmodelElementCollection"}, {"value", "Processes"}},
+                                                                        {{"type", "SubmodelElementCollection"}, {"value", name}}}}};
+        };
+        auto processes = nlohmann::json::array(), edges = nlohmann::json::array();
+        for (const std::string name : {"Reject", "Side", "Top", "Unload"})
+        {
+            nlohmann::json made = {{"idShort", name}, {"modelType", "SubmodelElementCollection"},
+                                   {"semanticId", sid(S + "/Process/1/0")}, {"value", nlohmann::json::array()}};
+            if (joins.count(name))
+                made["value"].push_back({{"idShort", "Join"}, {"modelType", "Property"},
+                                         {"semanticId", sid(S + "/Process/Join/1/0")}, {"value", joins.at(name)}});
+            processes.push_back(made);
+        }
+        for (const std::string first : {"Side", "Top"})
+            for (const auto &[second, outcome] : std::map<std::string, std::string>{{"Reject", "Failed"}, {"Unload", "Passed"}})
+                edges.push_back({{"idShort", first + "_" + second}, {"modelType", "AnnotatedRelationshipElement"},
+                                 {"semanticId", sid(S + "/Precedes/1/0")}, {"first", process(first)}, {"second", process(second)},
+                                 {"annotations", {{{"idShort", "Outcome"}, {"modelType", "ReferenceElement"},
+                                                   {"semanticId", sid(S + "/Precedes/Outcome/1/0")}, {"value", sid(outcome)}}}}});
+        return {{"idShort", "S"}, {"id", "urn:s"}, {"semanticId", sid(exec::graph::PROCESS_STRUCTURE)},
+                {"submodelElements", {{{"idShort", "Processes"}, {"modelType", "SubmodelElementCollection"},
+                                       {"semanticId", sid(S + "/Processes/1/0")}, {"value", processes}},
+                                      {{"idShort", "Precedes"}, {"modelType", "SubmodelElementCollection"},
+                                       {"semanticId", sid(S + "/PrecedesSet/1/0")}, {"value", edges}}}}};
+    }
+
+    std::vector<std::string> joinFindings(const exec::graph::Graph &graph)
+    {
+        std::vector<std::string> found;
+        for (const auto &finding : graph.findings)
+            if (finding.rfind("graph.join", 0) == 0)
+                found.push_back(finding.substr(finding.rfind('/') + 1));
+        return found;
+    }
+}
+
+TEST(Graph, AJoinIsStatedWhereWhatWasDecidedBeforeLeavesItOpen)
+{
+    using V = std::vector<std::string>;
+    const auto found = [](const std::map<std::string, std::string> &joins)
+    { return joinFindings(exec::graph::readGraph(inspected(joins), "p")); };
+    EXPECT_EQ(found({}), (V{"Reject", "Unload"}));
+    EXPECT_EQ(found({{"Unload", "All"}}), (V{"Reject"}));
+    EXPECT_EQ(found({{"Unload", "All"}, {"Reject", "Any"}}), V{});
+    EXPECT_EQ(found({{"Unload", "Most"}, {"Reject", "Any"}}), (V{"Unload"})) << "neither Any nor All";
+    // the planned graph: processes in parallel, and the branches of one outcome
+    EXPECT_EQ(joinFindings(exec::graph::readGraph(load("process_structure.json"), "p")), V{});
+}
+
+TEST(Graph, AProcessRunsByItsJoin)
+{
+    const auto graph = exec::graph::readGraph(inspected({{"Unload", "All"}, {"Reject", "Any"}}), "p");
+    const auto runs = [&](const std::string &top, const std::string &side)
+    {
+        const auto ran = graph.runs([&](const exec::graph::Edge &edge)
+                                    { return *edge.outcome == (edge.first == "S/Processes/Top" ? top : side); });
+        return std::pair(ran.at("S/Processes/Unload"), ran.at("S/Processes/Reject"));
+    };
+    EXPECT_EQ(runs("Passed", "Passed"), std::pair(true, false));
+    EXPECT_EQ(runs("Passed", "Failed"), std::pair(false, true));
+    EXPECT_EQ(runs("Failed", "Failed"), std::pair(false, true));
+    EXPECT_EQ(runs("Passed", "NotReported"), std::pair(false, false));
+}
+
 TEST(Graph, WritesAnElementsIdentityAsTheReaderDoes)
 {
     EXPECT_EQ(exec::graph::elementIdentity("sm", {"Steps", "0", "Value"}), "sm#Steps[0].Value");
