@@ -133,6 +133,24 @@ namespace exec::scheduling
                   const std::map<std::string, std::deque<std::string>> &order,
                   const std::map<std::string, std::string> &held, const std::string &task);
 
+    /// The instance to fill `role` for `task`, about to start, in place of the one the schedule gave it: which of several
+    /// alike takes a unit is decided when it starts, by what is so then and not when the schedule was made (D78). Of those
+    /// that are free, wait for nothing but `pending` and take as long as the given one at every leaf once under way, the
+    /// one done soonest from the state it is in (`now`: problem() of this task with the present state; Leaf::first). What
+    /// makes one sooner is the Duration its capability declares, whatever that depends on. None where the given one is as
+    /// soon, or is itself not to be exchanged.
+    std::optional<std::string> sooner(const schedule::Process &now, const schedule::Schedule &schedule,
+                                      const std::map<std::string, std::deque<std::string>> &order,
+                                      const std::map<std::string, std::vector<std::string>> &eligible,
+                                      const std::vector<std::string> &pending,
+                                      const std::map<std::string, std::string> &held, const std::string &task,
+                                      const std::string &role);
+
+    /// What `pending` were to do on instance `a` they do on `b`, and the other way round: the order and the times stand.
+    /// The turns are the ledger's to exchange. The tasks whose instances changed.
+    std::vector<std::string> exchange(schedule::Schedule &schedule, const std::vector<std::string> &pending,
+                                      const std::string &a, const std::string &b);
+
     /// The first of `pending` (in the order they are to start) that a new schedule leaves as they are, so that they may
     /// be admitted while it is made (D72): on eligible instances, first in the `order` on what their opening claims occupy,
     /// and that free (`held`: what is `taken`) or without another to choose: none is kept waiting for an instance where

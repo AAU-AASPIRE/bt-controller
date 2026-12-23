@@ -606,6 +606,8 @@ namespace
         schedule::Time solving = 0;                        // how long a solve takes, the line going on meanwhile
         bool keeps = true;                                 // whether the next unit is kept, and admitted meanwhile (D72)
         std::size_t kept_admitted = 0;                     // those admitted while it was solved
+        std::function<void(Line &)> shuffle;               // what stands where before a unit starts; set: it takes the soonest
+        std::size_t exchanged = 0;                         // those that started on another instance than scheduled (D78)
         schedule::Time waited = 0;                         // the longest a unit held one opening claim without the next
         std::map<std::string, std::map<std::string, std::string>> instances; // task -> role -> instance, as admitted
         std::map<std::string, schedule::Time> admitted_at;
@@ -701,6 +703,8 @@ namespace
                 {
                     const auto task = pending.front();
                     kept_admitted += answer.has_value();
+                    if (shuffle && !answer)
+                        takeSoonest(task, taken());
                     pending.erase(pending.begin());
                     instances[task] = schedule.assignments.at(task);
                     admitted_at[task] = now;
@@ -744,6 +748,20 @@ namespace
                 else if (!want.empty() && (!pending.empty() || (want != "ended" && !running.empty())))
                     solve(want);
             }
+        }
+
+        void takeSoonest(const std::string &task, const std::map<std::string, std::string> &held)
+        {
+            shuffle(*this);
+            const auto present = exec::scheduling::problem(f.graph, f.line, f.reading, eligible, {task}, positions);
+            const auto other = exec::scheduling::sooner(present.processes.front(), schedule, turns.order(), eligible, pending, held,
+                                                        task, sharedRole());
+            if (!other)
+                return;
+            const auto given = schedule.assignments.at(task).at(sharedRole());
+            exec::scheduling::exchange(schedule, pending, given, *other);
+            turns.exchange(given, *other);
+            ++exchanged;
         }
 
         static std::string roleOf(const Running &unit, const std::string &instance)
@@ -1062,4 +1080,70 @@ TEST(Rescheduling, WhereNoneRunsAndNoneCanBeMadeTheBatchIsClosedNotHeldForEver)
         ASSERT_TRUE(silent.take(i * 2 * Agenda::RETRY));
         EXPECT_EQ(silent.answered(Answer::None, "failure", false, i * 2 * Agenda::RETRY), i == Agenda::TRIES);
     }
+}
+
+// ── Which of several alike a unit takes, decided when it starts (D78) ──
+
+TEST(LateChoice, OfThoseAlikeAndFreeTheOneDoneSoonestFromWhereItIsNow)
+{
+    const auto &f = fixture();
+    Line line;
+    line.pending = {"urn:t:1", "urn:t:2", "urn:t:3"};
+    line.solve("start");
+    ASSERT_FALSE(HasFatalFailure());
+    const auto role = line.sharedRole();
+    const auto task = line.pending.front();
+    const auto given = line.schedule.assignments.at(task).at(role);
+    std::string near;
+    for (const auto &instance : line.eligible.at(role))
+        if (instance != given)
+            near = instance;
+    auto positions = labPositions();
+    positions[near] = {{LAB + "AbsoluteX", 60}, {LAB + "AbsoluteY", 60}};
+    positions[given] = {{LAB + "AbsoluteX", 660}, {LAB + "AbsoluteY", 900}};
+    auto present = exec::scheduling::problem(f.graph, f.line, f.reading, line.eligible, {task}, positions).processes.front();
+    const auto choice = [&](const std::map<std::string, std::string> &held)
+    {
+        return exec::scheduling::sooner(present, line.schedule, line.turns.order(), line.eligible, line.pending, held, task, role);
+    };
+    EXPECT_EQ(choice({}), near);
+    EXPECT_NE(choice({{near, "urn:t:0"}}), near) << "a unit has it";
+    EXPECT_EQ(choice({{given, "urn:t:0"}}), std::nullopt) << "the unit waits for its own: nothing to exchange";
+
+    const auto before = line.schedule;
+    exec::scheduling::exchange(line.schedule, line.pending, given, near);
+    EXPECT_EQ(line.schedule.assignments.at(task).at(role), near);
+    for (std::size_t i = 0; i < before.planned.size(); ++i)
+        EXPECT_EQ(before.planned[i].start, line.schedule.planned[i].start) << "the times stand";
+    exec::scheduling::exchange(line.schedule, line.pending, given, near);
+    EXPECT_EQ(line.schedule.assignments, before.assignments) << "twice is none";
+
+    for (auto &leaf : present.leaves) // one that is slower at what it does is not alike: the scheduler's to choose
+        if (leaf.role == role)
+            leaf.durations[near] = leaf.duration + 1;
+    EXPECT_NE(choice({}), near);
+}
+
+TEST(LateChoice, ABatchRunsThroughWhereTheFreeOnesAreMovedAboutBeforeEveryStart)
+{
+    Line line(sixCarriers());
+    std::size_t turn = 0;
+    line.shuffle = [&](Line &l)
+    {
+        const auto held = exec::scheduling::held(l.f.graph, l.running);
+        std::vector<std::string> free;
+        for (const auto &instance : l.eligible.at(l.sharedRole()))
+            if (!held.count(instance))
+                free.push_back(instance);
+        ++turn;
+        for (std::size_t i = 0; i < free.size(); ++i) // the front passes on
+            l.positions[free[(i + turn) % free.size()]] = {{LAB + "AbsoluteX", 60.0 + 120.0 * static_cast<double>(i)}, {LAB + "AbsoluteY", 60}};
+    };
+    std::vector<std::string> tasks;
+    for (int i = 1; i <= 12; ++i)
+        tasks.push_back("urn:t:" + std::to_string(i));
+    line.run(tasks);
+    ASSERT_FALSE(HasFatalFailure());
+    EXPECT_EQ(line.finished.size(), tasks.size());
+    EXPECT_GT(line.exchanged, 0u);
 }

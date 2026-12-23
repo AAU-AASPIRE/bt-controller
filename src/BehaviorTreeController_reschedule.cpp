@@ -51,10 +51,60 @@ bool BehaviorTreeController::mayAdmit(const std::string &task)
                       std::find(resolving_->kept.begin(), resolving_->kept.end(), task) != resolving_->kept.end();
     if ((!agenda_.open() && !kept) || batch_->working().size() != batch_->running())
         return false; // its instances may change, or be going out of production with the unit being released
-    if (batch_->running() == 0)
-        return true; // nothing left that could free what it waits for
-    return exec::scheduling::mayStart(compiled_process_->graph, *schedule_, batch_->turns().order(),
-                                      exec::scheduling::taken(compiled_process_->graph, runningUnits(true)), task);
+    // with none running, nothing is left that could free what it waits for
+    if (batch_->running() > 0 &&
+        !exec::scheduling::mayStart(compiled_process_->graph, *schedule_, batch_->turns().order(),
+                                    exec::scheduling::taken(compiled_process_->graph, runningUnits(true)), task))
+        return false;
+    if (!resolving_) // the schedule being made has the kept one on its instances
+        takeSoonest(task);
+    return true;
+}
+
+void BehaviorTreeController::takeSoonest(const std::string &task)
+{
+    try
+    {
+        const auto &process = *compiled_process_;
+        const auto running = runningUnits(true);
+        std::set<std::string> tasks;
+        for (const auto &unit : running)
+            tasks.insert(unit.task);
+        const auto eligible = instancesNow(tasks);
+        no_instance_.clear(); // a schedule's to answer
+        std::set<std::string> roles;
+        for (const auto &path : exec::scheduling::openingClaims(process.graph))
+            if (const auto &role = process.graph.processes.at(path).binding->role; eligible.count(role) && eligible.at(role).size() > 1)
+                roles.insert(role);
+        if (roles.empty())
+            return;
+        const auto now = exec::scheduling::problem(process.graph, process.line, process.reading, eligible, {task}, positionsNow());
+        const auto pending = batch_->pending();
+        for (const auto &role : roles)
+        {
+            const auto other = exec::scheduling::sooner(now.processes.front(), *schedule_, batch_->turns().order(), eligible, pending,
+                                                        exec::scheduling::taken(process.graph, running), task, role);
+            if (!other)
+                continue;
+            const auto given = schedule_->assignments.at(task).at(role);
+            auto changed = *schedule_;
+            std::map<std::string, std::string> trees;
+            for (const auto &t : exec::scheduling::exchange(changed, pending, given, *other))
+                trees[t] = exec::compile::compile(process.graph, process.line, process.reading, process.product,
+                                                  changed.assignments.at(t)).xml;
+            schedule_ = std::move(changed); // all of it or nothing: a tree that does not compile leaves the plan as it is
+            batch_->turns().exchange(given, *other);
+            for (auto &[t, xml] : trees)
+                unit_xml_[t] = std::move(xml);
+            std::cerr << "  " << task.substr(task.rfind('/') + 1) << " starts: " << role << " "
+                      << given.substr(given.rfind('/') + 1) << " -> " << other->substr(other->rfind('/') + 1)
+                      << ", done sooner from where it is" << std::endl;
+        }
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "The unit starts on what the schedule gave it: " << e.what() << std::endl;
+    }
 }
 
 void BehaviorTreeController::reschedule()
@@ -123,6 +173,8 @@ void BehaviorTreeController::reschedule()
         if (agenda_.holds())
             kept = exec::scheduling::nextUp(process->graph, *schedule_, order,
                                             exec::scheduling::taken(process->graph, runningUnits(true)), eligible, pending);
+        if (!kept.empty())
+            takeSoonest(kept.front());
         exec::scheduling::keep(problem, process->graph, *schedule_, kept);
         const auto in = [](const std::vector<std::string> &tasks, const std::string &task)
         { return std::find(tasks.begin(), tasks.end(), task) != tasks.end(); };

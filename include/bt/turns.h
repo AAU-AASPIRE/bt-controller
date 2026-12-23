@@ -29,6 +29,8 @@ namespace bt_nodes
         /// it answers a state that is gone, and following it could have two tasks wait for each other.
         void mark() { since_.clear(); }
         bool replace(Order order);
+        /// The turns at `a` become those at `b` and the other way round (two instances alike, no task on either).
+        void exchange(const std::string &a, const std::string &b) { std::swap(order_[a], order_[b]); }
         /// The task's turn at the resource has come and its call begins: it is next there until it is on it (taken).
         void passes(const std::string &resource, const std::string &task);
         /// Whether a task has passed ahead of one the order has before it (not admitted then) since the order was set: that

@@ -170,6 +170,8 @@ private:
     /// Whether the next unit may be admitted: what it starts on is free, and no new schedule is under way that
     /// may change it.
     bool mayAdmit(const std::string &task);
+    /// The unit about to start takes, of the instances alike and free, the one done soonest as things are now (D78).
+    void takeSoonest(const std::string &task);
     /// After each tick: ask for a new schedule where one is wanted, take the one that is ready.
     void reschedule();
     void applyResolve();

@@ -735,6 +735,120 @@ namespace exec::scheduling
         return true;
     }
 
+    std::optional<std::string> sooner(const schedule::Process &now, const schedule::Schedule &schedule,
+                                      const std::map<std::string, std::deque<std::string>> &order,
+                                      const std::map<std::string, std::vector<std::string>> &eligible,
+                                      const std::vector<std::string> &pending,
+                                      const std::map<std::string, std::string> &held, const std::string &task,
+                                      const std::string &role)
+    {
+        const auto in = [](const std::vector<std::string> &all, const std::string &one)
+        { return std::find(all.begin(), all.end(), one) != all.end(); };
+        const auto assigned = schedule.assignments.find(task);
+        if (assigned == schedule.assignments.end() || !assigned->second.count(role))
+            return std::nullopt;
+        const auto given = assigned->second.at(role);
+
+        // Free, and no unit under way has a turn there still.
+        const auto open = [&](const std::string &instance)
+        {
+            const auto queue = order.find(instance);
+            return !held.count(instance) &&
+                   (queue == order.end() || std::all_of(queue->second.begin(), queue->second.end(),
+                                                        [&](const std::string &t) { return in(pending, t); }));
+        };
+        // Each pending unit's roles on either may be filled by the other.
+        const auto exchangeable = [&](const std::string &other)
+        {
+            for (const auto &t : pending)
+                if (const auto roles = schedule.assignments.find(t); roles != schedule.assignments.end())
+                    for (const auto &[name, instance] : roles->second)
+                        if (instance == given || instance == other)
+                        {
+                            const auto may = eligible.find(name);
+                            if (may == eligible.end() || !in(may->second, given) || !in(may->second, other))
+                                return false;
+                        }
+            return true;
+        };
+        const auto duration = [](const schedule::Leaf &leaf, const std::string &instance)
+        {
+            const auto own = leaf.durations.find(instance);
+            return own == leaf.durations.end() ? leaf.duration : own->second;
+        };
+        const auto alike = [&](const std::string &other)
+        {
+            return std::all_of(now.leaves.begin(), now.leaves.end(), [&](const schedule::Leaf &leaf)
+                               { return leaf.role != role || duration(leaf, given) == duration(leaf, other); });
+        };
+        const auto takes = [&](const std::string &instance)
+        {
+            schedule::Time sum = 0;
+            for (const auto &leaf : now.leaves)
+                if (leaf.role == role)
+                {
+                    const auto first = leaf.first.find(instance);
+                    sum += first == leaf.first.end() ? duration(leaf, instance) : first->second;
+                }
+            return sum;
+        };
+
+        const auto may = eligible.find(role);
+        if (may == eligible.end() || !in(may->second, given) || !open(given))
+            return std::nullopt;
+        std::optional<std::string> best;
+        auto least = takes(given);
+        for (const auto &other : may->second)
+            if (other != given && open(other) && takes(other) < least && alike(other) && exchangeable(other))
+            {
+                best = other;
+                least = takes(other);
+            }
+        return best;
+    }
+
+    std::vector<std::string> exchange(schedule::Schedule &schedule, const std::vector<std::string> &pending,
+                                      const std::string &a, const std::string &b)
+    {
+        const auto other = [&](const std::string &instance) { return instance == a ? b : instance == b ? a : instance; };
+        const auto waits = [&](const std::string &task)
+        { return std::find(pending.begin(), pending.end(), task) != pending.end(); };
+        std::vector<std::string> changed;
+        for (const auto &task : pending)
+            if (const auto roles = schedule.assignments.find(task); roles != schedule.assignments.end())
+            {
+                bool any = false;
+                for (auto &[_, instance] : roles->second)
+                    if (const auto next = other(instance); next != instance)
+                    {
+                        instance = next;
+                        any = true;
+                    }
+                if (any)
+                    changed.push_back(task);
+            }
+        for (auto &planned : schedule.planned)
+            if (planned.instance && waits(planned.task))
+                planned.instance = other(*planned.instance);
+        std::vector<schedule::Held> moved[2];
+        const std::string *of[2] = {&a, &b};
+        for (int i : {0, 1})
+            if (const auto held = schedule.order.find(*of[i]); held != schedule.order.end())
+            {
+                auto &all = held->second;
+                const auto from = std::stable_partition(all.begin(), all.end(), [&](const auto &h) { return !waits(h.task); });
+                moved[i].assign(from, all.end());
+                all.erase(from, all.end());
+            }
+        for (int i : {0, 1})
+            if (!moved[1 - i].empty())
+            {
+                auto &all = schedule.order[*of[i]];
+                all.insert(all.end(), moved[1 - i].begin(), moved[1 - i].end());
+            }
+        return changed;
+    }
+
     std::vector<std::string> nextUp(const graph::Graph &graph, const schedule::Schedule &schedule,
                                     const std::map<std::string, std::deque<std::string>> &order,
                                     const std::map<std::string, std::string> &held,
