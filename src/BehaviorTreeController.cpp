@@ -11,9 +11,13 @@
 #include <behaviortree_cpp/xml_parsing.h>
 
 #include "backends/controller_rest_api.h"
-#include "bt/register_all_nodes.h"
-#include "bt/execution_refs.h"
-#include "backends/backend_registry.h"
+#include "backends/aas/aas_client.h"
+#include "bt/nodes.h"
+#include "exec/capability.h"
+#include "exec/journal.h"
+#include "exec/operation.h"
+#include "state/state_store.h"
+#include "trace/trace.h"
 #include "utils.h"
 
 #include <csignal>
@@ -40,9 +44,29 @@ BehaviorTreeController::BehaviorTreeController(int argc, char *argv[])
     g_controller_instance = this;
     loadAppConfiguration(argc, argv);
 
-    // Hand the config to the registry — it creates all backend infrastructure
-    // (MqttInfra, AAS bridge, KG client) internally.
-    BackendRegistry::instance().configure(app_params_);
+    aas_client_ = std::make_unique<AASClient>(app_params_.aasServerUrl, app_params_.aasRegistryUrl);
+    state_store_ = std::make_unique<state::SparqlStore>(state::SparqlStore::oxigraph(app_params_.state_store_url));
+    invoker_ = std::make_unique<exec::AasInvoker>(app_params_.aasServerUrl);
+    capabilities_ = std::make_unique<exec::AasCapabilityResolver>(app_params_.aasServerUrl);
+    nodes_ = std::make_unique<bt_nodes::NodeContext>();
+    nodes_->capabilities = capabilities_.get();
+    nodes_->store = state_store_.get();
+    nodes_->invoker = invoker_.get();
+    nodes_->writer = "bt:" + app_params_.controller_id;
+    journal_ = std::make_unique<exec::StoreJournal>(*state_store_);
+    nodes_->journal = journal_.get();
+    std::shared_ptr<trace::Sink> sink;
+    if (!app_params_.trace_influx_url.empty())
+    {
+        trace::InfluxOptions options;
+        options.url = app_params_.trace_influx_url;
+        options.org = app_params_.trace_influx_org;
+        options.bucket = app_params_.trace_influx_bucket;
+        options.token = app_params_.trace_influx_token;
+        sink = std::make_shared<trace::InfluxSink>(std::move(options));
+    }
+    tracer_ = std::make_unique<trace::Tracer>(std::move(sink));
+    nodes_->tracer = tracer_.get();
 
     // REST API.
     {
@@ -55,12 +79,16 @@ BehaviorTreeController::BehaviorTreeController(int argc, char *argv[])
     bt_factory_ = std::make_unique<BT::BehaviorTreeFactory>();
 
     std::signal(SIGINT, signalHandler);
+    std::signal(SIGTERM, signalHandler); // docker stop
 }
 
 BehaviorTreeController::~BehaviorTreeController()
 {
-    if (bt_tree_.rootNode() && bt_tree_.rootNode()->status() == BT::NodeStatus::RUNNING)
-        bt_tree_.haltTree();
+    bt_publisher_.reset();
+    if (batch_)
+        batch_->halt();
+    endTaskTraces("halted");
+    batch_.reset();
 
     g_controller_instance = nullptr;
 }
@@ -69,42 +97,7 @@ BehaviorTreeController::~BehaviorTreeController()
 
 void BehaviorTreeController::loadAppConfiguration(int argc, char *argv[])
 {
-    bt_utils::loadConfigFromYaml(
-        app_params_.configFile, app_params_.generate_xml_models,
-        app_params_.serverURI, app_params_.clientId, app_params_.unsTopicPrefix,
-        app_params_.aasServerUrl, app_params_.aasRegistryUrl,
-        app_params_.groot2_port, app_params_.bt_description_path,
-        app_params_.bt_nodes_path, app_params_.registration_config_path,
-        app_params_.registration_topic_pattern);
-
-    for (int i = 1; i < argc; ++i)
-        if (std::string(argv[i]) == "-g")
-        {
-            app_params_.generate_xml_models = true;
-            break;
-        }
-
-    if (!app_params_.registration_topic_pattern.empty())
-    {
-        app_params_.registration_topic = app_params_.registration_topic_pattern;
-        size_t pos = app_params_.registration_topic.find("{client_id}");
-        if (pos != std::string::npos)
-            app_params_.registration_topic.replace(pos, 11, app_params_.clientId);
-        std::cout << "  Registration Topic: " << app_params_.registration_topic << std::endl;
-    }
-
-    app_params_.metrics_dir = envOrDefault("BT_METRICS_DIR", app_params_.metrics_dir);
-    app_params_.metrics_topic_prefix = envOrDefault("METRICS_TOPIC_PREFIX", app_params_.metrics_topic_prefix);
-    std::cout << "  Metrics Dir: " << app_params_.metrics_dir << std::endl
-              << "  Metrics Topic Prefix: " << app_params_.metrics_topic_prefix << std::endl;
-
-    app_params_.rest_api_port = std::stoi(envOrDefault("BT_REST_API_PORT", std::to_string(app_params_.rest_api_port)));
-
-    app_params_.kg_query_url = envOrDefault("FUSEKI_QUERY_URL", "http://kg-fuseki:3030/kg/sparql");
-    app_params_.kg_update_url = envOrDefault("FUSEKI_UPDATE_URL", "");
-    app_params_.kg_graph = envOrDefault("KG_ABOX_GRAPH", "urn:kg:abox");
-
-    app_params_.bt_local_descriptions_dir = envOrDefault("BT_LOCAL_DESCRIPTIONS_DIR", "");
+    app_params_ = loadControllerParameters(argc, argv);
 }
 
 bool BehaviorTreeController::handleGenerateXmlModelsOption()

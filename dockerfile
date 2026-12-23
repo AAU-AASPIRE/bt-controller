@@ -19,21 +19,6 @@ WORKDIR /opt/build_tp
 
 COPY ./third_party ./third_party
 
-# Paho.mqtt.cpp
-RUN mkdir paho_build && cd paho_build && \
-    cmake ../third_party/paho.mqtt.cpp \
-          -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX} \
-          -DCMAKE_BUILD_TYPE=Release \
-          -DPAHO_WITH_MQTT_C=ON \
-          -DPAHO_BUILD_STATIC=OFF \
-          -DPAHO_BUILD_SHARED=ON \
-          -DPAHO_WITH_SSL=ON \
-          -DPAHO_BUILD_SAMPLES=OFF \
-          -DPAHO_BUILD_EXAMPLES=OFF && \
-    make -j$(nproc) && \
-    make install && \
-    cd .. && rm -rf paho_build
-
 # BehaviorTree.CPP
 RUN mkdir btcpp_build && cd btcpp_build && \
     cmake ../third_party/BehaviorTree.CPP \
@@ -68,16 +53,6 @@ RUN mkdir magic_enum_build && cd magic_enum_build && \
     make install && \
     cd .. && rm -rf magic_enum_build
 
-RUN mkdir json_validator_build && cd json_validator_build && \
-    cmake ../third_party/json-schema-validator \
-          -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX} \
-          -DCMAKE_BUILD_TYPE=Release \
-          -DJSON_VALIDATOR_BUILD_EXAMPLES=OFF \
-          -DJSON_VALIDATOR_BUILD_TESTS=OFF && \
-    make -j$(nproc) && \
-    make install && \
-    cd .. && rm -rf json_validator_build
-
 FROM ubuntu:jammy AS app_builder
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -98,6 +73,14 @@ RUN apt-get update && apt-get install -y \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 COPY --from=third_party_builder /opt/third_party_install /usr/local
+
+# OR-Tools for the scheduler's CP-SAT (plan 4.14 step 8): Google's prebuilt C++ archive for jammy, with the abseil,
+# protobuf and the rest it was built against; found by CMAKE_PREFIX_PATH, its shared libraries copied to the runtime.
+ARG ORTOOLS_VERSION=9.15
+ARG ORTOOLS_BUILD=9.15.6755
+ADD https://github.com/google/or-tools/releases/download/v${ORTOOLS_VERSION}/or-tools_amd64_ubuntu-22.04_cpp_v${ORTOOLS_BUILD}.tar.gz /tmp/ortools.tar.gz
+RUN mkdir -p /opt/ortools && tar xzf /tmp/ortools.tar.gz -C /opt/ortools --strip-components=1 && rm /tmp/ortools.tar.gz
+ENV CMAKE_PREFIX_PATH=/opt/ortools
 
 RUN ldconfig
 
@@ -122,6 +105,16 @@ RUN mkdir -p /opt/app_artifacts
 RUN --mount=type=cache,target=/src/bt-controller/build \
     sh -c "make VERBOSE=1 -j$(nproc) && cp /src/bt-controller/build/bt_controller /opt/app_artifacts/"
 
+# The check: builds the controller with its tests and runs them (docker build --target test .)
+FROM app_builder AS test
+
+WORKDIR /src/bt-controller
+COPY ./tests ./tests/
+COPY ./schema ./schema/
+RUN cmake -S . -B build-tests -DBT_CONTROLLER_BUILD_TESTS=ON -DBT_CONTROLLER_WERROR=ON && \
+    cmake --build build-tests -j$(nproc) && \
+    ctest --test-dir build-tests --output-on-failure
+
 FROM ubuntu:jammy
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -136,9 +129,8 @@ RUN apt-get update && apt-get install -y \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=third_party_builder /opt/third_party_install/lib/libpaho-mqtt*.so* /usr/local/lib/
 COPY --from=third_party_builder /opt/third_party_install/lib/libbehaviortree_cpp.so* /usr/local/lib/
-COPY --from=third_party_builder /opt/third_party_install/lib/libjson-schema-validator.so* /usr/local/lib/
+COPY --from=app_builder /opt/ortools/lib/*.so* /usr/local/lib/
 RUN ldconfig
 
 # Copy the artifact from the location where it was placed in the layer; config/ beside build/, as in the repository

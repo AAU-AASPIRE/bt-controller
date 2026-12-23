@@ -1,0 +1,929 @@
+// The tree's nodes on the execution model, in trees built by BehaviorTree.CPP from XML: a unit minted and admitted,
+// a condition and a lookup as compiled queries, a call whose outcome the tree branches on.
+
+#include <gtest/gtest.h>
+
+#include <behaviortree_cpp/xml_parsing.h>
+#include <cstdlib>
+#include <fstream>
+
+#include <atomic>
+#include <functional>
+#include <set>
+#include <thread>
+
+#include "bt/nodes.h"
+#include "exec/compile.h"
+#include "call_helpers.h"
+#include "exec/journal.h"
+
+using namespace bt_nodes;
+using nlohmann::json;
+using state::Row;
+using state::Term;
+
+namespace
+{
+    const std::string LAB = "https://smartproductionlab.aau.dk/semantics/";
+    const std::string MODULE = "https://smartproductionlab.aau.dk/aas/FillingModule";
+
+    struct FakeStore : state::StateStore
+    {
+        std::vector<std::string> log;
+        std::function<bool(const std::string &)> answer = [](const std::string &) { return true; };
+        std::function<std::vector<Row>(const std::string &)> rows = [](const std::string &)
+        { return std::vector<Row>{{{"station", Term::iri(MODULE)}, {"volume", Term::literal(2.0)}}}; };
+        bool ask(const std::string &q) override { log.push_back("ask " + q); return answer(q); }
+        std::vector<Row> select(const std::string &q) override { log.push_back("select " + q); return rows(q); }
+        void update(const std::string &u) override { log.push_back("update " + u); }
+    };
+
+    struct FakeInvoker : exec::Invoker
+    {
+        std::atomic<bool> hold{false};
+        std::function<json(const json &)> answer = [](const json &) { return json{{"ErrorID", 0}, {"Weight", 2.0}}; };
+        json invoke(const exec::OperationRef &, const json &inputs) override
+        {
+            while (hold)
+                std::this_thread::sleep_for(std::chrono::milliseconds(1));
+            return answer(inputs);
+        }
+    };
+
+    /// The SkillInvocation of the capability as the module's AAS holds it: the unit's IRI, the volume the third subject is bound to, a
+    /// state variable of the station; the weight answered classifies the fill (assigned to the unit, decided by its Conditions).
+    std::shared_ptr<const exec::CallModel> fillCall()
+    {
+        namespace ch = call_helpers;
+        const std::string weight = "urn:p#Weight";
+        auto call = ch::call({ch::input("Unit", ch::valueReference(ch::subject(1))),
+                              ch::input("Volume", ch::valueReference(ch::subject(2))),
+                              ch::input("Free", ch::fluent(0, "urn:p#free", "Fluent"))},
+                             {ch::errorCode("ErrorID")});
+        auto end = ch::end({ch::assign(1, weight, ch::valueReference(ch::variable("Weight"))),
+                            ch::oneOf({ch::outcome("InTolerance", {ch::relation(ch::OM + "relation1#leq", ch::fluent(1, weight), ch::value("2.1"))}),
+                                       ch::outcome("OutOfTolerance", {ch::relation(ch::OM + "relation1#gt", ch::fluent(1, weight), ch::value("2.1"))})})});
+        return ch::model(call, end, nlohmann::json::object(), {{3, "PumpFault"}, {7, "NotPermitted"}});
+    }
+
+    /// The capability the tree runs, as the resolver would read it from the module's AAS.
+    struct FakeResolver : exec::CapabilityResolver
+    {
+        int reads = 0;
+        std::shared_ptr<const exec::ResolvedCapability> capability(const json &keys) override
+        {
+            ++reads;
+            if (keys.at(1).at("value") != "Fill")
+                throw std::runtime_error("no capability " + keys.dump());
+            auto c = std::make_shared<exec::ResolvedCapability>();
+            c->container = "urn:cd/Fill";
+            c->call = fillCall();
+            c->call_hash = exec::callHash(c->call->call);
+            c->operation = {"urn:skills", "Filling/Start/Start"};
+            c->outcomes = {"InTolerance", "OutOfTolerance"};
+            c->errors = {{3, "PumpFault"}, {7, "NotPermitted"}};
+            c->subjects = {json::object(), json::object(), json::object()};
+            return c;
+        }
+        json elementValue(const json &) override { return 2.0; }
+    };
+
+    struct Fixture : ::testing::Test
+    {
+        FakeStore store;
+        FakeInvoker invoker;
+        FakeResolver resolver;
+        NodeContext context;
+        BT::BehaviorTreeFactory factory;
+        std::vector<json> calls;
+
+        Fixture()
+        {
+            context.store = &store;
+            context.invoker = &invoker;
+            context.capabilities = &resolver;
+            context.writer = "bt:test";
+            registerNodes(factory, context);
+            store.rows = [](const std::string &q)
+            {
+                if (q.find("?property ?value") != std::string::npos)
+                    return q.find(MODULE) != std::string::npos
+                               ? std::vector<Row>{{{"property", Term::iri("urn:p#free")}, {"value", Term::literal(true)}}}
+                               : std::vector<Row>{};
+                return std::vector<Row>{{{"station", Term::iri(MODULE)}, {"volume", Term::literal(2.0)}}};
+            };
+            invoker.answer = [this](const json &inputs)
+            {
+                calls.push_back(inputs);
+                return json{{"ErrorID", 0}, {"Weight", 2.0}};
+            };
+        }
+
+        BT::NodeStatus run(BT::Tree &tree) { return tree.tickWhileRunning(std::chrono::milliseconds(1)); }
+
+        static void prepare(BT::Tree &tree)
+        {
+            tree.applyVisitor([](BT::TreeNode *node)
+                              { if (auto *skill = dynamic_cast<Skill *>(node)) skill->prepare(); });
+        }
+    };
+
+    const std::string CAPABILITY = R"([{"type":"Submodel","value":"urn:cd"},{"type":"SubmodelElementCollection","value":"Fill"}])";
+
+    std::string tree(const std::string &skill_attributes)
+    {
+        return R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
+        <MintUnit unit="{unit}"/>
+        <Update update="INSERT DATA { $unit &lt;urn:p#admitted&gt; true }" bindings="unit={unit}"/>
+        <Bind query="SELECT ?station ?volume WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
+        <Predicate query="ASK { $station &lt;urn:p#free&gt; true }" bindings="station={station}"/>
+        <Skill )" + skill_attributes + R"( outcome="{outcome}" error="{error}"/>
+        <Switch2 variable="{outcome}" case_1="InTolerance" case_2="OutOfTolerance">
+            <Update update="INSERT DATA { $unit &lt;urn:p#result&gt; 'in' }" bindings="unit={unit}"/>
+            <Update update="INSERT DATA { $unit &lt;urn:p#result&gt; 'out' }" bindings="unit={unit}"/>
+            <AlwaysFailure/>
+        </Switch2>
+        <AwaitQuery query="ASK { $station &lt;urn:p#idle&gt; true }" bindings="station={station}" timeout_ms="300" poll_ms="5"/>
+        <Script code="branch := outcome == 'InTolerance' ? 'stopper' : 'reject'"/>
+    </Sequence></BehaviorTree></root>)";
+    }
+
+    const std::string SKILL = "capability='" + CAPABILITY + "' subjects='[{\"key\":\"station\"},{\"key\":\"unit\"},"
+                              "{\"id\":\"" + LAB + "FillVolume\",\"element\":[{\"type\":\"Submodel\",\"value\":\"urn:batch\"}]}]'";
+    const std::string TREE = tree(SKILL);
+}
+
+TEST(Bindings, ResolveFromTheBlackboardOrAsWritten)
+{
+    auto blackboard = BT::Blackboard::create();
+    blackboard->set("unit", std::string("urn:uuid:1"));
+    const auto bindings = resolveBindings(" unit = {unit} ; module=" + MODULE + ";", *blackboard);
+    EXPECT_EQ(bindings.at("unit"), Term::iri("urn:uuid:1"));
+    EXPECT_EQ(bindings.at("module"), Term::iri(MODULE));
+    EXPECT_THROW(resolveBindings("unit={missing}", *blackboard), BT::RuntimeError);
+    EXPECT_THROW(resolveBindings("unit", *blackboard), BT::RuntimeError);
+    EXPECT_THROW(resolveBindings("a=urn:x;a=urn:y", *blackboard), BT::RuntimeError);
+}
+
+TEST(Bindings, ANumberOrABooleanOnTheBlackboardIsALiteral)
+{
+    auto blackboard = BT::Blackboard::create();
+    blackboard->set("weight", 2.02);
+    blackboard->set("ok", true);
+    const auto bindings = resolveBindings("w={weight};ok={ok}", *blackboard);
+    EXPECT_EQ(bindings.at("w"), Term::literal(2.02));
+    EXPECT_EQ(bindings.at("ok"), Term::literal(true));
+}
+
+TEST_F(Fixture, TheAnswerIsOnTheBlackboardForTheEffectsAndTheirProvenance)
+{
+    const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
+        <MintUnit unit="{unit}"/>
+        <Bind query="SELECT ?station WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
+        <Skill )" + SKILL + R"( outcome="{outcome}" error="{error}" results="fill_"/>
+        <Update update="INSERT DATA { $unit &lt;urn:p#weight&gt; $weight . &lt;urn:r&gt; &lt;urn:p#source&gt; $invocation ; &lt;urn:p#writer&gt; $writer ; &lt;urn:p#time&gt; $time }"
+                bindings="unit={unit};weight={fill_Weight};invocation={fill_invocation}"/>
+    </Sequence></BehaviorTree></root>)";
+    auto t = factory.createTreeFromText(xml);
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(t.rootBlackboard()->get<double>("fill_Weight"), 2.0);
+    const auto invocation = t.rootBlackboard()->get<std::string>("fill_invocation");
+    EXPECT_EQ(invocation.rfind("urn:uuid:", 0), 0u);
+    const auto &update = store.log.back();
+    EXPECT_NE(update.find("<urn:p#weight> \"2\"^^<http://www.w3.org/2001/XMLSchema#double>"), std::string::npos) << update;
+    EXPECT_NE(update.find("<urn:p#source> <" + invocation + ">"), std::string::npos) << update;
+    EXPECT_NE(update.find("<urn:p#writer> \"bt:test\"^^"), std::string::npos) << update;
+    EXPECT_NE(update.find("^^<http://www.w3.org/2001/XMLSchema#dateTime>"), std::string::npos) << update;
+}
+
+TEST_F(Fixture, AUnitIsMintedAdmittedAndCarriedThroughACall)
+{
+    auto t = factory.createTreeFromText(TREE);
+    prepare(t);
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    const auto unit = t.rootBlackboard()->get<std::string>("unit");
+    EXPECT_EQ(unit.rfind("urn:uuid:", 0), 0u);
+    EXPECT_EQ(t.rootBlackboard()->get<std::string>("outcome"), "InTolerance");
+    EXPECT_EQ(t.rootBlackboard()->get<std::string>("branch"), "stopper");
+    ASSERT_EQ(calls.size(), 1u);
+    EXPECT_EQ(calls[0], (json{{"Unit", unit}, {"Volume", 2.0}, {"Free", true}})) << "subjects bound, state read, element read";
+
+    ASSERT_EQ(store.log.size(), 8u);
+    EXPECT_EQ(store.log[0], "update INSERT DATA { <" + unit + "> <urn:p#admitted> true }");
+    EXPECT_EQ(store.log[2], "ask ASK { <" + MODULE + "> <urn:p#free> true }");
+    EXPECT_EQ(store.log[3], "select SELECT ?property ?value WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { <" +
+                                MODULE + "> ?property ?value } }");
+    EXPECT_EQ(store.log[6], "update INSERT DATA { <" + unit + "> <urn:p#result> 'in' }");
+    EXPECT_EQ(store.log[7], "ask ASK { <" + MODULE + "> <urn:p#idle> true }");
+    EXPECT_EQ(resolver.reads, 1);
+}
+
+TEST_F(Fixture, TheInputsThePlanGivesAreSentAsGiven)
+{
+    // A JSON object as a port's value: BT.CPP would read {...} as a blackboard entry's name, the Skill reads it as written
+    auto t = factory.createTreeFromText(tree(SKILL + R"( parameters='{"Volume":3.0}')"));
+    prepare(t);
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    ASSERT_EQ(calls.size(), 1u);
+    EXPECT_EQ(calls[0].at("Volume"), 3.0);
+}
+
+TEST_F(Fixture, TheTreeBranchesOnTheOutcome)
+{
+    invoker.answer = [](const json &) { return json{{"Weight", 2.5}}; };
+    auto t = factory.createTreeFromText(TREE);
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(t.rootBlackboard()->get<std::string>("outcome"), "OutOfTolerance");
+    EXPECT_EQ(t.rootBlackboard()->get<std::string>("branch"), "reject");
+    EXPECT_NE(store.log[6].find("'out'"), std::string::npos);
+}
+
+TEST_F(Fixture, AnObservedEffectThatDoesNotShowFailsTheTree)
+{
+    store.answer = [](const std::string &q) { return q.find("idle") == std::string::npos; };
+    auto t = factory.createTreeFromText(TREE);
+    const auto started = std::chrono::steady_clock::now();
+    EXPECT_EQ(run(t), BT::NodeStatus::FAILURE);
+    EXPECT_GE(std::chrono::steady_clock::now() - started, std::chrono::milliseconds(300));
+}
+
+TEST_F(Fixture, AConditionThatDoesNotHoldOrCannotBeAnsweredFails)
+{
+    store.answer = [](const std::string &q) { return q.find("free") == std::string::npos; };
+    auto busy = factory.createTreeFromText(TREE);
+    EXPECT_EQ(run(busy), BT::NodeStatus::FAILURE);
+    EXPECT_TRUE(calls.empty());
+
+    store.answer = [](const std::string &) -> bool { throw state::StoreError("down"); };
+    auto down = factory.createTreeFromText(TREE);
+    EXPECT_EQ(run(down), BT::NodeStatus::FAILURE);
+}
+
+TEST_F(Fixture, ALookupWithoutARowFails)
+{
+    store.rows = [](const std::string &) { return std::vector<Row>{}; };
+    auto t = factory.createTreeFromText(TREE);
+    EXPECT_EQ(run(t), BT::NodeStatus::FAILURE);
+}
+
+TEST_F(Fixture, TheSkillRunsWhileTheTreeTicksAndCanBeHalted)
+{
+    invoker.hold = true;
+    auto t = factory.createTreeFromText(TREE);
+    EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
+    for (int i = 0; i < 5; ++i)
+        EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING) << "a running call does not block the tick";
+    t.haltTree();
+    invoker.hold = false;
+    std::this_thread::sleep_for(std::chrono::milliseconds(50)); // the halted call ends on its own thread
+}
+
+namespace
+{
+    // The End effects by outcome, given to the call: the weight answered, the unit from the blackboard, the call as source
+    const std::string ENDINGS =
+        R"(outcomes='{"InTolerance":{"update":"INSERT DATA { $unit &lt;urn:p#weight&gt; $weight . &lt;urn:r&gt; &lt;urn:p#source&gt; $invocation ; &lt;urn:p#writer&gt; $writer }",)"
+        R"("bindings":"unit={unit};weight={fill_Weight};invocation={fill_invocation}"},)"
+        R"("OutOfTolerance":{"update":"INSERT DATA { $unit &lt;urn:p#result&gt; &apos;out&apos; }","bindings":"unit={unit}"}}')";
+
+    std::string endingTree(const std::string &skill_attributes)
+    {
+        return R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
+        <MintUnit unit="{unit}"/>
+        <Bind query="SELECT ?station WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
+        <Skill )" + skill_attributes + R"( outcome="{outcome}" error="{error}" results="fill_"/>
+    </Sequence></BehaviorTree></root>)";
+    }
+
+    bool logged(FakeStore &store, const std::string &text)
+    {
+        for (const auto &line : store.log)
+            if (line.find(text) != std::string::npos)
+                return true;
+        return false;
+    }
+}
+
+TEST_F(Fixture, TheCallWritesTheEndEffectsOfItsOutcomeWithTheAnswersOutputs)
+{
+    auto t = factory.createTreeFromText(endingTree(SKILL + " " + ENDINGS));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    const auto invocation = t.rootBlackboard()->get<std::string>("fill_invocation");
+    const auto unit = t.rootBlackboard()->get<std::string>("unit");
+    const std::string weight = "<" + unit + "> <urn:p#weight> \"2\"^^<http://www.w3.org/2001/XMLSchema#double>";
+    EXPECT_TRUE(logged(store, weight)) << "the outcome's End effects, with the output bound";
+    EXPECT_TRUE(logged(store, "<urn:p#source> <" + invocation + ">")) << "the call's own invocation as the source";
+    EXPECT_TRUE(logged(store, "<urn:p#writer> \"bt:test\"^^"));
+    EXPECT_FALSE(logged(store, "'out'")) << "only the selected outcome's effects";
+}
+
+TEST_F(Fixture, AHaltAfterTheCallIsSentStillWritesWhatTheDeviceDid)
+{
+    invoker.hold = true;
+    auto t = factory.createTreeFromText(endingTree(SKILL + " " + ENDINGS));
+    EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
+    std::this_thread::sleep_for(std::chrono::milliseconds(20)); // the call is sent and the device is acting
+    t.haltTree();
+    invoker.hold = false;                                        // the device finishes
+    bool written = false;
+    for (int i = 0; i < 200 && !written; ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        written = logged(store, "<urn:p#weight> \"2\"^^");
+    }
+    EXPECT_TRUE(written) << "the halted call wrote its outcome's End effects on its own thread";
+}
+
+TEST_F(Fixture, EndEffectsForAnOutcomeTheCapabilityDoesNotDeclareStopTheTreeWhenItIsBuilt)
+{
+    auto t = factory.createTreeFromText(endingTree(SKILL + R"( outcomes='{"Spilled":{"update":"INSERT DATA {}"}}')"));
+    EXPECT_THROW(prepare(t), BT::RuntimeError);
+}
+
+TEST_F(Fixture, ASkillThatDoesNotFitItsCapabilityStopsTheTreeWhenItIsBuilt)
+{
+    const auto fails = [&](const std::string &attributes)
+    {
+        auto t = factory.createTreeFromText(tree(attributes));
+        EXPECT_THROW(prepare(t), BT::RuntimeError) << attributes;
+    };
+    fails("capability='[{\"type\":\"Submodel\",\"value\":\"urn:cd\"},{\"type\":\"SubmodelElementCollection\",\"value\":\"Cap\"}]' subjects='[]'");
+    fails("capability='" + CAPABILITY + "' subjects='[{\"key\":\"unit\"}]'");
+    fails("capability='" + CAPABILITY + "' subjects='[{\"key\":\"a\"},{\"key\":\"b\"},{\"key\":\"c\",\"id\":\"urn:x\"}]'");
+    fails(SKILL + " call=\"0000\"");
+
+    const auto hash = resolver.capability(json::parse(CAPABILITY))->call_hash;
+    auto pinned = factory.createTreeFromText(tree(SKILL + " call=\"" + hash + "\""));
+    EXPECT_NO_THROW(prepare(pinned));
+}
+
+TEST_F(Fixture, WithAJournalAUnitsWritesSettleItsCallsAndItsCallsAreRecorded)
+{
+    exec::StoreJournal journal(store);
+    context.journal = &journal;
+    auto t = factory.createTreeFromText(TREE);
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    const auto unit = t.rootBlackboard()->get<std::string>("unit");
+    std::vector<std::string> updates;
+    for (const auto &entry : store.log)
+        if (entry.rfind("update ", 0) == 0)
+            updates.push_back(entry.substr(7));
+    // admit (settles nothing yet), the call sent, the call answered, the End effects with the settling in one request
+    ASSERT_EQ(updates.size(), 4u);
+    EXPECT_NE(updates[0].find("settledAt"), std::string::npos);
+    EXPECT_NE(updates[1].find("sentAt"), std::string::npos);
+    EXPECT_NE(updates[1].find("<" + unit + ">"), std::string::npos);
+    EXPECT_NE(updates[2].find("answeredAt"), std::string::npos);
+    EXPECT_NE(updates[2].find("\"InTolerance\""), std::string::npos);
+    EXPECT_EQ(updates[3].find("INSERT DATA { <" + unit + "> <urn:p#result> 'in' } ;"), 0u) << updates[3];
+    EXPECT_NE(updates[3].find("settledAt"), std::string::npos);
+}
+
+// ── The leaf templates (plan 4.14 step 7 (c)) ───────────────────────
+
+namespace
+{
+    std::string leafTree(const std::string &leaf)
+    {
+        return R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
+        <MintUnit unit="{unit}"/>
+        <Script code="task:='urn:task:1'"/>
+        <Bind query="SELECT ?station WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
+        )" + leaf + R"(
+    </Sequence></BehaviorTree></root>)";
+    }
+
+    const std::string FILL_ENDINGS =
+        R"(outcomes='[{"outcome":"InTolerance","update":"INSERT DATA { $unit &lt;urn:p#weight&gt; $w }","bindings":"unit={unit};w={fill_Weight}"},)"
+        R"({"outcome":"OutOfTolerance","update":"INSERT DATA { $unit &lt;urn:p#result&gt; &apos;out&apos; }","bindings":"unit={unit}"}]')";
+
+    std::string fillLeaf(const std::string &planned, const std::string &tag = "Leaf", const std::string &more = "")
+    {
+        return R"(<SubTree ID=")" + tag + R"(" _autoremap="true" node="Fill_1" bindings="unit={unit};station={station}"
+            pre="ASK { $unit &lt;urn:p#empty&gt; true }" start="INSERT DATA { $station &lt;urn:p#filling&gt; $unit }"
+            invariant="ASK { $station &lt;urn:p#powered&gt; true }" post="ASK { $unit &lt;urn:p#filled&gt; true }"
+            )" + SKILL + " " + FILL_ENDINGS + R"( parameters='[{"name":"Volume","value":3.0}]' results="fill_"
+            start_awaits="" call="" resource="" role="" planned=")" + planned + "\" " + more + "/>";
+    }
+
+    std::vector<std::string> asked(const FakeStore &store, const std::string &prefix)
+    {
+        std::vector<std::string> out;
+        for (const auto &line : store.log)
+            if (line.rfind(prefix, 0) == 0)
+                out.push_back(line);
+        return out;
+    }
+}
+
+TEST_F(Fixture, ALeafChecksPreWritesStartCallsWhileTheInvariantHoldsAndChecksPost)
+{
+    auto t = factory.createTreeFromText(leafTree(fillLeaf("InTolerance")));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    const auto unit = t.rootBlackboard()->get<std::string>("unit");
+    EXPECT_EQ(t.rootBlackboard()->get<std::string>("outcome"), "InTolerance") << "the call's outcome, on the task's blackboard";
+    EXPECT_EQ(t.rootBlackboard()->get<double>("fill_Weight"), 2.0);
+    ASSERT_EQ(calls.size(), 1u);
+    EXPECT_EQ(calls[0]["Volume"], 3.0) << "the plan's input, given as a list through the template";
+    std::vector<std::string> order;
+    for (const auto &line : store.log)
+        for (const char *mark : {"urn:p#empty", "urn:p#filling", "urn:p#powered", "urn:p#weight", "urn:p#filled"})
+            if (line.find(mark) != std::string::npos && std::find(order.begin(), order.end(), mark) == order.end())
+                order.push_back(mark); // first occurrences: the Invariant is checked again at every tick of the call
+    EXPECT_EQ(order, (std::vector<std::string>{"urn:p#empty", "urn:p#filling", "urn:p#powered", "urn:p#weight", "urn:p#filled"}));
+    EXPECT_TRUE(logged(store, "<" + unit + "> <urn:p#weight> \"2\"^^")) << "the End effects, with the output";
+}
+
+TEST_F(Fixture, ALeafLeavesOutWhatItDoesNotNeed)
+{
+    auto t = factory.createTreeFromText(leafTree(R"(<SubTree ID="Leaf" _autoremap="true" )" + SKILL + R"( node="Fill_1"
+        resource="" role="" bindings="" pre="" start="" start_awaits="" invariant="" post="" call="" parameters=""
+        results="" outcomes="" planned="InTolerance"/>)"));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(asked(store, "ask ").size(), 0u) << "no condition to check";
+    EXPECT_EQ(asked(store, "update ").size(), 0u) << "no effect to write";
+    EXPECT_EQ(calls.size(), 1u);
+}
+
+TEST_F(Fixture, ALeafPortThatIsNotGivenIsAnErrorNotAnEmptyCondition)
+{
+    auto t = factory.createTreeFromText(leafTree(R"(<SubTree ID="Leaf" _autoremap="true" )" + SKILL + "/>"));
+    EXPECT_THROW(run(t), BT::RuntimeError);
+    EXPECT_TRUE(calls.empty());
+}
+
+TEST_F(Fixture, AnOutcomeThePlanDidNotAssumeFailsTheLeafAfterItsEffectsAreWritten)
+{
+    invoker.answer = [this](const json &inputs)
+    {
+        calls.push_back(inputs);
+        return json{{"ErrorID", 0}, {"Weight", 2.5}};
+    };
+    auto t = factory.createTreeFromText(leafTree(fillLeaf("InTolerance")));
+    EXPECT_EQ(run(t), BT::NodeStatus::FAILURE);
+    EXPECT_TRUE(logged(store, "<urn:p#result> 'out'")) << "what the device did is written all the same";
+    EXPECT_FALSE(logged(store, "urn:p#filled")) << "Post is not checked";
+}
+
+TEST_F(Fixture, AnOccupyLeafWaitsForTheResourceAndCallsAgainWhileItIsRefused)
+{
+    int answered = 0;
+    invoker.answer = [this, &answered](const json &inputs)
+    {
+        calls.push_back(inputs);
+        return ++answered < 3 ? json{{"ErrorID", 7}} : json{{"ErrorID", 0}, {"Weight", 2.0}};
+    };
+    auto t = factory.createTreeFromText(
+        leafTree(fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{station}" retry_ms="1" wait_ms="500")")));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(calls.size(), 3u) << "refused twice (NotPermitted), then served";
+    const auto free = asked(store, "ask ASK { FILTER NOT EXISTS");
+    ASSERT_EQ(free.size(), 3u) << "before each call: free of other tasks";
+    EXPECT_NE(free[0].find("<" + MODULE + "> <https://smartproductionlab.aau.dk/semantics/OccupiedBy> ?other"), std::string::npos) << free[0];
+    EXPECT_NE(free[0].find("FILTER(?other != <urn:task:1>)"), std::string::npos) << free[0];
+}
+
+TEST_F(Fixture, AnOccupyLeafGivesUpOnAnyOtherError)
+{
+    invoker.answer = [this](const json &inputs)
+    {
+        calls.push_back(inputs);
+        return json{{"ErrorID", 3}};
+    };
+    auto t = factory.createTreeFromText(
+        leafTree(fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{station}" retry_ms="1")")));
+    EXPECT_EQ(run(t), BT::NodeStatus::FAILURE);
+    EXPECT_EQ(calls.size(), 1u);
+    EXPECT_EQ(t.rootBlackboard()->get<std::string>("error"), "PumpFault");
+}
+
+// ── Turns (plan 4.14 step 7 (b)) ───────────────────────────────────
+
+TEST(TurnLedger, ATaskMayOccupyInItsTurnOrWhenTheScheduleDidNotPlaceItThere)
+{
+    TurnLedger ledger;
+    ledger.set({{"urn:shuttle", {"urn:task:B", "urn:task:A"}}});
+    ledger.admit("urn:task:A");
+    ledger.admit("urn:task:B");
+    EXPECT_TRUE(ledger.mayOccupy("urn:shuttle", "urn:task:B"));
+    EXPECT_FALSE(ledger.mayOccupy("urn:shuttle", "urn:task:A"));
+    EXPECT_TRUE(ledger.mayOccupy("urn:shuttle", "urn:task:C")) << "not in the order: an unplanned branch, the resource's queue";
+    EXPECT_TRUE(ledger.mayOccupy("urn:module", "urn:task:A")) << "a resource the schedule does not order";
+    ledger.taken("urn:shuttle", "urn:task:B");
+    EXPECT_TRUE(ledger.mayOccupy("urn:shuttle", "urn:task:A"));
+    ledger.set({{"urn:shuttle", {"urn:task:B", "urn:task:A"}}});
+    ledger.drop("urn:task:B");
+    EXPECT_EQ(ledger.next("urn:shuttle"), "urn:task:A") << "an ended task's turns pass on";
+}
+
+TEST(TurnLedger, ATaskNotYetAdmittedHoldsNoTurn)
+{
+    TurnLedger ledger;
+    ledger.set({{"urn:loading", {"urn:task:6", "urn:task:1", "urn:task:3"}}});
+    ledger.admit("urn:task:1");
+    ledger.admit("urn:task:3");
+    EXPECT_TRUE(ledger.mayOccupy("urn:loading", "urn:task:1")) << "task 6 is not spawned: waiting for it would never end";
+    EXPECT_FALSE(ledger.mayOccupy("urn:loading", "urn:task:3"));
+    ledger.admit("urn:task:6");
+    EXPECT_FALSE(ledger.mayOccupy("urn:loading", "urn:task:1")) << "spawned, it has its turn back";
+    EXPECT_EQ(ledger.next("urn:loading"), "urn:task:6");
+}
+
+TEST_F(Fixture, EachTasksTreeOccupiesInTheOrderOfTheSharedLedger)
+{
+    auto shared = BT::Blackboard::create();
+    auto ledger = std::make_shared<TurnLedger>();
+    shared->set(TURNS_KEY, ledger);
+    ledger->set({{"urn:shuttle", {"urn:task:B", "urn:task:A"}}});
+    ledger->admit("urn:task:A");
+    ledger->admit("urn:task:B");
+    auto tree = [&](const std::string &task)
+    {
+        auto blackboard = BT::Blackboard::create(shared);
+        blackboard->set("task", "urn:task:" + task);
+        return factory.createTreeFromText(R"(<root BTCPP_format="4"><BehaviorTree ID="Unit">
+            <WaitTurn resource="urn:shuttle"><Update update="INSERT DATA { &lt;urn:)" + task +
+                                              R"(&gt; &lt;urn:p#occupies&gt; 1 }"/></WaitTurn>
+        </BehaviorTree></root>)", blackboard);
+    };
+    auto a = tree("A"), b = tree("B");
+    EXPECT_EQ(a.tickOnce(), BT::NodeStatus::RUNNING) << "B's turn first";
+    EXPECT_EQ(a.tickOnce(), BT::NodeStatus::RUNNING);
+    EXPECT_TRUE(asked(store, "update ").empty());
+    EXPECT_EQ(b.tickOnce(), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(ledger->next("urn:shuttle"), "urn:task:A") << "B occupied it: its turn is over";
+    EXPECT_EQ(a.tickOnce(), BT::NodeStatus::SUCCESS);
+    const auto updates = asked(store, "update ");
+    ASSERT_EQ(updates.size(), 2u);
+    EXPECT_NE(updates[0].find("<urn:B>"), std::string::npos);
+    EXPECT_NE(updates[1].find("<urn:A>"), std::string::npos);
+}
+
+TEST_F(Fixture, AnOccupyLeafWaitingForItsTurnAsksAndWritesNothing)
+{
+    auto shared = BT::Blackboard::create();
+    auto ledger = std::make_shared<TurnLedger>();
+    shared->set(TURNS_KEY, ledger);
+    ledger->set({{MODULE, {"urn:task:other", "urn:task:1"}}});
+    ledger->admit("urn:task:other");
+    ledger->admit("urn:task:1");
+    auto t = factory.createTreeFromText(
+        leafTree(fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{station}" retry_ms="1")")), BT::Blackboard::create(shared));
+    for (int i = 0; i < 5; ++i)
+        EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
+    EXPECT_TRUE(asked(store, "ask ").empty()) << "no Pre, no Invariant, no wait for the resource: only the turn";
+    EXPECT_TRUE(asked(store, "update ").empty()) << "no Start effects before its turn";
+    EXPECT_TRUE(calls.empty());
+    ledger->drop("urn:task:other");
+    EXPECT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(calls.size(), 1u);
+}
+
+TEST_F(Fixture, WithoutALedgerWaitTurnIsItsChild)
+{
+    auto blackboard = BT::Blackboard::create();
+    blackboard->set("task", std::string("urn:task:A"));
+    auto t = factory.createTreeFromText(R"(<root BTCPP_format="4"><BehaviorTree ID="Unit">
+        <WaitTurn resource="urn:shuttle"><AlwaysSuccess/></WaitTurn></BehaviorTree></root>)", blackboard);
+    EXPECT_EQ(t.tickOnce(), BT::NodeStatus::SUCCESS);
+}
+
+// ── The schema of the trees (what the compilers write against) ──────
+
+namespace
+{
+    std::string readFile(const std::string &path)
+    {
+        std::ifstream in(path);
+        std::stringstream text;
+        text << in.rdbuf();
+        return text.str();
+    }
+}
+
+// ── A graph compiled into a tree (exec/compile.h, plan 4.14 step 7) ─
+
+TEST_F(Fixture, AGraphsLeafTakesAnyOutcomeAndKeepsItAsItsOwn)
+{
+    invoker.answer = [this](const json &inputs)
+    {
+        calls.push_back(inputs);
+        return json{{"ErrorID", 0}, {"Weight", 2.5}};
+    };
+    auto t = factory.createTreeFromText(leafTree(fillLeaf("", "Leaf", R"(outcome="{outcome_03}")")));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS) << "the graph has every outcome's branch: none was planned";
+    EXPECT_EQ(t.rootBlackboard()->get<std::string>("outcome_03"), "OutOfTolerance") << "for the guards after it";
+}
+
+TEST_F(Fixture, AChainStartsOnceThoseBeforeItEndedAndIsSkippedWhereItsGuardDoesNotHold)
+{
+    invoker.answer = [this](const json &inputs)
+    {
+        calls.push_back(inputs);
+        return json{{"ErrorID", 0}, {"Weight", 2.5}};
+    };
+    auto t = factory.createTreeFromText(leafTree(R"(<Parallel success_count="-1" failure_count="1">
+        <After name="good" after="done_00" when="outcome_00=InTolerance" done="done_01"><Script code="good:=true"/></After>
+        <After name="scrap" after="done_00" when="outcome_00=OutOfTolerance" done="done_02"><Script code="scrap:=true"/></After>
+        <After name="after good" after="done_01;done_02" done="done_03"><Script code="later:=true"/></After>
+        <After name="fill" after="" when="" done="done_00">)" + fillLeaf("", "Leaf", R"(outcome="{outcome_00}")") + R"(</After>
+        </Parallel>)"));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    const auto bb = t.rootBlackboard();
+    EXPECT_EQ(bb->get<std::string>("done_00"), "ran");
+    EXPECT_EQ(bb->get<std::string>("done_01"), "skipped") << "its guard did not hold";
+    EXPECT_EQ(bb->get<std::string>("done_02"), "ran");
+    EXPECT_EQ(bb->get<std::string>("done_03"), "skipped") << "a chain after a skipped one is skipped";
+    EXPECT_TRUE(bb->get<bool>("scrap"));
+    EXPECT_FALSE(bb->getAnyLocked("good") && !bb->getAnyLocked("good")->empty());
+    EXPECT_FALSE(bb->getAnyLocked("later") && !bb->getAnyLocked("later")->empty());
+}
+
+TEST_F(Fixture, AChainAfterTwoBranchesRunsAfterEitherWhereItsJoinIsAny)
+{
+    invoker.answer = [this](const json &inputs)
+    {
+        calls.push_back(inputs);
+        return json{{"ErrorID", 0}, {"Weight", 2.5}};
+    };
+    // Filling out of tolerance: rejected, not unloaded; the shuttle is released after either (spec 17.7)
+    auto t = factory.createTreeFromText(leafTree(R"(<Parallel success_count="-1" failure_count="1">
+        <After name="unload" after="done_00" when="outcome_00=InTolerance" done="done_01"><Script code="unloaded:=true"/></After>
+        <After name="reject" after="done_00" when="outcome_00=OutOfTolerance" done="done_02"><Script code="rejected:=true"/></After>
+        <After name="release" after="done_01;done_02" when="done_01=ran;done_02=ran" join="Any" done="done_03"><Script code="released:=true"/></After>
+        <After name="never" after="done_01" when="done_01=ran" join="Any" done="done_04"><Script code="wrong:=true"/></After>
+        <After name="fill" after="" when="" done="done_00">)" + fillLeaf("", "Leaf", R"(outcome="{outcome_00}")") + R"(</After>
+        </Parallel>)"));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    const auto bb = t.rootBlackboard();
+    EXPECT_EQ(bb->get<std::string>("done_01"), "skipped");
+    EXPECT_EQ(bb->get<std::string>("done_02"), "ran");
+    EXPECT_EQ(bb->get<std::string>("done_03"), "ran") << "one true edge is enough";
+    EXPECT_EQ(bb->get<std::string>("done_04"), "skipped") << "no edge is true";
+}
+
+TEST_F(Fixture, AfterTwoInspectionsAUnitIsUnloadedOnlyIfBothPassedAndRejectedIfOneFailed)
+{
+    for (const auto &[top, side, unloaded] : {std::tuple{"Passed", "Passed", true}, {"Passed", "Failed", false}, {"Failed", "Failed", false}})
+    {
+        auto t = factory.createTreeFromText(leafTree(R"(<Parallel success_count="-1" failure_count="1">
+            <After name="top" after="" done="done_00"><Script code="outcome_00:=')" + std::string(top) + R"('"/></After>
+            <After name="side" after="" done="done_01"><Script code="outcome_01:=')" + std::string(side) + R"('"/></After>
+            <After name="unload" after="done_00;done_01" when="outcome_00=Passed;outcome_01=Passed" done="done_02"><AlwaysSuccess/></After>
+            <After name="reject" after="done_00;done_01" when="outcome_00=Failed;outcome_01=Failed" join="Any" done="done_03"><AlwaysSuccess/></After>
+            </Parallel>)"));
+        ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+        EXPECT_EQ(t.rootBlackboard()->get<std::string>("done_02"), unloaded ? "ran" : "skipped") << top << " " << side;
+        EXPECT_EQ(t.rootBlackboard()->get<std::string>("done_03"), unloaded ? "skipped" : "ran") << top << " " << side;
+    }
+}
+
+TEST_F(Fixture, TheLabsCompiledGraphIsATreeTheControllerBuilds)
+{
+    std::ifstream in(std::string(FIXTURES_DIR) + "/line_envs.json");
+    const auto envs = json::parse(in);
+    auto process = json::array(), line = json::array();
+    for (const auto &env : envs)
+        (env["assetAdministrationShells"][0]["assetInformation"].value("assetType", "") == "https://smartproductionlab.aau.dk/Process"
+             ? process : line).push_back(env);
+    const auto p = exec::reading::Environment::fromEnvironments(process), l = exec::reading::Environment::fromEnvironments(line);
+    exec::graph::Graph graph;
+    for (const auto &sm : p.submodels())
+        if (sm.value("idShort", "") == "ProcessStructures")
+            graph = exec::graph::readGraph(sm, p.shells()[0]["id"]);
+    const std::string lab = "https://smartproductionlab.aau.dk/semantics/";
+    const auto compiled = exec::compile::compile(graph, l, exec::reading::read(l, {lab + "Free", lab + "Location"}),
+                                                 exec::compile::processInformation(p).product);
+    auto t = factory.createTreeFromText(compiled.xml);
+    size_t leaves = 0, chains = 0;
+    t.applyVisitor([&](BT::TreeNode *node)
+                   { leaves += dynamic_cast<Skill *>(node) != nullptr; chains += dynamic_cast<After *>(node) != nullptr; });
+    EXPECT_EQ(leaves, graph.processes.size()) << "a call per leaf";
+    EXPECT_GT(chains, 0u);
+    EXPECT_LT(chains, graph.processes.size()) << "leaves in a row are one chain";
+}
+
+/// schema/tree.xsd (BehaviorTree.CPP's XSD of every node registered) and schema/templates.xml (the leaf templates with
+/// their ports' model) are what pddl-planner's trees, and later the controller's compiler, are checked against. Kept
+/// current with the code: BT_SCHEMA_UPDATE=1 writes them anew.
+TEST_F(Fixture, TheSchemaOfTheTreesIsCurrent)
+{
+    const std::string dir = std::string(FIXTURES_DIR) + "/../../schema/";
+    const std::map<std::string, std::string> files{{"tree.xsd", BT::writeTreeXSD(factory)},
+                                                   {"templates.xml", leafTemplates(context.state_graph)}};
+    for (const auto &[name, text] : files)
+    {
+        if (std::getenv("BT_SCHEMA_UPDATE"))
+            std::ofstream(dir + name) << text;
+        EXPECT_EQ(readFile(dir + name), text) << "schema/" << name << " is not current: run test_nodes with BT_SCHEMA_UPDATE=1";
+    }
+}
+
+// ── The trace (D48) ──────────────────────────────────────────────────
+
+namespace
+{
+    std::vector<trace::Point> of(const std::vector<trace::Point> &points, const std::string &measurement)
+    {
+        std::vector<trace::Point> out;
+        for (const auto &p : points)
+            if (p.measurement == measurement)
+                out.push_back(p);
+        return out;
+    }
+
+    std::string text(const trace::Point &p, const std::string &field)
+    {
+        const auto found = p.fields.find(field);
+        return found == p.fields.end() ? "" : std::get<std::string>(found->second);
+    }
+}
+
+TEST_F(Fixture, AHaltedCallsLateAnswerIsTracedUnderItsEndedNode)
+{
+    auto sink = std::make_shared<trace::MemorySink>();
+    trace::Tracer tracer(sink);
+    context.tracer = &tracer;
+    invoker.hold = true;
+    const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
+        <MintUnit unit="{unit}"/>
+        <Bind query="SELECT ?station WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
+        <Step node="Fill_1" resource=")" + MODULE + R"(" role="Filler">
+            <Skill )" + SKILL + " " + ENDINGS + R"( outcome="{outcome}" error="{error}" results="fill_"/>
+        </Step>
+    </Sequence></BehaviorTree></root>)";
+    auto blackboard = BT::Blackboard::create();
+    auto task = std::make_shared<trace::TaskTrace>(tracer, "urn:uuid:t1");
+    blackboard->set(TRACE_KEY, task);
+    auto t = factory.createTreeFromText(xml, blackboard);
+    task->begin();
+    EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
+    std::this_thread::sleep_for(std::chrono::milliseconds(20)); // sent; the device is acting
+    t.haltTree();
+    task->end("halted");
+    invoker.hold = false;
+    std::vector<trace::Point> late;
+    for (int i = 0; i < 200 && late.empty(); ++i)
+    {
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+        for (const auto &p : of(sink->points(), "exec_node"))
+            if (p.fields.count("late"))
+                late.push_back(p);
+    }
+    ASSERT_EQ(late.size(), 1u) << "the node's span completed by what the call did after the halt";
+    const auto nodes = of(sink->points(), "exec_node");
+    const auto ended = std::find_if(nodes.begin(), nodes.end(), [](const trace::Point &p) { return text(p, "status") == "halted"; });
+    ASSERT_NE(ended, nodes.end());
+    EXPECT_EQ(text(late[0], "span_id"), text(*ended, "span_id")) << "the same span";
+    EXPECT_EQ(late[0].time, ended->time) << "the same point: its fields are added";
+    EXPECT_EQ(late[0].tags.at("node"), "Fill_1");
+    EXPECT_EQ(text(late[0], "outcome"), "InTolerance");
+    EXPECT_EQ(text(late[0], "call_status"), "Cancelled");
+    EXPECT_EQ(text(late[0], "invocation").rfind("urn:uuid:", 0), 0u);
+    bool end_effects = false;
+    for (const auto &p : of(sink->points(), "exec_step"))
+        end_effects |= p.tags.at("phase") == "end-effects" && text(p, "parent_id") == text(late[0], "span_id");
+    EXPECT_TRUE(end_effects) << "its End effects' write, under the node";
+}
+
+TEST_F(Fixture, StepsPhasesAndChecksAreTracedWithTheEvidenceOfAFalseCheck)
+{
+    auto sink = std::make_shared<trace::MemorySink>();
+    trace::Tracer tracer(sink);
+    context.tracer = &tracer;
+    int asks = 0;
+    store.answer = [&asks](const std::string &q)
+    {
+        // the module is taken for the first three polls of the Occupying's wait
+        if (q.find("urn:p#free") != std::string::npos)
+            return ++asks > 3;
+        return true;
+    };
+    const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
+        <Step node="Occupying_1" resource=")" + MODULE + R"(" capability="Occupying">
+            <AwaitQuery query="ASK { $station &lt;urn:p#free&gt; true }" bindings="station={station}" phase="cond-wait" check="Pre" timeout_ms="1000" poll_ms="2"/>
+        </Step>
+        <Step node="Fill_1" resource=")" + MODULE + R"(" role="Filler">
+            <Sequence>
+                <Predicate name="Pre" query="ASK { $unit &lt;urn:p#empty&gt; true }" bindings="unit={unit}"/>
+                <Skill )" + SKILL + R"( outcome="{outcome}" error="{error}"/>
+            </Sequence>
+        </Step>
+    </Sequence></BehaviorTree></root>)";
+    auto blackboard = BT::Blackboard::create();
+    blackboard->set("unit", std::string("urn:uuid:u1"));
+    blackboard->set("station", MODULE);
+    auto task = std::make_shared<trace::TaskTrace>(tracer, "urn:uuid:u1");
+    blackboard->set(TRACE_KEY, task);
+    auto t = factory.createTreeFromText(xml, blackboard);
+    prepare(t);
+    task->begin();
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    task->end("succeeded");
+
+    const auto points = sink->points();
+    const auto nodes = of(points, "exec_node");
+    ASSERT_EQ(nodes.size(), 4u); // each node at its start and at its end
+    EXPECT_EQ(nodes[0].tags.at("node"), "Occupying_1");
+    EXPECT_EQ(text(nodes[1], "status"), "succeeded");
+    EXPECT_EQ(nodes[3].tags.at("node"), "Fill_1");
+    EXPECT_EQ(nodes[3].tags.at("capability"), "Fill"); // from the Skill's capability
+    EXPECT_EQ(nodes[3].tags.at("role"), "Filler");
+    EXPECT_EQ(text(nodes[3], "status"), "succeeded");
+    EXPECT_EQ(text(nodes[3], "outcome"), "InTolerance");
+    EXPECT_EQ(text(nodes[3], "invocation").rfind("urn:uuid:", 0), 0u);
+
+    const auto checks = of(points, "exec_check");
+    ASSERT_GE(checks.size(), 2u);
+    // the wait: one episode, its polls, ending true
+    EXPECT_EQ(checks[0].tags.at("check"), "Pre");
+    EXPECT_EQ(checks[0].tags.at("node"), "Occupying_1");
+    EXPECT_EQ(std::get<long long>(checks[0].fields.at("polls")), 4);
+    EXPECT_TRUE(std::get<bool>(checks[0].fields.at("result")));
+    EXPECT_EQ(checks[1].tags.at("node"), "Fill_1");
+
+    std::set<std::string> phases;
+    for (const auto &p : of(points, "exec_step"))
+        phases.insert(p.tags.at("phase"));
+    EXPECT_EQ(phases, (std::set<std::string>{"cond-wait", "call", "invoke", "reply"}));
+    for (const auto &p : of(points, "exec_step"))
+        if (p.tags.at("phase") == "invoke")
+            EXPECT_EQ(text(p, "invocation"), text(nodes[3], "invocation"));
+}
+
+TEST_F(Fixture, AFalseCheckCarriesWhatTheStoreHeldOfItsSubjects)
+{
+    auto sink = std::make_shared<trace::MemorySink>();
+    trace::Tracer tracer(sink);
+    context.tracer = &tracer;
+    store.answer = [](const std::string &) { return false; };
+    store.rows = [](const std::string &q)
+    {
+        if (q.find("VALUES ?subject") == std::string::npos)
+            return std::vector<Row>{};
+        return std::vector<Row>{{{"subject", Term::iri(MODULE)}, {"property", Term::iri(LAB + "OccupiedBy")},
+                                 {"value", Term::iri("urn:uuid:other")}, {"source", Term::iri("urn:uuid:call-of-other")}}};
+    };
+    const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit">
+        <Step node="Fill_1"><Predicate name="Pre" query="ASK { $m &lt;urn:p#free&gt; true }" bindings="m=)" + MODULE + R"("/></Step>
+    </BehaviorTree></root>)";
+    auto blackboard = BT::Blackboard::create();
+    auto task = std::make_shared<trace::TaskTrace>(tracer, "urn:uuid:u1");
+    blackboard->set(TRACE_KEY, task);
+    auto t = factory.createTreeFromText(xml, blackboard);
+    EXPECT_EQ(run(t), BT::NodeStatus::FAILURE);
+
+    const auto checks = of(sink->points(), "exec_check");
+    ASSERT_EQ(checks.size(), 1u);
+    EXPECT_FALSE(std::get<bool>(checks[0].fields.at("result")));
+    const auto evidence = json::parse(text(checks[0], "evidence"));
+    ASSERT_EQ(evidence.size(), 1u);
+    EXPECT_EQ(evidence[0]["value"], "urn:uuid:other");
+    EXPECT_EQ(evidence[0]["source"], "urn:uuid:call-of-other");
+    EXPECT_EQ(text(of(sink->points(), "exec_node").back(), "status"), "failed");
+}
+
+TEST_F(Fixture, AMonitoredInvariantIsRecordedWhenItsResultChangesNotAtEveryTick)
+{
+    auto sink = std::make_shared<trace::MemorySink>();
+    trace::Tracer tracer(sink);
+    context.tracer = &tracer;
+    int idle = 0;
+    store.answer = [&idle](const std::string &q) { return q.find("urn:p#idle") == std::string::npos || ++idle > 5; };
+    const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit">
+        <ReactiveSequence>
+            <Predicate name="Invariant" query="ASK { $m &lt;urn:p#held&gt; true }" bindings="m=)" + MODULE + R"("/>
+            <AwaitQuery query="ASK { $m &lt;urn:p#idle&gt; true }" bindings="m=)" + MODULE + R"(" timeout_ms="1000" poll_ms="1"/>
+        </ReactiveSequence>
+    </BehaviorTree></root>)";
+    auto blackboard = BT::Blackboard::create();
+    blackboard->set(TRACE_KEY, std::make_shared<trace::TaskTrace>(tracer, "urn:uuid:u1"));
+    auto t = factory.createTreeFromText(xml, blackboard);
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    std::size_t invariants = 0;
+    for (const auto &c : of(sink->points(), "exec_check"))
+        invariants += c.tags.at("check") == "Invariant" ? 1 : 0;
+    EXPECT_EQ(invariants, 1u);
+}
+
+TEST(SkillTrace, ANodeCarriesWhatTheCallSentAnsweredAndRead)
+{
+    exec::CallResult result;
+    result.status = exec::CallStatus::Succeeded;
+    result.invoked = true;
+    result.invocation = "urn:uuid:c1";
+    result.inputs = {{"Position", {{"x", 120.0}, {"y", 360.0}}}};
+    result.outputs = {{"Weight", 2.01}};
+    result.subjects = nlohmann::json::array({{{"id", "urn:shuttle1"}, {"state", {{"urn:lab#X", 0.0}}}}});
+    auto fields = Skill::callFields(result, "urn:aas/CapabilityDescription/MoveToPosition");
+    EXPECT_EQ(nlohmann::json::parse(std::get<std::string>(fields.at("inputs"))), result.inputs);
+    EXPECT_EQ(nlohmann::json::parse(std::get<std::string>(fields.at("outputs"))), result.outputs);
+    EXPECT_EQ(nlohmann::json::parse(std::get<std::string>(fields.at("subjects"))), result.subjects);
+
+    exec::CallResult refused; // never sent: nothing was asked of the resource
+    refused.status = exec::CallStatus::PreconditionFailed;
+    refused.inputs = {{"Position", 1}};
+    fields = Skill::callFields(refused, "");
+    EXPECT_FALSE(fields.count("inputs"));
+    EXPECT_FALSE(fields.count("subjects"));
+}

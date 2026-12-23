@@ -5,14 +5,42 @@
 #include <memory>
 #include <optional>
 #include <chrono>
+#include <future>
+#include <map>
+#include <set>
 #include <unordered_map>
 
 #include <behaviortree_cpp/bt_factory.h>
 #include <behaviortree_cpp/basic_types.h>
-#include "backends/backend_registry.h"
+#include "bt/batch.h"
+#include "exec/agenda.h"
+#include "exec/graph.h"
+#include "exec/reading.h"
+#include "exec/scheduling.h"
+#include "schedule/schedule.h"
+#include "bt/run_metrics.h"
+#include "controller_config.h"
+#include "trace/trace.h"
+
+#include <nlohmann/json.hpp>
 #include "utils.h"
 
 class ControllerRestApi;
+class AASClient;
+namespace state
+{
+    class SparqlStore;
+}
+namespace exec
+{
+    class AasInvoker;
+    class AasCapabilityResolver;
+    class StoreJournal;
+}
+namespace bt_nodes
+{
+    struct NodeContext;
+}
 
 class BehaviorTreeController;
 extern BehaviorTreeController *g_controller_instance;
@@ -21,48 +49,21 @@ void signalHandler(int signum);
 namespace BT
 {
     class Groot2Publisher;
-    class TreeObserver;
 }
-
-struct BtControllerParameters
-{
-    std::string configFile = "../config/controller_config.yaml";
-    bool generate_xml_models = false;
-    std::string serverURI;
-    std::string clientId;
-    std::string unsTopicPrefix;
-    std::string aasServerUrl;
-    std::string aasRegistryUrl;
-    int groot2_port;
-    std::string bt_description_path;
-    std::string bt_description_base_url = "https://aausmartproductionlab.github.io/AP2030-UNS/BTDescriptions/";
-    std::string bt_local_descriptions_dir; // override via BT_LOCAL_DESCRIPTIONS_DIR env var
-    std::string bt_nodes_path;
-
-    // Registration Service Configuration
-    std::string registration_config_path;   // Path to orchestrator's AAS description YAML
-    std::string registration_topic_pattern; // MQTT topic pattern for registration
-    std::string registration_topic;         // Resolved registration topic
-
-    // Runtime metrics
-    std::string metrics_dir = "/data/run_metrics";
-    std::string metrics_topic_prefix = "NN/Nybrovej/InnoLab/Stats";
-
-    // Interface mode: AAS = AAS, Native = from AID submodel
-    InterfaceMode interface_mode = InterfaceMode::AAS;
-
-    // REST API port (0 = disabled)
-    int rest_api_port = 8090;
-
-    // KG backend configuration (read from env)
-    std::string kg_query_url;
-    std::string kg_update_url;
-    std::string kg_graph;
-};
 
 class BehaviorTreeController
 {
 public:
+    /// What the tree was compiled from (a Process AAS with ProcessStructures), kept for the schedule (step 8).
+    struct CompiledProcess
+    {
+        exec::graph::Graph graph;
+        exec::reading::Environment line;
+        exec::reading::Reading reading;
+        std::string product;
+        /// The instances the order says may fill each role (its Eligibility, plan D76); none where it does not say.
+        std::optional<std::map<std::string, std::vector<std::string>>> declared;
+    };
     BehaviorTreeController(int argc, char *argv[]);
     ~BehaviorTreeController();
 
@@ -73,37 +74,123 @@ public:
     void Clear();
     void Stop();
     void Reset();
-    void Start(const std::string &process_id);
+    /// Start a batch of the process: `quantity` units, at most `instances` at once (defaults: 1 and the configured
+    /// instances, BT_INSTANCES).
+    /// `task_kind` (ISA-95's operation type: production, maintenance, ...) and `batch` (the Batch AAS id) are the
+    /// trace's (D48); the kind defaults to the configured BT_TASK_KIND.
+    void Start(const std::string &process_id, std::optional<std::size_t> quantity = std::nullopt,
+               std::optional<std::size_t> instances = std::nullopt, std::optional<std::string> task_kind = std::nullopt,
+               std::optional<std::string> batch = std::nullopt, std::optional<std::string> unit = std::nullopt);
     void Hold();
     void Unhold();
     void Suspend();
     void Unsuspend();
     bool isRunning() const;
+    /// The state and the batch's units, for /health.
+    nlohmann::json status() const;
 
 private:
     BtControllerParameters app_params_;
     std::unique_ptr<BT::BehaviorTreeFactory> bt_factory_;
 
+    // What the nodes run against (plan 4.8): the AAS, the state store, the Operations.
+    std::unique_ptr<AASClient> aas_client_;
+    std::unique_ptr<state::SparqlStore> state_store_;
+    std::unique_ptr<exec::AasInvoker> invoker_;
+    std::unique_ptr<exec::AasCapabilityResolver> capabilities_;
+    std::unique_ptr<exec::StoreJournal> journal_; // plan 4.9: units and calls, in the state store
+    nlohmann::json in_question_ = nlohmann::json::object(); // what the journal held from earlier runs at Start
+    std::unique_ptr<bt_nodes::NodeContext> nodes_;
+    // The execution trace (D48): the sink, the run's tags, and each running unit's trace
+    std::unique_ptr<trace::Tracer> tracer_;
+    std::map<std::string, std::shared_ptr<trace::TaskTrace>> task_traces_;
+    void endTaskTraces(const std::string &result); // the units a Stop or Abort halted
+    /// Record that a unit's task failed, as an open deviation (D66): where it failed (its trace), and what is left in
+    /// question (the unit, its holder, the resource the failed step ran on). One that cannot be recorded is logged.
+    void raiseDeviation(const bt_run::UnitRecord &unit, const std::optional<std::string> &holder);
+
     // BT infrastructure owned by controller.
     std::unique_ptr<ControllerRestApi> rest_api_;
-    BT::Tree bt_tree_;
-    std::unique_ptr<BT::Groot2Publisher> bt_publisher_;
-    std::unique_ptr<BT::TreeObserver> bt_observer_;
+    // The batch (plan D31): one tree per unit, built from the process's tree.
+    std::string tree_xml_;
+    std::unique_ptr<bt_run::Batch> batch_;
+    std::shared_ptr<CompiledProcess> compiled_process_;
+    std::optional<schedule::Schedule> schedule_;   // the batch's, where one was found
+    // The batch's solve, recorded in the trace once the run's tags are set (plan 4.15 step 3).
+    struct PendingSolve
+    {
+        schedule::Problem problem;
+        schedule::Schedule schedule;
+        std::chrono::system_clock::time_point solved;
+    };
+    std::optional<PendingSolve> pending_solve_;
+    void recordSchedule();
+    /// Where the order declares its trace goes (its Variables/Log, spec 17.10); empty without an order or a declaration.
+    std::map<std::string, trace::Series> orderSeries(const std::string &order_aas_id);
+    /// The instances the order's AAS says may fill each role (its Eligibility, plan D76); none where it has none (a task's
+    /// Process AAS, an order of before). Throws where it cannot be read: which instances may run it is then not known.
+    std::optional<std::map<std::string, std::vector<std::string>>> orderInstances(const std::string &order_aas_id);
+    std::map<std::string, std::string> unit_xml_;  // task -> its tree, compiled with its instances by the schedule
+    /// The batch's schedule: its tasks named, the scheduler's problem solved, each task's tree compiled with the
+    /// instances it assigns and `options` given the tasks and the schedule's N. False, and nothing changed, where there
+    /// is no graph or no schedule: the batch then runs as compiled, every unit on the same instances.
+    bool scheduleBatch(const std::string &process_id, bt_run::BatchOptions &options);
+    /// Set by scheduleBatch where a role has no instance in production (D64 (2)): the batch is not started at all, not
+    /// run on whatever instance unscheduled.
+    std::string no_instance_;
+    /// The instances each role may get now: those able to, less what the store shows out of production, serving a task
+    /// that is not one of `running` or holding a unit no running task holds. no_instance_ names a role left with none.
+    std::map<std::string, std::vector<std::string>> instancesNow(const std::set<std::string> &running);
+    /// Where the places and the instances are (D60).
+    exec::scheduling::Positions positionsNow();
+
+    // ── Rescheduling (D67, BehaviorTreeController_reschedule.cpp) ──
+    /// A solve that runs beside the trees: the problem read at its start, its answer and the trees of the units it may
+    /// still give other instances.
+    struct Resolve
+    {
+        struct Answer
+        {
+            schedule::Schedule schedule;
+            std::map<std::string, std::string> trees;
+            std::chrono::system_clock::time_point solved;
+        };
+        std::string trigger;
+        schedule::Problem problem;
+        std::vector<std::string> pending;
+        std::vector<std::string> kept; // the first of them, left as they were: admitted meanwhile (D72)
+        std::future<Answer> answer;
+    };
+    std::optional<Resolve> resolving_;
+    exec::scheduling::Agenda agenda_;                  // when to solve again, and whether to admit meanwhile
+    std::set<std::string> noticed_;                    // the late leaves and unassumed outcomes answered already
+    std::chrono::system_clock::time_point origin_;     // the schedule's time 0
+    /// The units whose trees run, as the scheduler reads them; `failed`: those being released too.
+    std::vector<exec::scheduling::Running> runningUnits(bool failed);
+    /// Whether the next unit may be admitted: what it starts on is free, and no new schedule is under way that
+    /// may change it.
+    bool mayAdmit(const std::string &task);
+    /// The unit about to start takes, of the instances alike and free, the one done soonest as things are now (D78).
+    void takeSoonest(const std::string &task);
+    /// After each tick: ask for a new schedule where one is wanted, take the one that is ready.
+    void reschedule();
+    void applyResolve();
+    /// Tell the agenda what came of a solve; close the batch where no unit to come can be made.
+    void answered(exec::scheduling::Agenda::Answer answer, const std::string &trigger);
+    bt_run::RunMetrics metrics_;
+    std::unique_ptr<BT::Groot2Publisher> bt_publisher_; // follows the unit in slot 0
+    mutable std::mutex status_mutex_;
+    nlohmann::json status_ = nlohmann::json::object();
 
     std::atomic<bool> nodes_registered_;
 
-    // Process AAS ID received from Start command
+    // What Start asked for
     std::string process_aas_id_;
+    bt_run::BatchOptions requested_;
+    std::string requested_task_kind_, requested_batch_, requested_unit_;
     std::mutex process_aas_id_mutex_;
 
-    // Runtime metrics correlation + timing
-    std::string current_run_id_;
-    std::mutex metrics_mutex_;
-    std::chrono::steady_clock::time_point execute_started_at_;
-    std::atomic<bool> execute_timer_active_{false};
-    std::unordered_map<uint16_t, std::string> node_category_by_uid_;
-
-    PackML::State current_packml_state_;
+    std::atomic<PackML::State> current_packml_state_; // read by the REST thread
     BT::NodeStatus current_bt_tick_status_;
 
     void loadAppConfiguration(int argc, char *argv[]);
@@ -129,28 +216,20 @@ private:
     void Stopping();     // halt tree, → STOPPED
     void Aborting();     // halt tree (SIGINT), → ABORTED
     void Clearing();     // cleanup after abort, → STOPPED
-    void Holding();      // halt tree, → HELD
-    void Unholding();    // (tree already halted), → EXECUTE
-    void Suspending();   // halt tree, → SUSPENDED
-    void Unsuspending(); // (tree already halted), → EXECUTE
+    void Holding();      // stop ticking (calls in flight finish), → HELD
+    void Unholding();    // tick again where the trees stopped, → EXECUTE
+    void Suspending();   // as Holding, → SUSPENDED
+    void Unsuspending(); // as Unholding, → EXECUTE
 
     // ── BT initialization pipeline helpers ──────────────────────
     bool setupEquipmentAndNodes(const std::string &process_id);
-    bool createBehaviorTree(const std::string &process_id);
-    bool validateAndFinalizeTree();
+    bool createBehaviorTree(const std::string &process_id, const std::string &order_aas_id);
+    BT::Tree makeInstance(BT::Blackboard::Ptr blackboard);
 
     // Methods for node registration
     bool registerNodesWithAASConfig();
-    void unregisterAllNodes();
 
-    // Pre-fetch asset interfaces (for fast node initialization)
-    bool prefetchAssetInterfaces();
-
-    // Methods for AAS registration
-    bool publishConfigToRegistrationService();
-
-    // Runtime metrics helpers
-    void resetRunMetricsState();
-    void initializeRunMetrics(const std::string &run_id);
-    void publishRunMetrics(BT::NodeStatus final_status);
+    // Run metrics and status
+    void writeRunMetrics(BT::NodeStatus final_status);
+    void updateStatus();
 };

@@ -9,11 +9,11 @@
 ///  Clear   → ABORTED/STOPPED → CLEARING → STOPPED
 
 #include "BehaviorTreeController.h"
+#include "bt/nodes.h"
+#include "exec/compile.h"
+#include "exec/journal.h"
+#include "exec/scheduling.h"
 
-#include "bt/execution_refs.h"
-#include "bt/bt_runtime_validator.h"
-#include "bt/register_all_nodes.h"
-#include "backends/backend_registry.h"
 #include "utils.h"
 
 #include <behaviortree_cpp/loggers/groot2_publisher.h>
@@ -107,34 +107,31 @@ int BehaviorTreeController::run()
 }
 
 // ═══════════════════════════════════════════════════════════════════════
-// PackML state actions
+// PackML commands
 // ═══════════════════════════════════════════════════════════════════════
 
-void BehaviorTreeController::Abort()
-{
-    abort_command_ = true;
-}
+void BehaviorTreeController::Abort() { abort_command_ = true; }
+void BehaviorTreeController::Clear() { clear_command_ = true; }
+void BehaviorTreeController::Stop() { stop_command_ = true; }
+void BehaviorTreeController::Reset() { reset_command_ = true; }
+void BehaviorTreeController::Hold() { hold_command_ = true; }
+void BehaviorTreeController::Unhold() { unhold_command_ = true; }
+void BehaviorTreeController::Suspend() { suspend_command_ = true; }
+void BehaviorTreeController::Unsuspend() { unsuspend_command_ = true; }
 
-void BehaviorTreeController::Clear()
-{
-    clear_command_ = true;
-}
-
-void BehaviorTreeController::Stop()
-{
-    stop_command_ = true;
-}
-
-void BehaviorTreeController::Reset()
-{
-    reset_command_ = true;
-}
-
-void BehaviorTreeController::Start(const std::string &process_id)
+void BehaviorTreeController::Start(const std::string &process_id, std::optional<std::size_t> quantity,
+                                   std::optional<std::size_t> instances, std::optional<std::string> task_kind,
+                                   std::optional<std::string> batch, std::optional<std::string> unit)
 {
     {
         std::lock_guard<std::mutex> lk(process_aas_id_mutex_);
         process_aas_id_ = process_id;
+        requested_ = {};
+        requested_.quantity = quantity.value_or(1);
+        requested_.instances = instances.value_or(app_params_.instances);
+        requested_task_kind_ = task_kind.value_or(app_params_.task_kind);
+        requested_batch_ = batch.value_or("");
+        requested_unit_ = unit.value_or("");
     }
     start_command_ = true;
 }
@@ -144,99 +141,318 @@ bool BehaviorTreeController::isRunning() const
     return current_packml_state_ == PackML::State::EXECUTE;
 }
 
-void BehaviorTreeController::Hold()
+nlohmann::json BehaviorTreeController::status() const
 {
-    hold_command_ = true;
+    std::lock_guard<std::mutex> lock(status_mutex_);
+    nlohmann::json out = status_;
+    out["state"] = PackML::stateToString(current_packml_state_);
+    out["running"] = current_packml_state_ == PackML::State::EXECUTE;
+    return out;
 }
 
-void BehaviorTreeController::Unhold()
-{
-    unhold_command_ = true;
-}
-
-void BehaviorTreeController::Suspend()
-{
-    suspend_command_ = true;
-}
-
-void BehaviorTreeController::Unsuspend()
-{
-    unsuspend_command_ = true;
-}
+// ═══════════════════════════════════════════════════════════════════════
+// PackML state actions
+// ═══════════════════════════════════════════════════════════════════════
 
 void BehaviorTreeController::Starting()
 {
     std::cout << "====== Starting ======" << std::endl;
     current_packml_state_ = PackML::State::STARTING;
 
-    std::string pid;
+    std::string pid, task_kind, batch_id, given_unit;
+    bt_run::BatchOptions options;
     {
         std::lock_guard<std::mutex> lk(process_aas_id_mutex_);
         pid = process_aas_id_;
+        options = requested_;
+        task_kind = requested_task_kind_.empty() ? app_params_.task_kind : requested_task_kind_;
+        batch_id = requested_batch_;
+        given_unit = requested_unit_;
     }
-    if (pid.empty())
-    {
-        Aborting();
-        return;
-    }
-
     stop_command_ = reset_command_ = abort_command_ = false;
-
-    if (!setupEquipmentAndNodes(pid))
+    if (pid.empty() || options.quantity == 0 || !setupEquipmentAndNodes(pid) ||
+        !createBehaviorTree(pid, batch_id))
     {
         Aborting();
         return;
     }
-    if (!createBehaviorTree(pid))
-    {
-        Aborting();
-        return;
-    }
-    if (!validateAndFinalizeTree())
+    // The schedule (step 8): which instances each unit's roles get, the order on each, how many at once.
+    const bool scheduled = scheduleBatch(pid, options);
+    if (!no_instance_.empty())
     {
         Aborting();
         return;
     }
 
-    bt_publisher_ = std::make_unique<BT::Groot2Publisher>(bt_tree_, app_params_.groot2_port);
+    // The unit the task is about, where it exists already (a recovery's, D66 (5)): its first task's.
+    if (!given_unit.empty())
     {
-        std::lock_guard<std::mutex> lk(metrics_mutex_);
-        initializeRunMetrics(current_run_id_);
+        if (options.tasks.empty())
+            options.tasks.push_back(bt_run::taskIri(pid, bt_utils::generateUuid()));
+        options.units[options.tasks.front()] = given_unit;
     }
 
+    // What the journal holds of earlier runs of this process: units not ended, calls not settled (plan 4.9). They
+    // are reported, not yet reconciled (phase 8): the batch admits new units beside them.
+    in_question_ = nlohmann::json::object();
+    try
+    {
+        const auto units = journal_->unfinishedUnits(pid);
+        const auto calls = journal_->openCalls(pid);
+        if (!units.empty() || !calls.empty())
+        {
+            in_question_["units"] = units;
+            in_question_["calls"] = nlohmann::json::array();
+            for (const auto &call : calls)
+                in_question_["calls"].push_back({{"call", call.invocation}, {"unit", call.unit},
+                                                 {"capability", call.capability}, {"answered", call.answered},
+                                                 {"outcome", call.outcome}, {"error", call.error}});
+            std::cerr << "The journal holds " << units.size() << " unfinished unit(s) and " << calls.size()
+                      << " call(s) in question from earlier runs of " << pid << std::endl;
+        }
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "Cannot read the journal: " << e.what() << std::endl;
+    }
+
+    batch_ = std::make_unique<bt_run::Batch>([this](BT::Blackboard::Ptr bb) { return makeInstance(std::move(bb)); },
+                                             options, pid);
+    resolving_.reset();
+    agenda_ = {};
+    noticed_.clear();
+    if (scheduled)
+    {
+        batch_->turns().set(exec::scheduling::turns(*schedule_));
+        if (app_params_.reschedule_time_limit > 0)
+            batch_->may_admit = [this](const std::string &task) { return mayAdmit(task); };
+    }
+    metrics_.begin("", pid, app_params_.controller_id, options);
+    task_traces_.clear();
+    tracer_->setRun({pid, metrics_.runId(), task_kind, nodes_->writer, batch_id, orderSeries(batch_id)});
+    origin_ = std::chrono::system_clock::now(); // the schedule's time 0: the batch admits its first units next
+    recordSchedule();
+    batch_->on_admitted = [this, pid](const bt_run::UnitRecord &unit, BT::Tree &tree)
+    {
+        try
+        {
+            if (!unit.given) // its admission and its end are the task's that made it
+                journal_->unitAdmitted(unit.unit, pid, metrics_.runId(), nodes_->writer);
+        }
+        catch (const std::exception &e)
+        {
+            std::cerr << "The journal did not record unit " << unit.unit << ": " << e.what() << std::endl;
+        }
+        metrics_.unitAdmitted(unit, tree);
+        if (auto found = task_traces_.find(unit.task); found != task_traces_.end())
+            found->second->begin();
+        if (unit.slot == 0)
+        {
+            bt_publisher_.reset();
+            try
+            {
+                bt_publisher_ = std::make_unique<BT::Groot2Publisher>(tree, app_params_.groot2_port);
+            }
+            catch (const std::exception &e)
+            {
+                std::cerr << "Groot2 publisher not started: " << e.what() << std::endl;
+            }
+        }
+    };
+    // Release on failure (spec 17.4, D62): what the failed task still holds, from the store, released by a tree built
+    // now; what the model does not let go in production (the shuttle the vial is still on) the task takes out of
+    // production (ToMaintenance, D64 (7)) and holds until an operator or the recovery releases it.
+    const auto heldBy = [this](const std::string &task)
+    {
+        std::vector<std::string> held;
+        if (state_store_)
+            for (const auto &row : state_store_->select(
+                     "SELECT ?r WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { ?r "
+                     "<https://smartproductionlab.aau.dk/semantics/OccupiedBy> <" + task + "> } } ORDER BY ?r"))
+                held.push_back(row.at("r").value);
+        return held;
+    };
+    batch_->make_release = [this, heldBy](const bt_run::UnitRecord &unit, BT::Blackboard::Ptr blackboard) -> std::optional<BT::Tree>
+    {
+        if (!state_store_)
+            return std::nullopt;
+        const auto held = heldBy(unit.task);
+        std::optional<std::string> holder;
+        for (const auto &row : state_store_->select(
+                 "SELECT ?h WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { <" + unit.unit +
+                 "> <https://smartproductionlab.aau.dk/semantics/HeldBy> ?h } }"))
+            holder = row.at("h").value;
+        std::string names;
+        for (const auto &r : held)
+            names += " " + r.substr(r.rfind('/') + 1);
+        std::cerr << "unit " << unit.ordinal << " failed holding" << (names.empty() ? " nothing" : names)
+                  << (holder ? ", the unit held by " + holder->substr(holder->rfind('/') + 1) : "") << std::endl;
+        raiseDeviation(unit, holder);
+        if (!compiled_process_)
+            return std::nullopt;
+        // What the unit is on is taken out of production even where the claim is gone (a restarted device forgets it).
+        auto holding = held;
+        if (holder && std::find(holding.begin(), holding.end(), *holder) == holding.end())
+            holding.push_back(*holder);
+        if (holding.empty())
+            return std::nullopt;
+        // the unit's own compilation, with the instances the schedule gave its task: its planned Releasings
+        const auto &process = *compiled_process_;
+        std::map<std::string, std::string> assigned;
+        if (schedule_)
+            if (auto it = schedule_->assignments.find(unit.task); it != schedule_->assignments.end())
+                assigned = it->second;
+        const auto compiled = exec::compile::compile(process.graph, process.line, process.reading, process.product, assigned,
+                                                     process.declared.value_or(std::map<std::string, std::vector<std::string>>{}));
+        const auto takeout = exec::compile::takeouts(process.line, process.reading, holding);
+        const auto xml = exec::compile::releases(compiled, process.graph, held, 6, 5000, takeout);
+        if (xml.empty())
+            return std::nullopt;
+        auto tree = bt_factory_->createTreeFromText(xml, std::move(blackboard));
+        tree.applyVisitor([](BT::TreeNode *node)
+                          { if (auto *skill = dynamic_cast<bt_nodes::Skill *>(node)) skill->prepare(); });
+        return tree;
+    };
+    batch_->on_released = [this, heldBy](const bt_run::UnitRecord &unit, BT::NodeStatus)
+    {
+        std::string names;
+        const auto left = heldBy(unit.task);
+        for (const auto &r : left)
+            names += " " + r.substr(r.rfind('/') + 1);
+        try
+        {
+            journal_->deviationConcerns(unit.task + "/deviation", nodes_->writer, left);
+        }
+        catch (const std::exception &e)
+        {
+            std::cerr << "The deviation of " << unit.task << " does not say what is still held: " << e.what() << std::endl;
+        }
+        if (!names.empty())
+            std::cerr << "unit " << unit.ordinal << " still holds" << names
+                      << ": held by the failed task until an operator releases it" << std::endl;
+        else
+            std::cerr << "unit " << unit.ordinal << " released everything it held" << std::endl;
+    };
+    batch_->on_ended = [this](const bt_run::UnitRecord &unit, BT::Tree &tree)
+    {
+        if (unit.slot == 0)
+            bt_publisher_.reset(); // before its tree goes
+        metrics_.unitEnded(unit, tree);
+        if (auto found = task_traces_.find(unit.task); found != task_traces_.end())
+        {
+            std::map<std::string, trace::Field> why;
+            if (!unit.error.empty())
+                why["error"] = unit.error;
+            if (!unit.error_node.empty())
+                why["error_node"] = unit.error_node;
+            found->second->end(unit.status == BT::NodeStatus::SUCCESS ? "succeeded" : "failed", std::move(why));
+            task_traces_.erase(found);
+        }
+        try
+        {
+            if (unit.given)
+                journal_->unitLeft(unit.unit);
+            else
+                journal_->unitEnded(unit.unit, BT::toStr(unit.status));
+        }
+        catch (const std::exception &e)
+        {
+            std::cerr << "The journal did not record the end of unit " << unit.unit << ": " << e.what() << std::endl;
+        }
+        agenda_.want(unit.status == BT::NodeStatus::SUCCESS ? "ended" : "failure");
+    };
+    std::cout << "Batch of " << options.quantity << " unit(s), "
+              << (options.instances == 0 ? std::string("all") : "at most " + std::to_string(options.instances))
+              << " at once" << (batch_->may_admit ? ", each once what it starts on is free" : "") << std::endl;
+
+    updateStatus();
     current_packml_state_ = PackML::State::EXECUTE;
     current_bt_tick_status_ = BT::NodeStatus::IDLE;
     std::cout << "State: " << PackML::stateToString(PackML::State::EXECUTE) << std::endl;
 }
 
+void BehaviorTreeController::raiseDeviation(const bt_run::UnitRecord &unit, const std::optional<std::string> &holder)
+{
+    exec::JournalDeviation deviation;
+    deviation.task = unit.task;
+    if (unit.given)
+        deviation.unit = unit.unit;
+    const auto run = tracer_->run();
+    deviation.process = run.process;
+    deviation.batch = run.batch;
+    deviation.run = run.run;
+    deviation.writer = nodes_->writer;
+    if (holder)
+        deviation.concerns.push_back(*holder);
+    if (auto found = task_traces_.find(unit.task); found != task_traces_.end())
+        if (const auto &failure = found->second->failure())
+        {
+            deviation.resource = failure->node.resource;
+            if (!failure->node.resource.empty() && failure->node.resource != holder)
+                deviation.concerns.push_back(failure->node.resource);
+            deviation.cause["node"] = failure->node.node;
+            deviation.cause["check"] = failure->check;
+            for (const auto &[field, term] : {std::pair{"capability_path", "capability"}, {"call_status", "callStatus"},
+                                              {"error", "error"}, {"message", "message"}})
+                if (auto it = failure->fields.find(field); it != failure->fields.end())
+                    deviation.cause[term] = it->second;
+            if (auto it = failure->fields.find("invocation"); it != failure->fields.end())
+                deviation.invocation = it->second;
+        }
+    if (!unit.error.empty()) // a node that threw: its step has not ended
+    {
+        deviation.cause["message"] = unit.error;
+        deviation.cause["node"] = unit.error_node;
+    }
+    std::erase_if(deviation.cause, [](const auto &item) { return item.second.empty(); });
+    try
+    {
+        std::cerr << "Deviation raised: " << journal_->deviationRaised(deviation) << std::endl;
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "The deviation of " << unit.task << " is not recorded: " << e.what() << std::endl;
+    }
+}
+
 void BehaviorTreeController::Execute()
 {
-    if (!bt_tree_.rootNode())
+    if (!batch_)
     {
         current_packml_state_ = PackML::State::IDLE;
         return;
     }
-
-    BT::NodeStatus r = bt_tree_.tickOnce();
-    bt_tree_.sleep(std::chrono::milliseconds(100));
-
+    BT::NodeStatus r;
+    try
+    {
+        r = batch_->tick();
+        if (r == BT::NodeStatus::RUNNING)
+            reschedule();
+    }
+    catch (const std::exception &e)
+    {
+        // a tree that cannot be built or ticked (a node throws): the batch cannot go on
+        std::cerr << "The batch failed: " << e.what() << std::endl;
+        Aborting();
+        return;
+    }
+    updateStatus();
+    current_bt_tick_status_ = r;
     if (BT::isStatusCompleted(r))
     {
         Completing();
-        current_bt_tick_status_ = r;
         current_packml_state_ = PackML::State::COMPLETE;
         std::cout << "State: " << PackML::stateToString(PackML::State::COMPLETE) << std::endl;
+        return;
     }
-    else
-    {
-        current_bt_tick_status_ = r;
-    }
+    std::this_thread::sleep_for(std::chrono::milliseconds(100));
 }
 
 void BehaviorTreeController::Completing()
 {
-    std::cout << "BT completed: " << BT::toStr(current_bt_tick_status_) << std::endl;
-    publishRunMetrics(current_bt_tick_status_);
+    std::cout << "Batch completed: " << BT::toStr(current_bt_tick_status_) << " (" << batch_->succeeded() << " of "
+              << batch_->admitted() << " units succeeded)" << std::endl;
+    writeRunMetrics(current_bt_tick_status_);
 }
 
 void BehaviorTreeController::Complete()
@@ -248,26 +464,17 @@ void BehaviorTreeController::Resetting()
 {
     std::cout << "====== Resetting ======" << std::endl;
     current_packml_state_ = PackML::State::RESETTING;
-
     start_command_ = reset_command_ = stop_command_ = abort_command_ = false;
     {
         std::lock_guard<std::mutex> lk(process_aas_id_mutex_);
         process_aas_id_.clear();
     }
-
-    BackendRegistry::instance().deinitializeAll();
-
-    if (bt_tree_.rootNode())
-    {
-        bt_tree_.haltTree();
-        bt_publisher_.reset();
-    }
-    resetRunMetricsState();
-
-    bt_tree_ = BT::Tree();
+    bt_publisher_.reset();
+    resolving_.reset();
+    batch_.reset();
     bt_factory_ = std::make_unique<BT::BehaviorTreeFactory>();
     nodes_registered_ = false;
-
+    updateStatus();
     current_packml_state_ = PackML::State::IDLE;
     std::cout << "State: " << PackML::stateToString(PackML::State::IDLE) << std::endl;
 }
@@ -275,8 +482,10 @@ void BehaviorTreeController::Resetting()
 void BehaviorTreeController::Stopping()
 {
     current_packml_state_ = PackML::State::STOPPING;
-    if (bt_tree_.rootNode())
-        bt_tree_.haltTree();
+    if (batch_)
+        batch_->halt();
+    resolving_.reset(); // after the halt: it waits for a solve under way
+    endTaskTraces("halted");
     current_packml_state_ = PackML::State::STOPPED;
     std::cout << "State: " << PackML::stateToString(PackML::State::STOPPED) << std::endl;
 }
@@ -284,8 +493,10 @@ void BehaviorTreeController::Stopping()
 void BehaviorTreeController::Aborting()
 {
     current_packml_state_ = PackML::State::ABORTING;
-    if (bt_tree_.rootNode())
-        bt_tree_.haltTree();
+    if (batch_)
+        batch_->halt();
+    resolving_.reset(); // after the halt: it waits for a solve under way
+    endTaskTraces("halted");
     current_packml_state_ = PackML::State::ABORTED;
     std::cout << "State: " << PackML::stateToString(PackML::State::ABORTED) << std::endl;
 }
@@ -303,12 +514,12 @@ void BehaviorTreeController::Clearing()
     std::cout << "State: " << PackML::stateToString(PackML::State::STOPPED) << std::endl;
 }
 
+// Hold and Suspend stop the ticking and halt nothing: a call in flight finishes on its own thread, and the trees go
+// on where they stopped. (Halting would make a tree start again from its root, repeating what its unit has had done.)
+
 void BehaviorTreeController::Holding()
 {
     std::cout << "====== Holding ======" << std::endl;
-    current_packml_state_ = PackML::State::HOLDING;
-    if (bt_tree_.rootNode())
-        bt_tree_.haltTree();
     current_packml_state_ = PackML::State::HELD;
     std::cout << "State: " << PackML::stateToString(PackML::State::HELD) << std::endl;
 }
@@ -316,20 +527,13 @@ void BehaviorTreeController::Holding()
 void BehaviorTreeController::Unholding()
 {
     std::cout << "====== Unholding ======" << std::endl;
-    current_packml_state_ = PackML::State::UNHOLDING;
-    // Tree was halted by Hold — caller must re-start via Starting().
-    // For now, recover to EXECUTE to resume ticking.
     current_packml_state_ = PackML::State::EXECUTE;
-    current_bt_tick_status_ = BT::NodeStatus::IDLE;
     std::cout << "State: " << PackML::stateToString(PackML::State::EXECUTE) << std::endl;
 }
 
 void BehaviorTreeController::Suspending()
 {
     std::cout << "====== Suspending ======" << std::endl;
-    current_packml_state_ = PackML::State::SUSPENDING;
-    if (bt_tree_.rootNode())
-        bt_tree_.haltTree();
     current_packml_state_ = PackML::State::SUSPENDED;
     std::cout << "State: " << PackML::stateToString(PackML::State::SUSPENDED) << std::endl;
 }
@@ -337,8 +541,6 @@ void BehaviorTreeController::Suspending()
 void BehaviorTreeController::Unsuspending()
 {
     std::cout << "====== Unsuspending ======" << std::endl;
-    current_packml_state_ = PackML::State::UNSUSPENDING;
     current_packml_state_ = PackML::State::EXECUTE;
-    current_bt_tick_status_ = BT::NodeStatus::IDLE;
     std::cout << "State: " << PackML::stateToString(PackML::State::EXECUTE) << std::endl;
 }

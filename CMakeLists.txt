@@ -9,63 +9,41 @@ find_package(Threads REQUIRED)
 find_package(yaml-cpp REQUIRED)
 find_package(fmt REQUIRED)
 find_package(magic_enum REQUIRED)
-find_package(nlohmann_json_schema_validator REQUIRED)
-find_package(PahoMqttCpp REQUIRED)
 find_package(behaviortree_cpp REQUIRED)
 pkg_check_modules(UUID REQUIRED uuid)
 find_package(CURL REQUIRED)
-
-# ---------------------------------------------------------------------------
-# jsonata-cpp (rayokota/jsonata-cpp) - JSONata expression evaluator.
-#
-# Pulled in via FetchContent. If the build environment does not have
-# internet access, drop the v0.1.2 release zip into
-# BT_Controller/third_party/jsonata-cpp/v0.1.2.zip and the URL will be
-# read from the local file via the file:// scheme.
-# ---------------------------------------------------------------------------
-include(FetchContent)
-set(JSONATA_LOCAL_ZIP "${CMAKE_CURRENT_SOURCE_DIR}/third_party/jsonata-cpp/v0.1.2.zip")
-if(EXISTS "${JSONATA_LOCAL_ZIP}")
-    set(JSONATA_URL "file://${JSONATA_LOCAL_ZIP}")
-else()
-    set(JSONATA_URL "https://github.com/rayokota/jsonata-cpp/archive/refs/tags/v0.1.2.zip")
-endif()
-FetchContent_Declare(
-    jsonata
-    URL ${JSONATA_URL}
-)
-FetchContent_MakeAvailable(jsonata)
+# The scheduler's CP-SAT (plan 4.14 step 8): Google's prebuilt C++ archive, its bundled abseil and protobuf with it.
+find_package(ortools CONFIG REQUIRED)
 
 add_library(bt_controller_common STATIC
     src/utils.cpp
-    src/backends/mqtt/node_message_distributor.cpp
-    src/backends/mqtt/mqtt_client.cpp
+    src/http.cpp
+    src/controller_config.cpp
     src/backends/aas/aas_client.cpp
-    src/backends/aas/aas_interface_cache.cpp
-    src/backends/aas/transformation_resolver.cpp
-    src/backends/mqtt/imqtt_subscriber.cpp
-    src/backends/aas/submodel_parsers/mqtt_aid_protocol_parser.cpp
-    src/backends/aas/submodel_parsers/aid_parser.cpp
-    src/backends/aas/submodel_parsers/skills_parser.cpp
-    src/backends/aas/submodel_parsers/execution_model_parser.cpp
-    src/backends/mqtt/mqtt_infra.cpp
-    src/bt/execution_refs.cpp
     src/bt/bt_log.cpp
-    src/bt/bt_runtime_validator.cpp
-    src/backends/kg/kg_query_client.cpp
-    src/backends/backend_registry.cpp
-    src/backends/aas/action_backend.cpp
-    src/backends/aas/condition_backend.cpp
-    src/backends/mqtt/action_backend.cpp
-    src/backends/kg/condition_backend.cpp
-    # src/backends/mqtt/condition_backend.cpp  # disabled: conditions are KG-only (Phase 1)
-    src/backends/aas/binding_resolver.cpp
     src/backends/controller_rest_api.cpp
     src/BehaviorTreeController_PackML.cpp
     src/BehaviorTreeController_equipment.cpp
     src/BehaviorTreeController_metrics.cpp
-    src/bt/actions/execute_action_node.cpp
-    src/bt/conditions/fluent_check_node.cpp
+    src/BehaviorTreeController_reschedule.cpp
+    src/state/state_store.cpp
+    src/exec/aas_invoker.cpp
+    src/exec/call.cpp
+    src/exec/call_cycle.cpp
+    src/exec/capability.cpp
+    src/exec/journal.cpp
+    src/exec/graph.cpp
+    src/exec/reading.cpp
+    src/exec/line_reader.cpp
+    src/exec/compile.cpp
+    src/exec/scheduling.cpp
+    src/bt/nodes.cpp
+    src/bt/templates.cpp
+    src/bt/turns.cpp
+    src/bt/batch.cpp
+    src/bt/run_metrics.cpp
+    src/trace/trace.cpp
+    src/schedule/schedule.cpp
 )
 
 target_include_directories(bt_controller_common
@@ -78,19 +56,24 @@ target_include_directories(bt_controller_common
         ${UUID_INCLUDE_DIRS}
 )
 
+# Warnings on the controller's own code (not on the third-party headers, included as SYSTEM where possible).
+target_compile_options(bt_controller_common PRIVATE -Wall -Wextra -Wno-unused-parameter)
+option(BT_CONTROLLER_WERROR "Treat the controller's warnings as errors (the dockerfile's test stage)" OFF)
+if(BT_CONTROLLER_WERROR)
+    target_compile_options(bt_controller_common PRIVATE -Werror)
+endif()
+
 target_link_libraries(bt_controller_common
     PUBLIC
-        nlohmann_json_schema_validator::validator
-        behaviortree_cpp
-        PahoMqttCpp::paho-mqttpp3
+        BT::behaviortree_cpp
         Threads::Threads
         ${YAML_CPP_LIBRARIES}
         fmt::fmt
         magic_enum::magic_enum
         ${UUID_LIBRARIES}
-        jsonata::jsonata
     PRIVATE
         CURL::libcurl
+        ortools::ortools
 )
 
 add_executable(bt_controller
@@ -116,25 +99,21 @@ option(BT_CONTROLLER_BUILD_TESTS "Build BT_Controller unit tests" OFF)
 if(BT_CONTROLLER_BUILD_TESTS)
     find_package(GTest REQUIRED)
     enable_testing()
-    add_executable(test_execution_refs
-        tests/test_execution_refs.cpp
+    add_executable(test_utils
+        tests/test_utils.cpp
     )
-    target_link_libraries(test_execution_refs
+    target_link_libraries(test_utils
         PRIVATE
             bt_controller_common
             GTest::gtest
             GTest::gtest_main
     )
-    add_test(NAME test_execution_refs COMMAND test_execution_refs)
+    add_test(NAME test_utils COMMAND test_utils)
 
-    add_executable(test_action_transformation
-        tests/test_action_transformation.cpp
-    )
-    target_link_libraries(test_action_transformation
-        PRIVATE
-            bt_controller_common
-            GTest::gtest
-            GTest::gtest_main
-    )
-    add_test(NAME test_action_transformation COMMAND test_action_transformation)
+    foreach(test test_call test_state_store test_aas_invoker test_call_cycle test_nodes test_capability test_aas_client test_batch test_batch_station test_journal test_trace test_schedule test_graph test_compile test_scheduling)
+        add_executable(${test} tests/${test}.cpp)
+        target_link_libraries(${test} PRIVATE bt_controller_common GTest::gtest GTest::gtest_main)
+        add_test(NAME ${test} COMMAND ${test})
+        target_compile_definitions(${test} PRIVATE FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+    endforeach()
 endif()

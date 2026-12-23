@@ -1,190 +1,186 @@
-# AAS-Centric Architecture Plan — v3 (June 2026)
+# How bt-controller is built
 
-**TL;DR** — Protocol backends implement standardized `IActionBackend`/`IConditionBackend` interfaces. BT nodes contain zero protocol code. KG auto-derives predicates, controller queries via SPARQL pull. SymbolicState migrates to KG.
+What the code does today. Where it is going is the execution plan's section 4.8 and phase 7
+(`aaspire-internal/docs/execution-plan.md`): the controller executes capabilities through their Calls
+(D34, D40: declarative, no script), checks conditions and writes effects with the queries and updates the line planner
+compiled (D16), and reads its tree from the Process AAS (D28).
 
-## Status
+## Run
 
-| Phase | Status |
-|-------|--------|
-| A — BT_Controller refactor | ✅ Complete |
-| B — Predicate Reasoner (kg-bridge) | ⬜ Not started |
-| C — Ontology: Protocol Bindings | ⬜ Not started |
-| D — Planner Integration + KG migration | ⬜ Not started |
-| E — DataBridge + Migration | ⬜ Not started |
+`main` builds a `BehaviorTreeController` and runs its PackML loop (`src/BehaviorTreeController_PackML.cpp`):
 
----
+| Command (REST, `src/backends/controller_rest_api.cpp`) | Transition |
+| --- | --- |
+| `POST /operations/Start {"Process": "<aas id>", "Quantity": n, "Instances": k, "TaskKind": "production", "Batch": "<aas id>", "Unit": "<unit IRI>"}` | IDLE → STARTING → EXECUTE (TaskKind and Batch: the trace's, below; Unit: the unit the task is about where it exists already, a recovery's) |
+| `Stop`, `Abort` (also SIGINT, SIGTERM) | any → STOPPED, ABORTED (every running tree halted) |
+| `Reset`, `Clear` | STOPPED/COMPLETE/ABORTED → IDLE; ABORTED → STOPPED (the controller comes up STOPPED) |
+| `Hold`/`Unhold`, `Suspend`/`Unsuspend` | EXECUTE ⇄ HELD, SUSPENDED: ticking stops, nothing is halted; calls in flight finish, the trees go on where they stopped |
+| `GET /health` | the state and the batch: quantity, instances, admitted, running, succeeded, failed; with a trace, what its sink wrote, dropped and has queued |
 
-## Architecture
+Starting registers the nodes, compiles the Process AAS's process graph into the tree (without one: reads its Policy submodel's
+`BehaviourTree`, a Blob or a File's attachment), builds one instance to check it (every `Skill`'s capability resolved, below), and runs the batch.
 
+**A batch** (`bt/batch`, plan D31, D35): one tree per unit, at most `Instances` spawned at once (the horizon;
+default `BT_INSTANCES`, 1; 0: every unit's at once, each waiting for its turns, step 7 (b)), units admitted until
+`Quantity` (default 1). Each instance is built on a blackboard of its own
+holding `unit` (`urn:uuid:<uuid>`, minted on admission), `ordinal` and `ProcessAASId`; the tree admits the unit
+itself (an `Update` writing its initial state). Every 100 ms each running instance is ticked once; an instance that
+ends frees its slot, and the next unit is admitted on the next tick. The batch succeeds if every unit did; a failed
+unit is not replaced (open question 3). The instances share the stations through their process queues: a unit's
+Occupy answers once it is at the head (D37). Run metrics (`$BT_METRICS_DIR/<run>/bt_controller.json`): each unit with
+its status and time, each node's transitions summed over the units by its path. Groot2 follows the instance in
+slot 0.
+
+**Rescheduling** (plan D67; `src/BehaviorTreeController_reschedule.cpp`, `exec/scheduling`, `exec/agenda`). With a
+schedule, the number spawned at once is not fixed: the next unit in the schedule's order is admitted once every instance
+it claims before doing anything else (`openingClaims`) is free and theirs is the turn (D69): it takes them all or waits
+with none, and the solver counts them as taken from the first one's start. Until then its instances can still change. The schedule is solved
+again, beside the ticking trees, when a unit ends or fails, answers an outcome the schedule did not assume, runs past its
+planned end by more than a margin (the learned P95 over the median, else half the duration; at least `BT_LATE_MARGIN`,
+3 s) or passes ahead of one not admitted. What has run is taken from the task traces as fact and a running unit keeps its
+instances; the order on every instance and the instances of the units to come are free. An answer the line has meanwhile
+contradicted is not taken. Meanwhile the next unit in the order may start (D72, `nextUp`): where what it starts on is free
+or without another to choose, the new schedule keeps its instances and its place; the units after it wait for the answer. After a failure no unit is admitted until a schedule read after it holds; where none runs and
+none can be made, the batch ends (FAILURE) with those it has. `BT_RESCHEDULE_TIME_LIMIT` (3 s; 0: never, N spawned at once
+as before) bounds each solve. Every solve is in the trace with its trigger.
+
+## The Process AAS
+
+The controller compiles its process graph (submodel `ProcessStructures`, aas-model's spec 17) into the unit's tree
+(`exec/compile`, plan 4.14 step 7). Where it has none, the controller takes the tree from the Policy submodel's element with semanticId
+`https://www.behaviortree.dev/BehaviourTree`, best a Blob (`application/xml`) so what was approved is what runs.
+Everything else the tree says itself, compiled or given:
+
+- conditions (Pre, Post, branch points), lookups and effects are SPARQL nodes with the query in the XML;
+- each `Skill` names its capability by a ModelReference; the controller reads that capability's SkillInvocation, the
+  Operation of the skill it is realized by, its outcomes and its skill's errors from the resource's AAS when the tree
+  is built; the `call` attribute, the SHA-256 of the SkillInvocation element's JSON (nlohmann's dump: keys sorted, compact), pins the SkillInvocation the
+  planner checked.
+
+The state store is `STATE_STORE_URL`.
+
+## Nodes (`include/bt/nodes.h`)
+
+Queries name their subjects as pre-bound variables, `$name`, so each is valid SPARQL alone; a node's `bindings` lists
+`name=value` pairs separated by `;`, `{key}` what the blackboard holds (text as an IRI, a number or a boolean as a literal),
+anything else an IRI.
+
+| Node | What it does |
+| --- | --- |
+| `MintUnit unit="{unit}"` | Mints the instance's unit, `urn:uuid:<uuid>` (D35) |
+| `Predicate query bindings` | SUCCESS when the ASK holds; FAILURE when not, or when the store cannot answer |
+| `Bind query bindings` | The first row of a SELECT onto the blackboard, by column; FAILURE without a row |
+| `Update update bindings` | One update: an effect phase, a unit's admission; it also binds `$writer` and `$time` for the provenance record |
+| `AwaitQuery query bindings timeout_ms poll_ms phase check` | RUNNING until the ASK holds (SUCCESS) or the timeout (FAILURE): an effect on an observed or derived variable (D36), or a condition waited for (`phase="cond-wait" check="Pre"`: an Occupying waiting for its resource) |
+| `Step node capability resource role` | A decorator: the leaf of the process graph its child runs, one span of the unit's trace (below) |
+| `Skill capability subjects call outcome error` | Runs the capability: its subjects bound, its state read, the SkillInvocation's inputs evaluated, the Operation invoked, the answer read by the SkillInvocation, on a thread of its own; the outcome on `outcome`, a skill's error on `error`; with `results="<prefix>"` each output of the answer on `<prefix><idShort>` and the call's IRI on `<prefix>invocation` |
+
+A `Skill`'s `subjects` is a JSON array in the order of the capability's Subjects: `{"id": IRI}` or
+`{"key": blackboard key}`, with `"value"` (a constant from planning) or `"element"` (ModelReference keys, read once from
+the AAS) for what the subject is bound to. Each subject's state comes from the state graph by one standard SELECT.
+`parameters` (optional) is a JSON object of the inputs the plan gives, by the Operation's idShorts, sent as given in place
+of their operands (D40): what the planner resolved and the tree cannot (Filling's `InsertPosition`, from an absolute Z through
+the frame chain), or an output of an earlier call handed on through the blackboard (`parameters="{handed}"`).
+The SkillInvocation says what to send and how to read the answer (below); an outcome the model does not declare fails the node. One call node in the tree:
+
+```xml
+<Sequence>
+  <Predicate query="ASK {…Pre…}" bindings="unit={unit}"/>
+  <Update update="…Start effects…" bindings="unit={unit}"/>
+  <Skill capability='[{"type":"Submodel","value":"…/CapabilityDescription"},…]'
+         subjects='[{"id":"…FillingModule"},{"key":"unit"},{"id":"…FillVolume","value":2.0},…]'
+         call="<sha256>" parameters='{"InsertPosition":40.0}' results="a03_"
+         outcomes='{"InTolerance":{"update":"…End effects…","awaits":["ASK {…observed effect…}"],
+                    "bindings":"unit={unit};out_weight={a03_Weight};invocation={a03_invocation}"},"OutOfTolerance":{…}}'
+         outcome="{outcome}" error="{error}"/>
+  <Switch2 variable="{outcome}" case_1="InTolerance" case_2="OutOfTolerance">
+    <AlwaysSuccess/>  <AlwaysFailure name="not planned, replan"/>  <AlwaysFailure/>
+  </Switch2>
+  <Predicate query="ASK {…Post…}" bindings="…"/>
+</Sequence>
 ```
-BT_Controller/
-├── include/
-│   ├── backends/                           ← Protocol infrastructure
-│   │   ├── action_backend.h                ← IActionBackend + ActionContext
-│   │   ├── condition_backend.h             ← IConditionBackend
-│   │   ├── backend_registry.h/.cpp         ← Unified lazy registry
-│   │   ├── backend_factory.h/.cpp          ← InterfaceMode enum
-│   │   ├── aas/                            ← AAS protocol (all of it)
-│   │   │   ├── aas_bridge.h                ← IAASBridge interface
-│   │   │   ├── aas_client.h/.cpp           ← BaSyx REST client
-│   │   │   ├── basyx_rest_bridge.h/.cpp    ← IAASBridge → BaSyx impl
-│   │   │   ├── binding_resolver.h/.cpp     ← Parameter resolution
-│   │   │   ├── transformation_resolver.h/.cpp
-│   │   │   ├── aas_interface_cache.h/.cpp
-│   │   │   ├── aas_snapshot.h/.cpp
-│   │   │   ├── action_backend.h/.cpp       ← AasActionBackend
-│   │   │   └── condition_backend.h/.cpp    ← AasConditionBackend
-│   │   ├── mqtt/                           ← MQTT protocol (all of it)
-│   │   │   ├── mqtt_client.h/.cpp          ← IMqttClient + PahoMqttClient
-│   │   │   ├── mqtt_sub_base.h/.cpp
-│   │   │   ├── mqtt_pub_base.h/.cpp
-│   │   │   ├── node_message_distributor.h/.cpp
-│   │   │   ├── action_backend.h/.cpp       ← MqttActionBackend
-│   │   │   └── condition_backend.h/.cpp    ← MqttConditionBackend
-│   │   ├── kg/                             ← Knowledge Graph
-│   │   │   ├── kg_query_client.h/.cpp      ← IKGQueryClient + FusekiQueryClient
-│   │   │   └── condition_backend.h/.cpp    ← KgConditionBackend
-│   │   └── symbolic/                       ← In-process state (→ KG Phase D)
-│   │       └── condition_backend.h/.cpp    ← SymbolicConditionBackend
-│   │
-│   └── bt/                                 ← Behavior tree nodes
-│       ├── actions/execute_action_node.*   ← Pure backend-driven
-│       ├── conditions/fluent_check_node.*  ← Pure backend-driven
-│       └── register_all_nodes.h            ← No backend wiring
-```
 
-**External dependencies:**
+The call engine (`exec/call_cycle`) can also run Pre, the Start effects and Post itself (`CallSpec`); the Skill node
+leaves those to the tree. The End effects of each outcome (`outcomes`) are the call's (plan 4.14 step 7 (c)): once
+sent, the call reads the answer, journals it, writes the outcome's End effects with the journal's settling in the
+same request, and awaits the observed ones, on its own thread, so a halt after the call is sent loses nothing. A
+binding to the node's `results` (`{a03_Weight}`) is the answer's output of that name; `{a03_invocation}` the call's
+own `$invocation`. A halted call's late answer is traced under its ended node.
 
-```
-BT_Controller ──→ BaSyx AAS (REST)       via IAASBridge
-              ──→ MQTT Broker (Paho)      via IMqttClient
-              ──→ Fuseki KG (SPARQL)      via IKGQueryClient
-              ──→ Registration_Service    for invocationDelegation
-```
+**The leaf templates** (`bt/templates.cpp`, registered with the nodes): every leaf of a compiled tree is a SubTree,
+`<SubTree ID="Leaf" _autoremap="true" .../>` or `OccupyLeaf`, so the conditions, effects and call are put together the
+same way everywhere. `Leaf`: a `Step` (`node`, `resource`, `role`) over Pre (`pre`), the Start effects (`start`,
+`start_awaits`), the call while the Invariant holds (`invariant`; `capability`, `subjects`, `call`, `parameters`,
+`results`, `outcomes`), the outcome the plan assumed (`planned`), Post (`post`); `bindings` binds them all.
+`OccupyLeaf` is the same in the task's turn at `occupies` (`WaitTurn` over the whole leaf, the batch's `@turns`: a
+task waiting checks, writes and asks nothing), with the call made only once the store shows `occupies` free of other tasks (`wait_ms`),
+and made again while the resource answers `NotPermitted` (`retry_ms`); any other error fails it. JSON objects
+cannot pass a SubTree port (BT.CPP reads a value in braces as a blackboard key), so `outcomes` and `parameters` go
+as arrays (`[{outcome, update, awaits, bindings}]`, `[{name, value}]`). Every port is given, `""` where the leaf has
+nothing: under `_autoremap` BT.CPP 4.11.2 does not apply an empty model default, and an empty condition holds.
 
----
+## The journal (`exec/journal`, plan 4.9)
 
-## Phase A — BT_Controller Refactor ✅
+In the state store's graph `https://smartproductionlab.aau.dk/state/journal` (terms
+`https://smartproductionlab.aau.dk/execution/journal#`), what the controller needs after a crash:
 
-Backends implement standardized interfaces. BT nodes delegate entirely. Protocol code consolidated under `backends/`.
+| Event | Written | Holds |
+| --- | --- | --- |
+| unit admitted | when the batch admits it | `process`, `run`, `writer`, `admittedAt` |
+| call sent | before the Operation is invoked; a call that cannot be recorded is not made | `unit`, `capability`, `operation`, `subject`s, `inputs`, `sentAt` |
+| call answered | after the answer | `status`, `outcome` or `error`, `outputs`, `answeredAt` |
+| call settled | in the same update request as the unit's next write (an `Update` node), with its next call, or at its end | `settledAt` |
+| unit ended | when its tree ends | `result`, `endedAt` |
+| task failed: its deviation, `<task>/deviation` (D66; spec 17.12) | when its tree fails, before its release | `task`, `unit`, `process`, `batch`, `run`, `writer`, `raisedAt`, and the step that failed: `node`, `capability`, `resource`, `check`, `callStatus`, `error`, `message`, `invocation` |
 
-**Key decisions:**
-- `IActionBackend` — `onStart(ctx)`, `onRunning()`, `onHalted()`, `responseData()`
-- `IConditionBackend` — `evaluate(predicate, args)` → `std::optional<bool>`
-- `BackendRegistry` — single source, lazy creation, shared instances
-- `InterfaceMode` — `Standard` (AAS) / `Native` (AID submodel), set via `BT_INTERFACE_MODE` env var
-- `FluentCheck` priority chain: symbolic → KG → protocol (AAS or MQTT)
-- No static singletons in BT nodes — all backends from registry
+The deviation's `lab:DeviationState` and `lab:Concerns` go to the state graph in the same request; what the release left
+held is added to `Concerns` when it has ended. The failed step is the task trace's last failed node, which is kept in
+memory without InfluxDB too.
 
----
+A call sent and not answered (did the device act?) or answered and not settled (are its effects in the store?), of a
+unit not ended, is in question. At Start the controller lists the process's unfinished units and calls in question
+(`/health`, `in_question`); reconciling them (quarantine, confirmation, rebinding an instance to a unit) is phase 8.
 
-## Phase B — Predicate Reasoner + Projection (kg-bridge)
+## The trace (`trace/trace`, plan D48, 4.15; aas-model's spec 17.10)
 
-**Depends on:** Phase A ✅
+With `TRACE_INFLUX_URL` set, the controller records what it runs in InfluxDB (`TRACE_INFLUX_ORG`, `ap2030`;
+`TRACE_INFLUX_BUCKET`, `execution`; `TRACE_INFLUX_TOKEN`): the symbolic side, which the DMP does not see. Each point is a
+span (`span_id`, `parent_id`, its start as the point's time, `end_ns`, `duration_ms`), written at its start and again at its
+end; every point has the run's tags `process`, `run`, `task_kind` (Start's `TaskKind`, else `BT_TASK_KIND`,
+`production`), `controller` and `batch`, and `task` (the unit).
 
-1. Submodel-type filter in `projection.py` — only project Variables, Parameters, HierarchicalStructures, Nameplate. Skip AIPlanning, Skills, Capabilities, AID.
-2. `PredicateReasoner` class — Kafka consumer, runs SPARQL materialization rules on AAS change events.
-3. SPARQL rules in `sparql/predicates/`:
-   - `operational.rq` — PackMLState → boolean
-   - `occupied.rq` — ProcessQueue → boolean
-   - `in-range.rq` — euclidean distance → boolean
-   - `resource-at.rq` — location label match → boolean
-   - `product-at.rq` — location label match → boolean
-4. Dependency index — maps AAS semanticIds → affected rules.
-5. Facts INSERTed/DELETEd directly in Fuseki. **No MQTT publishing from KG.**
-6. Align predicate RDF shape with `KgConditionBackend::askPredicate()` SPARQL query.
+| Measurement | One per | Tags | Fields |
+| --- | --- | --- | --- |
+| `exec_task` | unit, admitted to ended | | status: running, succeeded, failed, halted |
+| `exec_node` | `Step`, first tick to end | node, capability, resource, role | status: succeeded, failed, halted; the Skill's outcome, error, invocation, call_status, message |
+| `exec_step` | phase of a call | node, phase (`pre`, `start-effects`, `await`, `call`, `invoke`, `reply`, `end-effects`, `post`, `cond-wait`) | invocation on `invoke` |
+| `exec_check` | evaluation episode of a condition (`Predicate`, `AwaitQuery`, the call cycle's Pre, Post, awaits) | node, check (`check` port; else the node's name if Pre, Invariant, Post, Guard, Until; Await; Condition) | result, polls, query; when false, `evidence` |
 
-**Files:**
-| Action | File |
-|--------|------|
-| New | `kg-bridge/runtime/predicate_reasoner.py` |
-| New | `kg-bridge/sparql/predicates/{operational,occupied,in-range,resource-at,product-at}.rq` |
-| Mod | `kg-bridge/conversion/projection.py` |
-| Mod | `kg-bridge/main.py` |
+A false check's `evidence` is JSON: for each IRI the check binds, each state variable the store holds of it, with its
+provenance record's writer, source (the invocation or the DMP's mapping) and time, read at once since the store keeps no
+history. A `Predicate` ticked again within a second (an Invariant under a `ReactiveSequence`) is recorded when its result
+changes, not at every tick. Points go to a queue that a thread of its own writes in batches (500 points or every second),
+each batch retried up to 5 times; the queue holds at most 100 000 points, the oldest dropped first. Recording never delays
+or fails a node: what cannot be written is a gap in history.
 
----
+## Parts
 
-## Phase C — Ontology: Protocol Bindings (kg-bridge + APEX)
+| Where | What |
+| --- | --- |
+| `include/controller_config.h` | Parameters: `config/controller_config.yaml` (`${VAR:-default}` expanded), then the environment (`BT_METRICS_DIR`, `BT_REST_API_PORT`, `STATE_STORE_URL`, `TRACE_INFLUX_*`, `BT_TASK_KIND`); `-g` writes the node models and exits |
+| `backends/aas/aas_client` | AAS API: the process AAS's behaviour tree, a submodel element by path |
+| `state/state_store` | The state store: SPARQL 1.1 Protocol (ASK, SELECT, UPDATE) against Oxigraph; `bindQuery` binds a compiled query's `$variables` |
+| `exec/journal` | The journal of units and calls (above) |
+| `trace/trace` | The trace (above): line protocol, the InfluxDB sink, a task's spans, a false check's evidence |
+| `exec/capability` | A capability resolved from its resource's AAS: SkillInvocation (with the End terms and the AAS elements its operands reference), Operation, outcomes, errors (code to idShort), Subjects |
+| `exec/operation` | Invoking an Operation as declared: typed input and in-out variables, references where `AcceptsReference` (D27), outputs read by type |
+| `http` | One HTTP request per handle, safe from any thread |
+| `exec/call` | The SkillInvocation (D40; aas-model's `docs/execution-model.md` section 9, reference evaluator `tests/call_reference.py`): `callInputs` (an Input's `Value`, `ValueReference`, `Formula` or `Fluent`; the `Uuid` supplemental id sends the uuid of a `urn:uuid:` IRI), `callReply` (`ErrorCode` before `Success`; a nonzero code names the SkillError with that code), `callOutcome` (the state after the action: the subjects' state with the End effects that assign overlaid; the one Outcome whose `Condition` holds; `eq`, `neq`, `lt`, `leq`, `gt`, `geq`, `in`, `notin`, `And`, `Or`, `Not`), and a recursive-descent formula evaluator (numbers, `pi`, `+ - * /`, parentheses, `min`, `max`). A Fluent the state does not give fails the call before it is made |
 
-**Depends on:** Phase A ✅, Phase B
+## Build and test
 
-1. `apex-protocol-binding.ttl` — SkillParameter, ValueSource, Transformation, ProtocolFieldBinding.
-2. `apex:VariableDecomposition` for MQTT↔AAS field mappings.
-3. Binding template instances (ABOX) for current skills (MoveToPosition, Occupy, etc.).
-4. SHACL shapes for validation.
-5. `BindingResolver` reads ontology templates instead of JSONata expressions.
-6. Transparent switch for `AasActionBackend` — already uses `BindingResolver`.
-
-**Files:**
-| Action | File |
-|--------|------|
-| New | `kg-bridge/Ontology/APEX/apex-protocol-binding.ttl` |
-| New | `kg-bridge/Ontology/APEX/extensions/apex-protocol-binding-instances.ttl` |
-| Mod | `BT_Controller/src/backends/aas/binding_resolver.cpp` |
-
----
-
-## Phase D — Planner Integration + SymbolicState → KG
-
-**Depends on:** Phase A ✅, Phase B, Phase C
-
-1. Add `insertFact()` / `deleteFact()` to `IKGQueryClient` + `FusekiQueryClient`.
-2. `ExecuteAction::applySymbolicEffects()` dual-writes to KG + SymbolicState.
-3. `FluentCheck` removes `tickSymbolic()` — all predicates through backend chain.
-4. Remove `SymbolicConditionBackend`.
-5. Remove `SymbolicState`.
-6. Plots `execution_refs.py` emits binding template refs instead of JSONata transformations.
-7. BT XML `action_ref` carries binding template reference + grounded args.
-
-**Files:**
-| Action | File |
-|--------|------|
-| Mod | `BT_Controller/include/backends/kg/kg_query_client.h` |
-| Mod | `BT_Controller/src/backends/kg/kg_query_client.cpp` |
-| Mod | `BT_Controller/src/bt/actions/execute_action_node.cpp` |
-| Mod | `BT_Controller/src/bt/conditions/fluent_check_node.cpp` |
-| Del | `BT_Controller/include/backends/symbolic/` |
-| Del | `BT_Controller/src/backends/symbolic/` |
-| Del | `BT_Controller/include/bt/symbolic_state.h` |
-| Del | `BT_Controller/src/bt/symbolic_state.cpp` |
-| Mod | `Plots/step4_policy_to_bt/execution_refs.py` |
-
----
-
-## Phase E — DataBridge + Migration
-
-**Depends on:** Phase A ✅, Phase C
-
-1. Throttle DataBridge MQTT→AAS to configurable rate (default 10Hz).
-2. Variable decomposition mappings from ontology → DataBridge config.
-3. JSONata deprecation — existing configs work, new skills use ontology bindings.
-4. Remove `Transformation` property from Registration_Service AIPlanning builder for new configs.
-
-**Files:**
-| Action | File |
-|--------|------|
-| Mod | `Registration_Service/src/aas_generation/ai_planning_builder.py` |
-| Mod | DataBridge configs |
-
----
-
-## Verification
-
-1. **Unit**: `BackendRegistry::getActionBackend()` returns correct backend for given mode
-2. **Unit**: `BackendRegistry::getConditionBackend()` returns backends by key
-3. **Unit**: `ExecuteAction::onStart()` delegates to AAS and MQTT backends
-4. **Unit**: `FluentCheck::tick()` returns SUCCESS/FAILURE from each backend in priority order
-5. **Integration**: AAS Variable change → kg-bridge rule fires → KG updated → controller SPARQL → FluentCheck returns status
-6. **Integration**: Plots reads KG initial state → plans → BT executes → AAS Operation invoked
-7. **Regression**: Existing BT XMLs with JSONata transformations work via MQTT backend fallback
-8. **Mode switch**: `BT_INTERFACE_MODE=Standard` → AAS path; `Native` → MQTT from AID submodel
-
----
-
-## Changelog
-
-| Version | Date | Change |
-|---------|------|--------|
-| v1 | — | Initial: MQTT PredicateCache, push from KG |
-| v2 | Jun 26 | SPARQL pull (KGQueryClient), no MQTT from KG |
-| v3 | Jun 30 | Protocol-first backends, IActionBackend/IConditionBackend, BackendRegistry, FluentCheck refactored, SymbolicState→KG migration path |
+`docker build --target test .` builds the controller with its tests (GoogleTest, `tests/`; warnings are errors) and runs them;
+`tests/with_state_store.sh` runs them beside an Oxigraph, with the tests that need a store; `tests/e2e/run.sh` runs the
+image on a batch of 4 units, 2 at once, against Oxigraph and a fake AAS repository whose station queues, checks the
+journal, kills the controller mid-batch and checks that a fresh one reports what was left in question;
+`docker build .` builds the image. The third-party libraries are submodules built in the image's first stage.

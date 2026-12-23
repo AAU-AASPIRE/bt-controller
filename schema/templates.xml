@@ -1,0 +1,99 @@
+<root BTCPP_format="4">
+  <BehaviorTree ID="Leaf">
+    <Step node="{node}" resource="{resource}" role="{role}">
+      <Sequence>
+        <Predicate name="Pre" query="{pre}" bindings="{bindings}" check="Pre"/>
+        <Update name="Start" update="{start}" bindings="{bindings}"/>
+        <AwaitQuery name="Start shown" queries="{start_awaits}" bindings="{bindings}" check="Await"/>
+        <ReactiveSequence name="While the call runs">
+          <Predicate name="Invariant" query="{invariant}" bindings="{bindings}" check="Invariant"/>
+          <Skill name="Call" capability="{capability}" subjects="{subjects}" call="{call}" parameters="{parameters}"
+                 results="{results}" outcomes="{outcomes}" outcome="{outcome}" error="{error}"/>
+        </ReactiveSequence>
+        <ScriptCondition name="Planned outcome" code="planned == '' || outcome == planned"/>
+        <Predicate name="Post" query="{post}" bindings="{bindings}" check="Post"/>
+      </Sequence>
+    </Step>
+  </BehaviorTree>
+  <BehaviorTree ID="OccupyLeaf">
+    <Step node="{node}" resource="{resource}" role="{role}">
+      <WaitTurn name="Turn" resource="{occupies}">
+      <Sequence>
+        <Predicate name="Pre" query="{pre}" bindings="{bindings}" check="Pre"/>
+        <Update name="Start" update="{start}" bindings="{bindings}"/>
+        <AwaitQuery name="Start shown" queries="{start_awaits}" bindings="{bindings}" check="Await"/>
+        <ReactiveSequence name="While the call runs">
+          <Predicate name="Invariant" query="{invariant}" bindings="{bindings}" check="Invariant"/>
+          <Sequence name="Claim">
+            <Script name="Claim begins" code="_claim_failed:=false"/>
+            <RetryUntilSuccessful name="Until the resource serves the task" num_attempts="-1">
+              <Fallback name="Claim attempt">
+                <Sequence name="Claim when free">
+                  <Script name="Claim clears the error" code="error:=''"/>
+                  <AwaitQuery name="Free of other tasks"
+                              query="ASK { FILTER NOT EXISTS { GRAPH &lt;https://smartproductionlab.aau.dk/state&gt; { $occupied &lt;https://smartproductionlab.aau.dk/semantics/OccupiedBy&gt; ?other } FILTER(?other != $task) } }"
+                              bindings="occupied={occupies};task={task}" timeout_ms="{wait_ms}" phase="cond-wait" check="Pre"/>
+          <Skill name="Call" capability="{capability}" subjects="{subjects}" call="{call}" parameters="{parameters}"
+                 results="{results}" outcomes="{outcomes}" outcome="{outcome}" error="{error}"/>
+                </Sequence>
+                <Sequence name="Claim failed otherwise">
+                  <ScriptCondition name="Not a refusal" code="error != 'NotPermitted'"/>
+                  <Script name="Claim gives up" code="_claim_failed:=true"/>
+                </Sequence>
+                <Sequence name="Claim refused">
+                  <Sleep name="Claim pauses" msec="{retry_ms}"/>
+                  <AlwaysFailure name="Claim again"/>
+                </Sequence>
+              </Fallback>
+            </RetryUntilSuccessful>
+            <ScriptCondition name="Claimed" code="_claim_failed == false"/>
+          </Sequence>
+        </ReactiveSequence>
+        <ScriptCondition name="Planned outcome" code="planned == '' || outcome == planned"/>
+        <Predicate name="Post" query="{post}" bindings="{bindings}" check="Post"/>
+      </Sequence>
+      </WaitTurn>
+    </Step>
+  </BehaviorTree>
+  <TreeNodesModel>
+    <SubTree ID="Leaf">
+      <input_port name="node" default="">the graph node's id, the step's span in the trace</input_port>
+      <input_port name="resource" default="">the instance it runs on (trace)</input_port>
+      <input_port name="role" default="">the role the instance fills (trace)</input_port>
+      <input_port name="bindings" default="">the leaf's variables: name=IRI or name={key}, ';'-separated</input_port>
+      <input_port name="pre" default="">Pre, an ASK</input_port>
+      <input_port name="start" default="">the Start effects, an update</input_port>
+      <input_port name="start_awaits" default="">the Start effects on observed variables, ASKs (a JSON array)</input_port>
+      <input_port name="invariant" default="">the Invariant, an ASK, checked while the call runs</input_port>
+      <input_port name="post" default="">Post, an ASK</input_port>
+      <input_port name="capability">the capability (ModelReference keys, a JSON array)</input_port>
+      <input_port name="subjects">its subjects (a JSON array)</input_port>
+      <input_port name="call" default="">the SkillInvocation's hash the plan was made with</input_port>
+      <input_port name="parameters" default="">the inputs the plan gives, [{name, value}]</input_port>
+      <input_port name="results" default="">the blackboard prefix of the answer's outputs and invocation</input_port>
+      <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>
+      <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>
+    </SubTree>
+    <SubTree ID="OccupyLeaf">
+      <input_port name="node" default="">the graph node's id, the step's span in the trace</input_port>
+      <input_port name="resource" default="">the instance it runs on (trace)</input_port>
+      <input_port name="role" default="">the role the instance fills (trace)</input_port>
+      <input_port name="bindings" default="">the leaf's variables: name=IRI or name={key}, ';'-separated</input_port>
+      <input_port name="pre" default="">Pre, an ASK</input_port>
+      <input_port name="start" default="">the Start effects, an update</input_port>
+      <input_port name="start_awaits" default="">the Start effects on observed variables, ASKs (a JSON array)</input_port>
+      <input_port name="invariant" default="">the Invariant, an ASK, checked while the call runs</input_port>
+      <input_port name="post" default="">Post, an ASK</input_port>
+      <input_port name="capability">the capability (ModelReference keys, a JSON array)</input_port>
+      <input_port name="subjects">its subjects (a JSON array)</input_port>
+      <input_port name="call" default="">the SkillInvocation's hash the plan was made with</input_port>
+      <input_port name="parameters" default="">the inputs the plan gives, [{name, value}]</input_port>
+      <input_port name="results" default="">the blackboard prefix of the answer's outputs and invocation</input_port>
+      <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>
+      <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>
+      <input_port name="occupies">the resource the task occupies: its IRI, or {key}</input_port>
+      <input_port name="wait_ms" default="900000">how long to wait for another task to release it (a skill's longest run)</input_port>
+      <input_port name="retry_ms" default="200">the pause before a refused claim is made again</input_port>
+    </SubTree>
+  </TreeNodesModel>
+</root>
