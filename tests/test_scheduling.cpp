@@ -10,6 +10,7 @@
 
 #include <cmath>
 #include <fstream>
+#include <functional>
 
 namespace
 {
@@ -87,6 +88,91 @@ TEST(Scheduling, AssumesTheOutcomeWhoseBranchRejectsNothing)
         EXPECT_TRUE(outcome == LAB + "InTolerance" || outcome == LAB + "Passed") << leaf << " " << outcome;
     for (const auto &path : exec::scheduling::assumedLeaves(f.graph))
         EXPECT_NE(f.graph.processes.at(path).capability, exec::scheduling::REJECTING) << path;
+}
+
+TEST(Scheduling, TheExpectedOutcomeIsAssumedWhateverItIsCalledAndWhereItsBranchLeads)
+{
+    exec::graph::Graph graph; // both steps' other outcome leads to the one Rejecting, as the planner shares it (D77 (1))
+    for (const std::string name : {"Filling", "Inspection", "Unloading", "Rejecting"})
+        graph.processes[name] = {name, name, LAB + name, std::nullopt, std::nullopt, std::nullopt};
+    graph.edges = {{"a", "Filling", "Inspection", LAB + "WithinTolerance", std::nullopt},
+                   {"b", "Filling", "Rejecting", LAB + "OutOfTolerance", std::nullopt},
+                   {"c", "Inspection", "Unloading", LAB + "Passed", std::nullopt},
+                   {"d", "Inspection", "Rejecting", LAB + "Failed", std::nullopt}};
+    const auto offering = [](const std::string &aas, const std::string &meaning, const std::string &expected)
+    {
+        exec::reading::Term one;
+        one.kind = exec::reading::Term::Kind::OneOf;
+        for (const std::string outcome : {"OutOfTolerance", "WithinTolerance"})
+            one.outcomes.push_back({outcome, LAB + outcome, {}, outcome == expected});
+        exec::reading::Capability capability;
+        capability.aas = aas;
+        capability.meaning = LAB + meaning;
+        capability.end = {one};
+        return capability;
+    };
+    using Leaves = std::set<std::string>;
+    using exec::scheduling::Outcomes;
+    const auto expected = [&](std::vector<exec::reading::Capability> capabilities)
+    { return exec::scheduling::expectedOutcomes(graph, {std::move(capabilities), {}}); };
+
+    // Where none says it the shared Rejecting tells nothing and the first by name is taken: every unit planned rejected.
+    EXPECT_EQ(expected({offering("urn:a", "Filling", "")}), Outcomes{});
+    EXPECT_EQ(exec::scheduling::assumedLeaves(graph), (Leaves{"Filling", "Rejecting"}));
+
+    const auto said = expected({offering("urn:a", "Filling", "WithinTolerance"), offering("urn:b", "Filling", "")});
+    EXPECT_EQ(said, (Outcomes{{"Filling", LAB + "WithinTolerance"}}));
+    EXPECT_EQ(exec::scheduling::assumedLeaves(graph, {}, said), (Leaves{"Filling", "Inspection", "Unloading"}));
+    EXPECT_EQ(exec::scheduling::assumedLeaves(graph, {{"Filling", LAB + "OutOfTolerance"}}, said), (Leaves{"Filling", "Rejecting"}))
+        << "what a unit's own step answered comes first";
+
+    EXPECT_EQ(expected({offering("urn:a", "Filling", "WithinTolerance"), offering("urn:b", "Filling", "OutOfTolerance")}), Outcomes{})
+        << "two that say different ones say none";
+}
+
+TEST(Scheduling, TheExpectedOutcomeIsReadFromTheLinesAASs)
+{
+    // The line's AASs with Failed qualified as an Inspection's expected outcome: against what the branches would tell.
+    const auto &f = fixture();
+    EXPECT_TRUE(exec::scheduling::expectedOutcomes(f.graph, f.reading).empty()) << "the fixture is of before the qualifier";
+    std::size_t qualified = 0;
+    const std::function<void(nlohmann::json &)> qualify = [&](nlohmann::json &element)
+    {
+        if (element.is_object() && element.value("idShort", "") == "Failed" &&
+            exec::reading::semanticId(element) == "https://smartproductionlab.aau.dk/execution/OneOf/Outcome/1/0")
+        {
+            element["qualifiers"] = {{{"type", "ExpectedOutcome"}, {"valueType", "xs:boolean"}, {"value", "true"},
+                                      {"semanticId", {{"type", "ExternalReference"}, {"keys", {{{"type", "GlobalReference"},
+                                          {"value", "https://smartproductionlab.aau.dk/execution/ExpectedOutcome/1/0"}}}}}}}};
+            ++qualified;
+        }
+        if (element.is_structured())
+            for (auto &child : element)
+                qualify(child);
+    };
+    auto line = nlohmann::json::array();
+    for (auto env : load("line_envs.json"))
+        if (env["assetAdministrationShells"][0]["assetInformation"].value("assetType", "") != "https://smartproductionlab.aau.dk/Process")
+        {
+            qualify(env);
+            line.push_back(std::move(env));
+        }
+    ASSERT_GT(qualified, 0u);
+    const auto environment = exec::reading::Environment::fromEnvironments(line);
+    const auto reading = exec::reading::read(environment, {LAB + "Free", LAB + "Location"});
+    const auto expected = exec::scheduling::expectedOutcomes(f.graph, reading);
+    ASSERT_FALSE(expected.empty());
+    for (const auto &[leaf, outcome] : expected)
+    {
+        EXPECT_EQ(f.graph.processes.at(leaf).capability, LAB + "Inspection");
+        EXPECT_EQ(outcome, LAB + "Failed");
+    }
+    const auto problem = exec::scheduling::problem(f.graph, environment, reading,
+                                                   exec::compile::eligibleInstances(f.graph, environment, reading), {"urn:task:1"});
+    std::size_t taken = 0;
+    for (const auto &[leaf, outcome] : problem.processes.at(0).assumed)
+        taken += expected.count(leaf) && outcome == LAB + "Failed";
+    EXPECT_EQ(taken, expected.size()) << "the problem is of the path the capability says";
 }
 
 TEST(Scheduling, AfterOneFailedInspectionOfTwoOnlyTheRejectionIsPlanned)

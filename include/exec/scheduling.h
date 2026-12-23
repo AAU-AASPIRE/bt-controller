@@ -33,16 +33,24 @@ namespace exec::scheduling
     /// meaning (lab:AbsoluteX, lab:AbsoluteY) -> value (mm, the line's frame).
     using Positions = std::map<std::string, std::map<std::string, double>>;
 
-    /// At each leaf with outcome-guarded edges, the outcome the scheduler assumes: the one whose branch rejects nothing
-    /// (no leaf reached only through it requires lab:Rejecting; D49: the conforming outcome, the one the cheapest plan
-    /// assumed, D58), the first by meaning where that does not decide. (leaf path, outcome meaning).
-    /// `known` (leaf path -> outcome) is what a running unit's leaves answered: taken as it is, whatever it leads to.
+    /// (leaf path -> outcome meaning)
     using Outcomes = std::map<std::string, std::string>;
-    std::vector<std::pair<std::string, std::string>> assumedOutcomes(const graph::Graph &graph, const Outcomes &known = {});
+
+    /// The outcome each leaf with outcome-guarded edges normally ends with, as the capability it requires says (its
+    /// ExpectedOutcome, spec 5.6, D77 (3)). A leaf is left out where no capability of the line says one, two say different
+    /// ones, or no edge is guarded by it.
+    Outcomes expectedOutcomes(const graph::Graph &graph, const reading::Reading &reading);
+
+    /// At each leaf with outcome-guarded edges, the outcome the scheduler assumes: its `expected` one (expectedOutcomes).
+    /// For a line whose AASs say none, the one whose branch rejects nothing (no leaf reached only through it requires
+    /// lab:Rejecting; D49), the first by meaning where that does not decide. (leaf path, outcome meaning).
+    /// `known` is what a running unit's leaves answered: taken as it is, whatever it leads to.
+    std::vector<std::pair<std::string, std::string>> assumedOutcomes(const graph::Graph &graph, const Outcomes &known = {},
+                                                                     const Outcomes &expected = {});
 
     /// The leaves on the assumed path: those that run (section 17.2 (3), each by its Join) where every guarded leaf ends with
     /// its assumed outcome.
-    std::set<std::string> assumedLeaves(const graph::Graph &graph, const Outcomes &known = {});
+    std::set<std::string> assumedLeaves(const graph::Graph &graph, const Outcomes &known = {}, const Outcomes &expected = {});
 
     /// The problem: one process (the graph on its assumed path; each leaf on its role, its duration its capability's
     /// Duration on each eligible instance; per role the span from its Occupying to its Releasing), the instances

@@ -87,6 +87,7 @@ namespace exec::reading
             std::string id;      // the Outcome's idShort: what the call answers
             std::string meaning; // its supplemental semanticId: what a guarded edge names
             std::vector<Term> effects;
+            bool expected = false; // the one that normally happens: its qualifier ExpectedOutcome (spec 5.6, D77 (3))
         };
         Kind kind = Kind::Other;
         std::string path;

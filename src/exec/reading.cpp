@@ -34,6 +34,7 @@ namespace exec::reading
         const std::string RATE = EXECUTION + "Effect/Rate/1/0";
         const std::string OUTCOME = EXECUTION + "OneOf/Outcome/1/0";
         const std::string OUTCOME_CONDITION = EXECUTION + "OneOf/Outcome/Condition/1/0";
+        const std::string EXPECTED_OUTCOME = EXECUTION + "ExpectedOutcome/1/0"; // an Outcome's qualifier
         const std::string CALL = EXECUTION + "SkillInvocation/1/0";
         const std::string DURATION = EXECUTION + "Duration/1/0";
         const std::string CALL_INPUTS = EXECUTION + "SkillInvocation/Inputs/1/0";
@@ -667,6 +668,9 @@ namespace exec::reading
                             if (semanticId(e) != OUTCOME_CONDITION)
                                 effects["value"].push_back(e);
                         outcome.effects = terms(effects, path + "/" + name, context);
+                        for (const auto &qualifier : o->value("qualifiers", nlohmann::json::array()))
+                            if (semanticId(qualifier) == EXPECTED_OUTCOME && qualifier.value("value", "") == "true")
+                                outcome.expected = true;
                         t.outcomes.push_back(std::move(outcome));
                     }
                     return t;

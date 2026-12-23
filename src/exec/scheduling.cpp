@@ -184,6 +184,16 @@ namespace exec::scheduling
             }
         };
 
+        /// Each leaf with outcome-guarded edges -> the outcomes they are guarded by.
+        std::map<std::string, std::set<std::string>> guardedOutcomes(const graph::Graph &graph)
+        {
+            std::map<std::string, std::set<std::string>> found;
+            for (const auto &edge : graph.edges)
+                if (edge.outcome)
+                    found[edge.first].insert(*edge.outcome);
+            return found;
+        }
+
         bool rejects(const graph::Graph &graph, const std::set<std::string> &leaves)
         {
             return std::any_of(leaves.begin(), leaves.end(), [&](const std::string &path)
@@ -201,16 +211,36 @@ namespace exec::scheduling
         return learned.residual == "Duration" ? &learned : nullptr;
     }
 
-    std::vector<std::pair<std::string, std::string>> assumedOutcomes(const graph::Graph &graph, const Outcomes &known)
+    Outcomes expectedOutcomes(const graph::Graph &graph, const reading::Reading &reading)
     {
-        std::map<std::string, std::set<std::string>> outcomes; // leaf -> the outcomes its edges are guarded by
-        for (const auto &edge : graph.edges)
-            if (edge.outcome)
-                outcomes[edge.first].insert(*edge.outcome);
+        Outcomes found;
+        for (const auto &[leaf, options] : guardedOutcomes(graph))
+        {
+            std::set<std::string> said; // by the line's capabilities of that meaning
+            for (const auto &capability : reading.capabilities)
+                if (capability.meaning == graph.processes.at(leaf).capability)
+                    for (const auto &term : capability.end)
+                        for (const auto &outcome : term.outcomes)
+                            if (outcome.expected)
+                                said.insert(outcome.meaning);
+            if (said.size() == 1 && options.count(*said.begin()))
+                found[leaf] = *said.begin();
+        }
+        return found;
+    }
+
+    std::vector<std::pair<std::string, std::string>> assumedOutcomes(const graph::Graph &graph, const Outcomes &known,
+                                                                     const Outcomes &expected)
+    {
         std::vector<std::pair<std::string, std::string>> found;
-        for (const auto &[leaf, options] : outcomes)
+        for (const auto &[leaf, options] : guardedOutcomes(graph))
         {
             if (const auto it = known.find(leaf); it != known.end())
+            {
+                found.emplace_back(leaf, it->second);
+                continue;
+            }
+            if (const auto it = expected.find(leaf); it != expected.end())
             {
                 found.emplace_back(leaf, it->second);
                 continue;
@@ -249,9 +279,9 @@ namespace exec::scheduling
         return found;
     }
 
-    std::set<std::string> assumedLeaves(const graph::Graph &graph, const Outcomes &known)
+    std::set<std::string> assumedLeaves(const graph::Graph &graph, const Outcomes &known, const Outcomes &expected)
     {
-        const auto assumed = assumedOutcomes(graph, known);
+        const auto assumed = assumedOutcomes(graph, known, expected);
         const std::map<std::string, std::string> outcome_of(assumed.begin(), assumed.end());
         std::set<std::string> found;
         for (const auto &[path, runs] : graph.runs([&](const graph::Edge &edge)
@@ -272,8 +302,9 @@ namespace exec::scheduling
         schedule::Problem found;
         schedule::Process process;
         process.name = graph.aas;
-        process.assumed = assumedOutcomes(graph, known);
-        const auto leaves = assumedLeaves(graph, known);
+        const auto expected = expectedOutcomes(graph, reading);
+        process.assumed = assumedOutcomes(graph, known, expected);
+        const auto leaves = assumedLeaves(graph, known, expected);
 
         std::set<std::string> listed;
         for (const auto &[name, role] : graph.roles)
