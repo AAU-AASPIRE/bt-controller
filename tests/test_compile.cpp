@@ -3,11 +3,13 @@
 // first wrote it and is gone: a change to the compilation is checked by hand (COMPILE_DUMP writes the new one) and the
 // file replaced.
 #include "exec/compile.h"
+#include "exec/line_reader.h"
 
 #include <gtest/gtest.h>
 
 #include <cstdlib>
 #include <fstream>
+#include <mutex>
 
 namespace
 {
@@ -337,4 +339,78 @@ TEST(Compile, ReleasesWhatAFailedTaskHoldsThroughTheReleasingsItsGraphPlanned)
             break;
         }
     EXPECT_EQ(exec::compile::releases(compiled, f.graph, {}), "") << "nothing to release";
+}
+
+namespace
+{
+    /// A repository holding the fixture's line and, beside it, orders that name the line and its product.
+    struct Holding
+    {
+        std::vector<nlohmann::json> shells;
+        std::mutex mutex;
+        std::set<std::string> asked;
+        exec::reading::Repository repository()
+        {
+            return {[this] { return shells; },
+                    [this](const std::string &id) -> std::optional<nlohmann::json>
+                    {
+                        std::lock_guard<std::mutex> lock(mutex);
+                        asked.insert(id);
+                        const auto *found = fixture().line.submodel(id);
+                        return found ? std::optional(*found) : std::nullopt;
+                    }};
+        }
+        Holding() : shells(fixture().line.shells())
+        {
+            for (const std::string order : {"Order1", "Order2"})
+                shells.push_back({{"id", "https://smartproductionlab.aau.dk/aas/" + order},
+                                  {"idShort", order},
+                                  {"assetInformation", {{"assetKind", "Instance"}, {"assetType", "https://smartproductionlab.aau.dk/Order"}}},
+                                  {"submodels", nlohmann::json::array({nlohmann::json{
+                                                    {"type", "ModelReference"},
+                                                    {"keys", nlohmann::json::array({nlohmann::json{
+                                                                 {"type", "Submodel"}, {"value", order + "/submodels/OrderStatus"}}})}}})}});
+        }
+    };
+}
+
+TEST(LineReader, ReadsWhatTheOrderNeedsAndCompilesTheSame)
+{
+    const auto &f = fixture();
+    Holding holding;
+    const auto line = exec::reading::lineEnvironment(holding.repository(), f.process, f.info.line, f.info.product);
+    for (const auto &id : holding.asked)
+    {
+        EXPECT_EQ(id.find("OrderStatus"), std::string::npos) << "an order is not the line's: " << id;
+        EXPECT_EQ(id.find("/AssetInterfacesDescription"), std::string::npos) << id;
+        EXPECT_EQ(id.find("/Nameplate"), std::string::npos) << id;
+    }
+    ASSERT_NE(line.shell(f.info.product), nullptr);
+    const auto reading = exec::reading::read(line, {LAB + "Free", LAB + "Location"});
+    EXPECT_EQ(exec::compile::compile(f.graph, line, reading, f.info.product).xml,
+              exec::compile::compile(f.graph, f.line, f.reading, f.info.product).xml);
+    EXPECT_EQ(exec::compile::eligibleInstances(f.graph, line, reading),
+              exec::compile::eligibleInstances(f.graph, f.line, f.reading));
+}
+
+TEST(LineReader, StartsFromTheInstancesTheOrderDeclares)
+{
+    const auto &f = fixture();
+    auto declared = exec::compile::eligibleInstances(f.graph, f.line, f.reading);
+    Holding holding;
+    const auto line = exec::reading::lineEnvironment(holding.repository(), f.process, f.info.line, f.info.product, declared);
+    EXPECT_EQ(line.shell("https://smartproductionlab.aau.dk/aas/ProductionPlanner"), nullptr) << "nothing refers to it";
+    const auto reading = exec::reading::read(line, {LAB + "Free", LAB + "Location"});
+    EXPECT_EQ(exec::compile::compile(f.graph, line, reading, f.info.product, {}, declared).xml,
+              exec::compile::compile(f.graph, f.line, f.reading, f.info.product, {}, declared).xml);
+}
+
+TEST(LineReader, AFailedReadIsThrown)
+{
+    const auto &f = fixture();
+    Holding holding;
+    auto repository = holding.repository();
+    repository.submodel = [](const std::string &id) -> std::optional<nlohmann::json>
+    { throw std::runtime_error("GET " + id + ": timeout"); };
+    EXPECT_THROW(exec::reading::lineEnvironment(repository, f.process, f.info.line, f.info.product), std::runtime_error);
 }

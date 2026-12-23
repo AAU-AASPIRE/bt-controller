@@ -34,6 +34,7 @@ add_library(bt_controller_common STATIC
     src/exec/journal.cpp
     src/exec/graph.cpp
     src/exec/reading.cpp
+    src/exec/line_reader.cpp
     src/exec/compile.cpp
     src/exec/scheduling.cpp
     src/bt/nodes.cpp

@@ -23,6 +23,8 @@ public:
     /// A shell and a submodel by their ids (GET /shells/{id}, /submodels/{id}); std::runtime_error when there is none.
     nlohmann::json fetchShell(const std::string &aas_id);
     nlohmann::json fetchSubmodel(const std::string &submodel_id);
+    /// The same, none where the repository has no such submodel (HTTP 404).
+    std::optional<nlohmann::json> findSubmodel(const std::string &submodel_id);
 
     /// Every shell or submodel of the repository (`kind`: "shells" or "submodels"), page by page.
     std::vector<nlohmann::json> listAll(const std::string &kind);

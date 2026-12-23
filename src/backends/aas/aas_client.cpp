@@ -143,6 +143,18 @@ nlohmann::json AASClient::fetchSubmodel(const std::string &submodel_id)
     return makeGetRequest("/submodels/" + bt_utils::base64urlEncode(submodel_id));
 }
 
+std::optional<nlohmann::json> AASClient::findSubmodel(const std::string &submodel_id)
+{
+    const std::string url = aas_server_url_ + "/submodels/" + bt_utils::base64urlEncode(submodel_id);
+    const auto response = http::get(url, std::chrono::seconds(10));
+    if (response.error.empty() && response.status == 404)
+        return std::nullopt;
+    if (!response.ok())
+        throw std::runtime_error("GET " + url + ": " +
+                                 (response.error.empty() ? "HTTP " + std::to_string(response.status) : response.error));
+    return nlohmann::json::parse(response.body);
+}
+
 std::vector<nlohmann::json> AASClient::listAll(const std::string &kind)
 {
     std::vector<nlohmann::json> found;

@@ -10,6 +10,7 @@
 #include "bt/nodes.h"
 #include "exec/capability.h"
 #include "exec/compile.h"
+#include "exec/line_reader.h"
 #include "exec/scheduling.h"
 #include "backends/aas/aas_client.h"
 #include "utils.h"
@@ -76,8 +77,9 @@ namespace
         const auto info = exec::compile::processInformation(process);
         if (info.line.empty() || info.product.empty())
             throw std::runtime_error(pid + "'s ProcessInformation names no Line or no Product");
-        const exec::reading::Environment all(aas.listAll("shells"), aas.listAll("submodels"));
-        const auto line = all.only(exec::compile::onLine(all, info.line));
+        const auto line = exec::reading::lineEnvironment(
+            {[&aas] { return aas.listAll("shells"); }, [&aas](const std::string &id) { return aas.findSubmodel(id); }},
+            process, info.line, info.product, declared);
         std::set<std::string> derived;
         if (store)
             for (const auto &row : store->select(
