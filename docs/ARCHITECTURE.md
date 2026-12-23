@@ -17,8 +17,8 @@ compiled (D16), and reads its tree from the Process AAS (D28).
 | `Hold`/`Unhold`, `Suspend`/`Unsuspend` | EXECUTE ⇄ HELD, SUSPENDED: ticking stops, nothing is halted; calls in flight finish, the trees go on where they stopped |
 | `GET /health` | the state and the batch: quantity, instances, admitted, running, succeeded, failed; with a trace, what its sink wrote, dropped and has queued |
 
-Starting registers the nodes, reads the tree from the process AAS (its Policy submodel's `BehaviourTree`: a Blob, or
-a File's attachment), builds one instance to check it (every `Skill`'s capability resolved, below), and runs the batch.
+Starting registers the nodes, compiles the Process AAS's process graph into the tree (without one: reads its Policy submodel's
+`BehaviourTree`, a Blob or a File's attachment), builds one instance to check it (every `Skill`'s capability resolved, below), and runs the batch.
 
 **A batch** (`bt/batch`, plan D31, D35): one tree per unit, at most `Instances` spawned at once (the horizon;
 default `BT_INSTANCES`, 1; 0: every unit's at once, each waiting for its turns, step 7 (b)), units admitted until
@@ -46,9 +46,10 @@ as before) bounds each solve. Every solve is in the trace with its trigger.
 
 ## The Process AAS
 
-The controller needs one thing from it: the tree, in the Policy submodel's element with semanticId
+The controller compiles its process graph (submodel `ProcessStructures`, aas-model's spec 17) into the unit's tree
+(`exec/compile`, plan 4.14 step 7). Where it has none, the controller takes the tree from the Policy submodel's element with semanticId
 `https://www.behaviortree.dev/BehaviourTree`, best a Blob (`application/xml`) so what was approved is what runs.
-Everything else the tree says itself, as the planner generates it:
+Everything else the tree says itself, compiled or given:
 
 - conditions (Pre, Post, branch points), lookups and effects are SPARQL nodes with the query in the XML;
 - each `Skill` names its capability by a ModelReference; the controller reads that capability's SkillInvocation, the

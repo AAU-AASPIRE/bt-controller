@@ -6,10 +6,12 @@ around each call: it checks conditions against the state store, evaluates the ca
 inputs from the subjects and state, how it reads the answer, which outcome happened), and applies the effects of the
 outcome (`aaspire-internal/docs/execution-plan.md`, D1, D34, D37, D40).
 
-> **Moved from AP2030-UNS** (`BT_Controller/`, with its history) on 26 Nov 2026. Rebuilt on the execution model
-> (branch `execution-model`, plan phase 7): it reads the tree from the process AAS, its SPARQL nodes run the queries the
-> planner wrote into it, and its `Skill` nodes run capabilities through their SkillInvocations (D40: data, no script; it replaces the Lua Translation), read from the
-> resources' AASs. `docs/ARCHITECTURE.md` says what a tree may hold.
+It is the centralized way of running the line, beside the agents (aaspire-mas). A run: read the Process AAS, compile its
+process graph (`ProcessStructures`) into a tree per unit, schedule the units on the line's instances (OR-Tools CP-SAT), run,
+schedule again on events. A Process AAS without a graph is run from the tree in its Policy submodel. Conditions and effects
+are read from the resources' AASs and run as SPARQL on the state store. `docs/ARCHITECTURE.md` says how.
+
+> Moved from AP2030-UNS (`BT_Controller/`, with its history) on 26 Nov 2026 and rebuilt on the execution model since.
 
 | Where | What |
 | --- | --- |
