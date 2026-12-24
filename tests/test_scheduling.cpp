@@ -623,6 +623,8 @@ namespace
         std::set<std::string> out;                         // instances taken out
         std::vector<std::string> triggers, finished, failed;
         schedule::Time solving = 0;                        // how long a solve takes, the line going on meanwhile
+        std::size_t window = 0;                            // how many units to come one schedule plans; 0: all
+        std::size_t widest = 0;                            // the most one did
         bool keeps = true;                                 // whether the next unit is kept, and admitted meanwhile (D72)
         std::size_t kept_admitted = 0;                     // those admitted while it was solved
         std::function<void(Line &)> shuffle;               // what stands where before a unit starts; set: it takes the soonest
@@ -663,12 +665,14 @@ namespace
                 std::erase_if(ids, [&](const std::string &id) { return out.count(id) > 0; });
             for (auto &unit : running)
                 unit.passing = turns.passing(unit.task);
-            auto problem = exec::scheduling::remaining(f.graph, f.line, f.reading, open, running, pending, positions, now);
+            const auto next = exec::scheduling::ahead(pending, window);
+            widest = std::max(widest, next.size());
+            auto problem = exec::scheduling::remaining(f.graph, f.line, f.reading, open, running, next, positions, now);
             problem.time_limit = 1.0;
             kept.clear();
             if (keeps && solving > 0 && trigger != "start" && trigger != "failure")
                 kept = exec::scheduling::nextUp(f.graph, schedule, turns.order(), exec::scheduling::taken(f.graph, running), open,
-                                                pending);
+                                                next);
             exec::scheduling::keep(problem, f.graph, schedule, kept);
             if (trigger != "start")
                 for (auto &unit : problem.units)
@@ -715,7 +719,7 @@ namespace
                         unit.passing = turns.passing(unit.task);
                     return exec::scheduling::taken(f.graph, running);
                 };
-                while (!pending.empty() && want.empty() &&
+                while (!pending.empty() && want.empty() && schedule.assignments.count(pending.front()) &&
                        (!answer || (wanted != "failure" && std::count(kept.begin(), kept.end(), pending.front()))) &&
                        (running.empty() || exec::scheduling::mayStart(f.graph, schedule, turns.order(),
                                                                       taken(), pending.front())))
@@ -762,6 +766,8 @@ namespace
                             noticed.insert(what);
                             want = why;
                         }
+                if (want.empty() && !answer && exec::scheduling::runsOut(schedule, pending, window))
+                    want = "window";
                 if (answer)
                     wanted = want.empty() || wanted == "failure" ? wanted : want;
                 else if (!want.empty() && (!pending.empty() || (want != "ended" && !running.empty())))
@@ -1064,6 +1070,59 @@ TEST(Rescheduling, AUnitJustAdmittedIsNextOnWhatItStartsWith)
     EXPECT_EQ(committed({{line.steps.at(claims.front()), 0, 100, "succeeded", ""}}), (Found{"urn:t:1 Occupying_LoadingModule"}));
 }
 
+TEST(Rescheduling, OneSchedulePlansTheNextUnitsAndTheOthersKeepTheirOrder)
+{
+    using exec::scheduling::ahead;
+    using exec::scheduling::runsOut;
+    using Tasks = std::vector<std::string>;
+    EXPECT_EQ(ahead(FIVE, 2), (Tasks{"urn:t:1", "urn:t:2"}));
+    EXPECT_EQ(ahead(FIVE, 5), FIVE);
+    EXPECT_EQ(ahead(FIVE, 0), FIVE) << "0: all";
+
+    schedule::Schedule schedule;
+    for (const auto &[task, start] : std::map<std::string, schedule::Time>{{"urn:t:1", 2000}, {"urn:t:2", 0}, {"urn:t:3", 1000}, {"urn:t:4", 3000}})
+    {
+        schedule.assignments[task] = {};
+        schedule.planned.push_back({task, "leaf", start, start + 1000, std::nullopt, 1000, ""});
+    }
+    EXPECT_EQ(exec::scheduling::startOrder(schedule, {"urn:t:9", "urn:t:1", "urn:t:2", "urn:t:8", "urn:t:3"}),
+              (Tasks{"urn:t:2", "urn:t:3", "urn:t:1", "urn:t:9", "urn:t:8"}));
+
+    EXPECT_FALSE(runsOut(schedule, {"urn:t:1", "urn:t:2", "urn:t:3", "urn:t:9"}, 4));
+    EXPECT_TRUE(runsOut(schedule, {"urn:t:2", "urn:t:3", "urn:t:9"}, 4)) << "half of it has started";
+    EXPECT_FALSE(runsOut(schedule, {"urn:t:3"}, 4)) << "none left to plan";
+    EXPECT_FALSE(runsOut(schedule, {}, 4));
+}
+
+TEST(Rescheduling, AnOrderLargerThanTheWindowRunsThrough)
+{
+    std::vector<std::string> tasks = FIVE;
+    for (const std::string more : {"urn:t:6", "urn:t:7", "urn:t:8"})
+        tasks.push_back(more);
+    Line line(sixCarriers());
+    line.window = 3;
+    line.solving = 1000;
+    line.run(tasks);
+    ASSERT_FALSE(HasFatalFailure());
+    EXPECT_EQ(line.finished.size(), tasks.size());
+    EXPECT_EQ(line.widest, 3u);
+}
+
+TEST(Rescheduling, TheWindowMovesOnBeforeTheFirstUnitEnds)
+{
+    Line line; // each unit starts on a carrier of its own, three at once
+    line.window = 2;
+    line.run(FIVE);
+    ASSERT_FALSE(HasFatalFailure());
+    EXPECT_EQ(line.finished.size(), 5u);
+    ASSERT_GT(line.triggers.size(), 1u);
+    EXPECT_EQ(line.triggers[1], "window");
+    std::size_t before_any_ended = 0;
+    for (const auto &[_, at] : line.admitted_at)
+        before_any_ended += at <= 1000;
+    EXPECT_EQ(before_any_ended, line.eligible.at(line.sharedRole()).size()) << "no carrier waits for the next schedule";
+}
+
 TEST(Rescheduling, AnUnassumedOutcomeAndALateStepAreAnsweredOnce)
 {
     Line line;
@@ -1123,6 +1182,15 @@ TEST(Rescheduling, WhereNoneRunsAndNoneCanBeMadeTheBatchIsClosedNotHeldForEver)
         ASSERT_TRUE(silent.take(i * 2 * Agenda::RETRY));
         EXPECT_EQ(silent.answered(Answer::None, "failure", false, i * 2 * Agenda::RETRY), i == Agenda::TRIES);
     }
+    Agenda window; // the schedule that stands has no unit left to come, and no new one can be made
+    window.want("window");
+    window.take(0);
+    EXPECT_FALSE(window.answered(Answer::Infeasible, "window", true, 0, false)) << "one runs";
+    EXPECT_FALSE(window.rested(100)) << "not asked again every tick";
+    ASSERT_TRUE(window.rested(Agenda::RETRY));
+    window.want("window");
+    window.take(Agenda::RETRY);
+    EXPECT_TRUE(window.answered(Answer::Infeasible, "window", false, Agenda::RETRY, false));
 }
 
 // ── Which of several alike a unit takes, decided when it starts (D78) ──

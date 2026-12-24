@@ -20,6 +20,7 @@ struct BtControllerParameters
     std::size_t instances = 1;                     // BT_INSTANCES: the WIP limit when Start names none (and no schedule)
     double schedule_time_limit = 2.0;              // BT_SCHEDULE_TIME_LIMIT: seconds the scheduler may take (step 8)
     double reschedule_time_limit = 3.0;            // BT_RESCHEDULE_TIME_LIMIT: the same while the batch runs (D67); 0: never again
+    std::size_t schedule_window = 12;              // BT_SCHEDULE_WINDOW: units to come one schedule plans, moved on as they start; 0: all
     double late_margin = 3.0;                      // BT_LATE_MARGIN: seconds past its planned end a step is not late yet
     int rest_api_port = 8090;                      // BT_REST_API_PORT; 0 disables it
 

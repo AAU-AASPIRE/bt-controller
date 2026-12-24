@@ -133,6 +133,7 @@ private:
         schedule::Problem problem;
         schedule::Schedule schedule;
         std::chrono::system_clock::time_point solved;
+        std::size_t later; // units it does not plan yet
     };
     std::optional<PendingSolve> pending_solve_;
     void recordSchedule();
@@ -168,8 +169,9 @@ private:
         };
         std::string trigger;
         schedule::Problem problem;
-        std::vector<std::string> pending;
-        std::vector<std::string> kept; // the first of them, left as they were: admitted meanwhile (D72)
+        std::vector<std::string> pending; // the units to come it plans
+        std::size_t later;                // those it does not plan yet
+        std::vector<std::string> kept;    // the first of the pending, left as they were: admitted meanwhile (D72)
         std::future<Answer> answer;
         std::shared_ptr<const double> took; // the solve's time, s: there once the answer is
         std::chrono::steady_clock::time_point asked;
@@ -182,6 +184,8 @@ private:
     exec::scheduling::Agenda agenda_;                  // when to solve again, and whether to admit meanwhile
     std::set<std::string> noticed_;                    // the late leaves and unassumed outcomes answered already
     std::chrono::system_clock::time_point origin_;     // the schedule's time 0
+    /// How many units to come one schedule plans (0: all): all where no other follows it.
+    std::size_t scheduleWindow() const { return app_params_.reschedule_time_limit > 0 ? app_params_.schedule_window : 0; }
     /// The units whose trees run, as the scheduler reads them; `failed`: those being released too.
     std::vector<exec::scheduling::Running> runningUnits(bool failed);
     /// Whether the next unit may be admitted: what it starts on is free, and no new schedule is under way that

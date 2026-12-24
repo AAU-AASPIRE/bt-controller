@@ -91,6 +91,7 @@ BtControllerParameters loadControllerParameters(int argc, char *argv[])
     params.instances = std::stoul(envOrDefault("BT_INSTANCES", std::to_string(params.instances)));
     params.schedule_time_limit = std::stod(envOrDefault("BT_SCHEDULE_TIME_LIMIT", std::to_string(params.schedule_time_limit)));
     params.reschedule_time_limit = std::stod(envOrDefault("BT_RESCHEDULE_TIME_LIMIT", std::to_string(params.reschedule_time_limit)));
+    params.schedule_window = std::stoul(envOrDefault("BT_SCHEDULE_WINDOW", std::to_string(params.schedule_window)));
     params.late_margin = std::stod(envOrDefault("BT_LATE_MARGIN", std::to_string(params.late_margin)));
     params.trace_influx_url = envOrDefault("TRACE_INFLUX_URL", params.trace_influx_url);
     params.trace_influx_org = envOrDefault("TRACE_INFLUX_ORG", params.trace_influx_org);

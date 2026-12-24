@@ -677,9 +677,24 @@ namespace exec::scheduling
             at->second.first = std::min(at->second.first, p.start);
             at->second.second += p.start;
         }
-        std::stable_sort(tasks.begin(), tasks.end(), [&](const std::string &a, const std::string &b)
+        const auto later = std::stable_partition(tasks.begin(), tasks.end(), [&](const std::string &t) { return starts.count(t) > 0; });
+        std::stable_sort(tasks.begin(), later, [&](const std::string &a, const std::string &b)
                          { return starts.at(a) < starts.at(b); });
         return tasks;
+    }
+
+    std::vector<std::string> ahead(const std::vector<std::string> &pending, std::size_t window)
+    {
+        if (window == 0 || pending.size() <= window)
+            return pending;
+        return {pending.begin(), pending.begin() + static_cast<std::ptrdiff_t>(window)};
+    }
+
+    bool runsOut(const schedule::Schedule &schedule, const std::vector<std::string> &pending, std::size_t window)
+    {
+        const auto planned = static_cast<std::size_t>(std::count_if(
+            pending.begin(), pending.end(), [&](const std::string &t) { return schedule.assignments.count(t) > 0; }));
+        return planned < pending.size() && 2 * planned <= window;
     }
 
     std::vector<std::string> openingClaims(const graph::Graph &graph)
@@ -943,7 +958,7 @@ namespace exec::scheduling
 
     std::string record(const trace::Tracer &tracer, const graph::Graph &graph, const schedule::Problem &problem,
                        const schedule::Schedule &schedule, trace::Clock::time_point solved,
-                       trace::Clock::time_point origin, const std::string &trigger)
+                       trace::Clock::time_point origin, const std::string &trigger, std::size_t later)
     {
         if (!tracer.enabled())
             return "";
@@ -966,6 +981,8 @@ namespace exec::scheduling
             inputs["instances"].push_back({{"id", instance.id}, {"type", instance.type}, {"available_ms", instance.available}});
         if (problem.now > 0)
             inputs["now_ms"] = problem.now;
+        if (later > 0)
+            inputs["later"] = later;
         if (!problem.processes.empty())
         {
             const auto &process = problem.processes.front();

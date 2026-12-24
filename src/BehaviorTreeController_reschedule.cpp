@@ -1,6 +1,7 @@
 /// Rescheduling while a batch runs (plan D67): a unit admitted once what it starts on is free, and the units left
 /// scheduled again when one ends or fails, takes a branch the schedule did not assume, or runs late. What has run and
 /// the running units' instances stay; the order on every instance and the instances of the units not admitted may change.
+/// Of those only the next are planned, a window that moves on as they start: a solve's time does not reach for more.
 /// Part of the BehaviorTreeController implementation split.
 
 #include "BehaviorTreeController.h"
@@ -53,6 +54,8 @@ bool BehaviorTreeController::mayAdmit(const std::string &task)
 {
     if (!schedule_ || !compiled_process_)
         return true;
+    if (!schedule_->assignments.count(task))
+        return false; // not planned yet
     const bool kept = resolving_ && agenda_.holds() &&
                       std::find(resolving_->kept.begin(), resolving_->kept.end(), task) != resolving_->kept.end();
     if ((!agenda_.open() && !kept) || batch_->working().size() != batch_->running())
@@ -146,12 +149,15 @@ void BehaviorTreeController::reschedule()
             }
         if (agenda_.open() && batch_->turns().overtaken())
             agenda_.want("overtaken");
+        if (agenda_.open() && agenda_.rested(now) && exec::scheduling::runsOut(*schedule_, batch_->pending(), scheduleWindow()))
+            agenda_.want("window");
     }
     const auto taken = agenda_.take(now);
     if (!taken)
         return;
     const std::string trigger = *taken;
-    const auto pending = batch_->pending();
+    const auto all = batch_->pending();
+    const auto pending = exec::scheduling::ahead(all, scheduleWindow());
     const auto &order = batch_->turns().order();
     const bool contended = std::any_of(order.begin(), order.end(), [](const auto &queue) { return queue.second.size() > 1; });
     if (pending.empty() && (trigger == "ended" || !contended))
@@ -170,7 +176,7 @@ void BehaviorTreeController::reschedule()
             const auto role = std::exchange(no_instance_, "");
             if (!agenda_.answered(exec::scheduling::Agenda::Answer::NoInstance, trigger, batch_->running() > 0, now))
                 return;
-            std::cerr << "No instance in production is left for the role " << role << ": " << pending.size()
+            std::cerr << "No instance in production is left for the role " << role << ": " << all.size()
                       << " unit(s) not made" << std::endl;
             batch_->close();
             return;
@@ -222,7 +228,7 @@ void BehaviorTreeController::reschedule()
                                   {
             solve();
             working.done(); }); // the answer is there before time goes on
-        resolving_.emplace(Resolve{trigger, std::move(problem), pending, kept, std::move(answer), took, asked, std::move(solving)});
+        resolving_.emplace(Resolve{trigger, std::move(problem), pending, all.size() - pending.size(), kept, std::move(answer), took, asked, std::move(solving)});
     }
     catch (const std::exception &e)
     {
@@ -233,9 +239,11 @@ void BehaviorTreeController::reschedule()
 
 void BehaviorTreeController::answered(exec::scheduling::Agenda::Answer answer, const std::string &trigger)
 {
-    if (!agenda_.answered(answer, trigger, batch_->running() > 0, since(origin_, timing::Clock::now())))
+    const auto pending = batch_->pending();
+    const bool planned = std::any_of(pending.begin(), pending.end(), [this](const auto &task) { return schedule_->assignments.count(task) > 0; });
+    if (!agenda_.answered(answer, trigger, batch_->running() > 0, since(origin_, timing::Clock::now()), planned))
         return;
-    std::cerr << "No schedule for the units to come and none running: " << batch_->pending().size() << " unit(s) not made" << std::endl;
+    std::cerr << "No schedule for the units to come and none running: " << pending.size() << " unit(s) not made" << std::endl;
     batch_->close();
 }
 
@@ -253,8 +261,10 @@ void BehaviorTreeController::applyResolve()
                   << resolve.pending.size() << " unit(s) to come";
         if (!resolve.kept.empty())
             std::cerr << " (" << resolve.kept.size() << " kept)";
+        if (resolve.later > 0)
+            std::cerr << " and " << resolve.later << " later";
         if (found.makespan)
-            std::cerr << ", the batch ends at " << *found.makespan / 1000.0 << " s";
+            std::cerr << (resolve.later > 0 ? ", they end at " : ", the batch ends at ") << *found.makespan / 1000.0 << " s";
         std::cerr << std::endl;
         if (agenda_.failed())
             return answered(Answer::Superseded, resolve.trigger); // read before that unit failed: the next one answers
@@ -262,7 +272,7 @@ void BehaviorTreeController::applyResolve()
         {
             for (const auto &conflict : found.conflicts)
                 std::cerr << "  conflict: " << conflict << std::endl;
-            exec::scheduling::record(*tracer_, compiled_process_->graph, resolve.problem, found, answer.solved, origin_, resolve.trigger);
+            exec::scheduling::record(*tracer_, compiled_process_->graph, resolve.problem, found, answer.solved, origin_, resolve.trigger, resolve.later);
             return answered(found.status == "infeasible" ? Answer::Infeasible : Answer::None, resolve.trigger);
         }
         if (!batch_->turns().replace(exec::scheduling::turns(found, resolve.problem)))
@@ -282,9 +292,12 @@ void BehaviorTreeController::applyResolve()
             unit_xml_[task] = std::move(xml);
         for (const auto &task : pending)
         {
-            const auto &assigned = found.assignments.at(task);
-            const auto &before = schedule_->assignments[task];
-            for (const auto &[role, instance] : assigned)
+            const auto assigned = found.assignments.find(task);
+            const auto old = schedule_->assignments.find(task);
+            if (assigned == found.assignments.end() || old == schedule_->assignments.end())
+                continue; // planned later, or for the first time
+            const auto &before = old->second;
+            for (const auto &[role, instance] : assigned->second)
                 if (const auto it = before.find(role); it != before.end() && it->second != instance)
                     std::cerr << "  " << task.substr(task.rfind('/') + 1) << ": " << role << " "
                               << it->second.substr(it->second.rfind('/') + 1) << " -> " << instance.substr(instance.rfind('/') + 1)
@@ -293,7 +306,7 @@ void BehaviorTreeController::applyResolve()
         found.assignments.merge(schedule_->assignments); // of the units not scheduled again: one being released needs its own
         schedule_ = std::move(found);
         result = Answer::Applied;
-        exec::scheduling::record(*tracer_, compiled_process_->graph, resolve.problem, *schedule_, answer.solved, origin_, resolve.trigger);
+        exec::scheduling::record(*tracer_, compiled_process_->graph, resolve.problem, *schedule_, answer.solved, origin_, resolve.trigger, resolve.later);
     }
     catch (const std::exception &e)
     {

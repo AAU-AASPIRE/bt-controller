@@ -207,7 +207,9 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
             std::cerr << pid << ": no instance in production for the role " << no_instance_ << ": not started" << std::endl;
             return false;
         }
-        auto problem = exec::scheduling::problem(process.graph, process.line, process.reading, eligible, tasks, positionsNow());
+        const auto ahead = exec::scheduling::ahead(tasks, scheduleWindow()); // the others are planned as these start
+        const auto later = tasks.size() - ahead.size();
+        auto problem = exec::scheduling::problem(process.graph, process.line, process.reading, eligible, ahead, positionsNow());
         std::cerr << "  durations (s):";
         for (const auto &leaf : problem.processes.front().leaves)
             std::cerr << " " << leaf.path.substr(leaf.path.rfind('/') + 1) << "=" << leaf.duration / 1000.0;
@@ -217,12 +219,14 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
                 std::cerr << "  " << instance.id << " available after " << instance.available / 1000.0 << " s" << std::endl;
         problem.time_limit = app_params_.schedule_time_limit;
         auto found = schedule::solve(problem);
-        pending_solve_ = PendingSolve{problem, found, timing::Clock::now()};
+        pending_solve_ = PendingSolve{problem, found, timing::Clock::now(), later};
         std::cerr << pid << ": schedule " << found.status << " in " << found.solve_time << " s";
         if (found.makespan)
             std::cerr << ", makespan " << *found.makespan / 1000.0 << " s";
         if (found.n)
             std::cerr << ", N " << *found.n;
+        if (later > 0)
+            std::cerr << ", of the first " << ahead.size() << " of " << tasks.size() << " units";
         std::cerr << std::endl;
         if (!found.solved())
         {
@@ -232,7 +236,7 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
         }
         std::map<std::map<std::string, std::string>, std::string> compiled; // an assignment's tree, compiled once
         std::map<std::string, std::string> trees;
-        for (const auto &task : tasks)
+        for (const auto &task : ahead)
         {
             const auto &assigned = found.assignments[task];
             auto it = compiled.find(assigned);
@@ -271,7 +275,7 @@ void BehaviorTreeController::recordSchedule()
     if (!pending_solve_ || !compiled_process_ || !tracer_)
         return;
     exec::scheduling::record(*tracer_, compiled_process_->graph, pending_solve_->problem, pending_solve_->schedule,
-                             pending_solve_->solved, origin_, "start");
+                             pending_solve_->solved, origin_, "start", pending_solve_->later);
     pending_solve_.reset();
 }
 

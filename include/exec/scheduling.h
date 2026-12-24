@@ -117,8 +117,17 @@ namespace exec::scheduling
                      schedule::Time least);
 
     /// `tasks` in the order the schedule has them start; of those that start together, first whose leaves come first (the
-    /// unit due first at what they share).
+    /// unit due first at what they share). Those it does not plan come after them, in the order they were in.
     std::vector<std::string> startOrder(const schedule::Schedule &schedule, std::vector<std::string> tasks);
+
+    /// The units of `pending` one schedule plans: the first `window` of them; 0: all. A solve's time is short and its
+    /// problem grows with the units, so a large order planned whole gets a poor plan or none; the units far off start on
+    /// another schedule anyway, since each that ends asks for one.
+    std::vector<std::string> ahead(const std::vector<std::string> &pending, std::size_t window);
+
+    /// Whether `schedule` is to plan further: of `pending` it leaves some out, and half a window or less is left of those
+    /// it has. A unit that ends moves the window on too; this is for a line that starts many before the first one ends.
+    bool runsOut(const schedule::Schedule &schedule, const std::vector<std::string> &pending, std::size_t window);
 
     /// The Occupyings a unit starts with, before anything else is done: those with only such before them, on the assumed
     /// path. A unit takes them all or waits with none (D69): one it held while waiting for the next would be taken from
@@ -178,8 +187,9 @@ namespace exec::scheduling
     /// at `solved`. A planned span carries the instance and the duration assumed and the reason for its start; its node
     /// tag is the leaf's idShort, as the controller's `exec_node` has it, so plan and run join on (task, node). Returns
     /// the solve's span id, empty when the tracer writes nothing. Of a rescheduling, only what had not started is planned:
-    /// what ran keeps the plan it ran against; the leaves in `inputs` are those of the units not admitted, where any are.
+    /// what ran keeps the plan it ran against; the leaves in `inputs` are those of the units not admitted, where any are,
+    /// and `later` there how many units the schedule does not plan yet (`ahead`).
     std::string record(const trace::Tracer &tracer, const graph::Graph &graph, const schedule::Problem &problem,
                        const schedule::Schedule &schedule, trace::Clock::time_point solved,
-                       trace::Clock::time_point origin, const std::string &trigger);
+                       trace::Clock::time_point origin, const std::string &trigger, std::size_t later = 0);
 }

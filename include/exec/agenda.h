@@ -27,7 +27,7 @@ namespace exec::scheduling
             None,         // no answer in time, or an error
         };
 
-        /// A new schedule is wanted: "ended", "failure", "outcome", "drift", "overtaken"; a failure stays one.
+        /// A new schedule is wanted: "ended", "failure", "outcome", "drift", "overtaken", "window"; a failure stays one.
         void want(const std::string &trigger)
         {
             if (wanted_ != "failure")
@@ -40,6 +40,8 @@ namespace exec::scheduling
         /// Whether what the schedule that stands names is still in production: a unit the new one keeps may be admitted
         /// while it is made (D72).
         bool holds() const { return !blocked_; }
+        /// Whether what keeps being so may be asked for: not every tick where the last answer did not change it.
+        bool rested(schedule::Time now) const { return now >= retry_at_; }
         /// The trigger to solve for now, if any; the solve is under way until `answered` or `cancel`.
         std::optional<std::string> take(schedule::Time now)
         {
@@ -52,8 +54,9 @@ namespace exec::scheduling
         }
         /// Nothing was left to decide.
         void cancel() { solving_ = false; }
-        /// What came of it; true: close the batch, no unit to come can be made. `running`: whether any unit still runs.
-        bool answered(Answer answer, const std::string &trigger, bool running, schedule::Time now)
+        /// What came of it; true: close the batch, no unit to come can be made. `running`: whether any unit still runs;
+        /// `planned`: whether the schedule that stands has a unit to come (it plans a window of them only).
+        bool answered(Answer answer, const std::string &trigger, bool running, schedule::Time now, bool planned = true)
         {
             solving_ = false;
             retry_at_ = now + RETRY;
@@ -62,6 +65,7 @@ namespace exec::scheduling
             case Answer::Applied:
                 contradicted_ = unanswered_ = 0;
                 blocked_ = false;
+                retry_at_ = now;
                 return false;
             case Answer::Superseded:
                 return false;
@@ -75,9 +79,9 @@ namespace exec::scheduling
                 blocked_ = true;
                 return !running;
             case Answer::Infeasible:
-                return blocked_ && !running;
+                return (blocked_ || !planned) && !running;
             case Answer::None:
-                return blocked_ && !running && ++unanswered_ >= TRIES;
+                return (blocked_ || !planned) && !running && ++unanswered_ >= TRIES;
             }
             return false;
         }

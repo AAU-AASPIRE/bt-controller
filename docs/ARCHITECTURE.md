@@ -45,6 +45,12 @@ or without another to choose, the new schedule keeps its instances and its place
 none can be made, the batch ends (FAILURE) with those it has. `BT_RESCHEDULE_TIME_LIMIT` (3 s; 0: never, N spawned at once
 as before) bounds each solve. Every solve is in the trace with its trigger.
 
+One schedule plans the running units and the next `BT_SCHEDULE_WINDOW` (12; 0: all) to come, not the whole order: what a
+solve finds in its time does not depend on the order's size then. Since a unit that ends asks for a new schedule, the window
+moves on by itself; where half of it or less is left before one ends (`runsOut`, trigger `window`), it is asked for. A unit
+not planned yet is not admitted. A makespan in the trace is then that of the units planned; `inputs` says how many come
+`later`.
+
 ## The Process AAS
 
 The controller compiles its process graph (submodel `ProcessStructures`, aas-model's spec 17) into the unit's tree
