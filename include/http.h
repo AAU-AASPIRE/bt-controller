@@ -13,6 +13,7 @@ namespace http
         long status = 0;  // 0: no answer (see error)
         std::string body;
         std::string error; // the transport's error, empty when there was an answer
+        bool sent = true;  // false: nothing of the request went out (the server was not reached)
         bool ok() const { return error.empty() && status >= 200 && status < 300; }
     };
 

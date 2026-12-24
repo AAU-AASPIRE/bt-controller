@@ -30,6 +30,7 @@ namespace http
         if (!curl)
         {
             response.error = "no HTTP handle";
+            response.sent = false;
             return response;
         }
         curl_slist *list = nullptr;
@@ -55,6 +56,9 @@ namespace http
         if (res != CURLE_OK)
         {
             response.error = curl_easy_strerror(res);
+            long bytes = 0; // the error alone does not tell: a connection and an answer time out alike
+            curl_easy_getinfo(curl.get(), CURLINFO_REQUEST_SIZE, &bytes);
+            response.sent = bytes > 0;
             return response;
         }
         curl_easy_getinfo(curl.get(), CURLINFO_RESPONSE_CODE, &response.status);

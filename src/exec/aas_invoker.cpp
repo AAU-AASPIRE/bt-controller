@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <set>
 
 namespace exec
@@ -129,7 +130,9 @@ namespace exec
     nlohmann::json readResult(const nlohmann::json &result)
     {
         if (!result.is_object())
-            throw InvokeError("the result is not an object: " + result.dump().substr(0, 200));
+            throw NoAnswerError("the result is not an object: " + result.dump().substr(0, 200));
+        if (const auto state = result.find("executionState"); state != result.end() && *state == "Timeout")
+            throw NoAnswerError("the AAS server waited for the Operation no longer");
         if (result.contains("success") && !result.value("success", false))
         {
             std::string why;
@@ -145,6 +148,30 @@ namespace exec
                 outputs[element.at("idShort").get<std::string>()] = typed(element);
             }
         return outputs;
+    }
+
+    std::string clipped(const std::string &text, std::size_t size)
+    {
+        if (text.size() <= size)
+            return text;
+        while (size > 0 && (static_cast<unsigned char>(text[size]) & 0xC0) == 0x80)
+            --size;
+        return text.substr(0, size);
+    }
+
+    bool leavesOpen(long status, const std::string &body)
+    {
+        static const std::string DELEGATED = "the response code is ";
+        if (status == 424)
+        {
+            const auto at = body.find(DELEGATED);
+            if (at == std::string::npos)
+                return true;
+            status = std::strtol(body.c_str() + at + DELEGATED.size(), nullptr, 10);
+            if (status == 500 || status == 502)
+                return false; // the DMP's: no command could be made of the call; the resource answered with an error
+        }
+        return status == 408 || !((status >= 400 && status < 500) || status == 503);
     }
 
     std::string idShortPath(const std::string &path)
@@ -209,13 +236,23 @@ namespace exec
         const std::string url = elementUrl(operation) + "/invoke";
         const auto response = http::post(url, request.dump(), call_timeout_ + std::chrono::seconds(30));
         if (!response.error.empty())
-            throw InvokeError("POST " + url + ": " + response.error);
+        {
+            const std::string why = "POST " + url + ": " + response.error;
+            if (response.sent)
+                throw NoAnswerError(why);
+            throw InvokeError(why);
+        }
         auto parsed = nlohmann::json::parse(response.body, nullptr, false);
         if (!response.ok())
-            throw InvokeError("POST " + url + ": HTTP " + std::to_string(response.status) + ": " +
-                              response.body.substr(0, 300));
+        {
+            const std::string why = "POST " + url + ": HTTP " + std::to_string(response.status) + ": " +
+                                    clipped(response.body, 600); // BaSyx names the DMP's status after its URI
+            if (leavesOpen(response.status, response.body))
+                throw NoAnswerError(why);
+            throw InvokeError(why);
+        }
         if (parsed.is_discarded())
-            throw InvokeError("POST " + url + " answered what is not JSON");
+            throw NoAnswerError("POST " + url + " answered what is not JSON");
         return readResult(parsed);
     }
 }

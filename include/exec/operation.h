@@ -32,7 +32,24 @@ namespace exec
         using std::runtime_error::runtime_error;
     };
 
+    /// The call was sent and nothing says how it ended: no answer in time, a connection lost, or a resource the DMP got
+    /// no answer from. Whether the Operation ran is not known.
+    class NoAnswerError : public InvokeError
+    {
+    public:
+        using InvokeError::InvokeError;
+    };
+
+    /// Whether an HTTP error leaves open what the Operation did: every error but a refusal, a 4xx (not 408, a timeout) or
+    /// a 503. BaSyx answers 424 to every delegated call that failed and names the DMP's own status in the text, which
+    /// then decides: 500 and 503, nothing was sent to the resource; 502, it answered, with an error; 504, not known.
+    bool leavesOpen(long status, const std::string &body);
+
+    /// The text's first `size` bytes at most, no character of it cut in two: what is not UTF-8 cannot be told on.
+    std::string clipped(const std::string &text, std::size_t size);
+
     /// Invokes an Operation with inputs by idShort and answers its outputs by idShort. Blocks until the answer.
+    /// Throws NoAnswerError where the Operation may have run, an InvokeError where it did not or said that it failed.
     class Invoker
     {
     public:
