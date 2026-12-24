@@ -32,6 +32,7 @@ add_library(bt_controller_common STATIC
     src/exec/call_cycle.cpp
     src/exec/capability.cpp
     src/exec/journal.cpp
+    src/exec/open_calls.cpp
     src/exec/graph.cpp
     src/exec/reading.cpp
     src/exec/line_reader.cpp

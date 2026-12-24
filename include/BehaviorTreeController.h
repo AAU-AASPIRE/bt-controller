@@ -9,6 +9,7 @@
 #include <map>
 #include <set>
 #include <unordered_map>
+#include <utility>
 
 #include <behaviortree_cpp/bt_factory.h>
 #include <behaviortree_cpp/basic_types.h>
@@ -35,6 +36,7 @@ namespace exec
 {
     class AasInvoker;
     class AasCapabilityResolver;
+    class OpenCalls;
     class StoreJournal;
 }
 namespace bt_nodes
@@ -85,6 +87,11 @@ public:
     void Unhold();
     void Suspend();
     void Unsuspend();
+    /// A person has looked at the resource of a call that got no answer (plan 4.19 (i)): the call keeps the release of
+    /// its unit waiting no longer. The HTTP status and what to answer: 404 for a call that is not in question, 409 for
+    /// one whose answer is still waited for, 503 where the journal did not take it. The answer's `release` says whether
+    /// the release follows.
+    std::pair<int, nlohmann::json> Confirm(const std::string &call);
     bool isRunning() const;
     /// The state and the batch's units, for /health.
     nlohmann::json status() const;
@@ -100,6 +107,10 @@ private:
     std::unique_ptr<exec::AasCapabilityResolver> capabilities_;
     std::unique_ptr<exec::StoreJournal> journal_; // plan 4.9: units and calls, in the state store
     nlohmann::json in_question_ = nlohmann::json::object(); // what the journal held from earlier runs at Start
+    std::shared_ptr<exec::OpenCalls> open_calls_; // this controller's calls, on their way or without an answer
+    /// Whether nothing is open that a failed unit's release waits for; what it waits for is logged when it changes.
+    bool mayRelease(const bt_run::UnitRecord &unit);
+    std::map<std::string, std::string> release_waits_; // task -> what its release was last said to wait for
     std::unique_ptr<bt_nodes::NodeContext> nodes_;
     // The execution trace (D48): the sink, the run's tags, and each running unit's trace
     std::unique_ptr<trace::Tracer> tracer_;

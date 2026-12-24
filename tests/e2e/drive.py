@@ -4,6 +4,7 @@ controller, the state store and the station say. Exits non-zero on the first thi
 import json
 import sys
 import time
+import urllib.error
 import urllib.request
 
 MODE, CONTROLLER, AAS, STORE = sys.argv[1:5]
@@ -61,9 +62,46 @@ if MODE == "start":
         time.sleep(0.02)
     check(False, "two units under way")
 
+if MODE == "unanswered":
+    # A call that gets no answer: its unit fails, and keeps its slot until a person has confirmed the call.
+    call("POST", f"{AAS}/silent", {})
+    start(1, 1)
+    health = {}
+    for _ in range(200):
+        health = call("GET", f"{CONTROLLER}/health")
+        if (health.get("in_question") or {}).get("calls"):
+            break
+        time.sleep(0.05)
+    print(json.dumps(health.get("in_question")))
+    calls = (health.get("in_question") or {}).get("calls", [])
+    check(len(calls) == 1 and "504" in calls[0].get("message", ""), "/health lists the call without an answer")
+    time.sleep(1)
+    health = call("GET", f"{CONTROLLER}/health")
+    check(health.get("state") == "EXECUTE" and health["batch"]["running"] == 1, "its unit is not released")
+    raised = sparql(f"SELECT ?d WHERE {{ GRAPH <{JOURNAL}> {{ ?d <{J}process> <{PROCESS}> ; <{J}raisedAt> ?at }} }}")
+    check(len(raised) == 1, "its deviation is raised already")
+    try:
+        call("POST", f"{CONTROLLER}/operations/Confirm", {"Call": "urn:uuid:00000000-0000-0000-0000-000000000000"})
+        check(False, "a call that is not in question cannot be confirmed")
+    except urllib.error.HTTPError as error:
+        check(error.code == 404, "a call that is not in question cannot be confirmed")
+    confirmed = call("POST", f"{CONTROLLER}/operations/Confirm", {"Call": calls[0]["call"]})
+    check(confirmed.get("release") == "follows", f"confirmed, the release follows ({confirmed})")
+    for _ in range(100):
+        health = call("GET", f"{CONTROLLER}/health")
+        if health.get("state") == "COMPLETE":
+            break
+        time.sleep(0.05)
+    check(health.get("state") == "COMPLETE" and health["batch"]["failed"] == 1, "confirmed, the unit ends, failed")
+    check("in_question" not in health, "and nothing is in question")
+    settled = sparql(f"SELECT ?at WHERE {{ GRAPH <{JOURNAL}> {{ <{calls[0]['call']}> <{J}confirmedAt> ?at ; <{J}settledAt> ?s }} }}")
+    check(len(settled) == 1, "the journal has it confirmed and settled")
+    print("no answer: ok")
+    sys.exit(0)
+
 if MODE == "in-question":
     # A fresh controller, after the last one was killed: Start reports what the journal holds of that run.
-    killed = {b["u"]["value"] for b in sparql(f"SELECT ?u WHERE {{ GRAPH <{JOURNAL}> {{ ?u <{J}process> <{PROCESS}> . "
+    killed = {b["u"]["value"] for b in sparql(f"SELECT ?u WHERE {{ GRAPH <{JOURNAL}> {{ ?u <{J}process> <{PROCESS}> ; <{J}admittedAt> ?a . "
                                                 f"FILTER NOT EXISTS {{ ?u <{J}endedAt> ?e }} }} }}")}
     start(1, 1)
     health = {}

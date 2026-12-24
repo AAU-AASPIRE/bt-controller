@@ -32,6 +32,8 @@ controller
 drive batch
 echo "--- run metrics"
 docker exec "$name-controller" sh -c 'cat /tmp/metrics/*/bt_controller.json' | head -c 600; echo
+echo "--- a call without an answer: its unit waits until a person confirms it"
+drive unanswered
 echo "--- a crash: the controller killed with units under way, a fresh one started"
 drive start
 docker kill "$name-controller" >/dev/null

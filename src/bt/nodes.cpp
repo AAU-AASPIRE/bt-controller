@@ -618,6 +618,8 @@ namespace bt_nodes
         spec.capability = capability_->container;
         if (auto unit = config().blackboard->getAnyLocked("unit"); unit && !unit->empty())
             spec.unit = unit->cast<std::string>();
+        if (auto task = config().blackboard->getAnyLocked("task"); task && !task->empty())
+            spec.task = task->cast<std::string>();
         for (size_t i = 0; i < subjects_.size(); ++i)
         {
             const auto &binding = subjects_[i];
@@ -664,7 +666,7 @@ namespace bt_nodes
         setOutput("outcome", std::string());
         setOutput("error", std::string());
         last_.reset();
-        exec::CallHost host{*context_.store, *context_.invoker, context_.writer, context_.journal, {}};
+        exec::CallHost host{*context_.store, *context_.invoker, context_.writer, context_.journal, {}, context_.open_calls};
         if (context_.tracer && context_.tracer->enabled())
             host.evidence = [store = context_.store, graph = context_.state_graph](const state::Bindings &bindings)
             { return trace::collectEvidence(*store, graph, bindings); };

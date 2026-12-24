@@ -31,6 +31,7 @@ namespace bt_nodes
         exec::CapabilityResolver *capabilities = nullptr;
         exec::Journal *journal = nullptr; // when given: calls recorded, writes settle the unit's calls (plan 4.9)
         std::string writer; // bt:<instance>
+        std::shared_ptr<exec::OpenCalls> open_calls; // when given: the calls open, by task (plan 4.19 (i))
         /// The graph of the current state (spec 13): where a subject's state is read for the SkillInvocation.
         std::string state_graph = "https://smartproductionlab.aau.dk/state";
         /// When given: the nodes record the trace (D48) of the task whose TaskTrace the blackboard holds under

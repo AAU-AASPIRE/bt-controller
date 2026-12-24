@@ -27,6 +27,8 @@ namespace httplib
 ///   POST /operations/Unhold    {}                        → HELD → UNHOLDING → EXECUTE
 ///   POST /operations/Suspend   {}                        → EXECUTE → SUSPENDING → SUSPENDED
 ///   POST /operations/Unsuspend {}                        → SUSPENDED → UNSUSPENDING → EXECUTE
+///   POST /operations/Confirm   {"Call": "<urn:uuid>"}     a person has looked at the resource of a call that got no
+///                              answer (/health lists them): its unit's release goes on; 404, 409 or 503 where not
 ///   GET  /health                                        → status
 class ControllerRestApi
 {

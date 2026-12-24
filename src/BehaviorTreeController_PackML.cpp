@@ -19,6 +19,7 @@
 #include <behaviortree_cpp/loggers/groot2_publisher.h>
 #include <behaviortree_cpp/xml_parsing.h>
 
+#include <algorithm>
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -145,9 +146,73 @@ nlohmann::json BehaviorTreeController::status() const
 {
     std::lock_guard<std::mutex> lock(status_mutex_);
     nlohmann::json out = status_;
+    if (auto question = exec::inQuestion(out.value("in_question", nlohmann::json::object()), *open_calls_); !question.empty())
+        out["in_question"] = std::move(question);
+    else
+        out.erase("in_question");
     out["state"] = PackML::stateToString(current_packml_state_);
     out["running"] = current_packml_state_ == PackML::State::EXECUTE;
     return out;
+}
+
+std::pair<int, nlohmann::json> BehaviorTreeController::Confirm(const std::string &call)
+{
+    const auto open = open_calls_->unanswered();
+    const auto own = std::find_if(open.begin(), open.end(), [&](const auto &c) { return c.invocation == call; });
+    try
+    {
+        if (const auto found = journal_->unansweredCall(call))
+        {
+            if (own == open.end() && !found->given_up)
+            {
+                if (found->writer != nodes_->writer)
+                    return {409, {{"error", found->writer + " made " + call + " and may still wait for its answer"}}};
+                if (open_calls_->runningForUnit(found->unit))
+                    return {409, {{"error", "the answer to " + call + " is still waited for"}}};
+            }
+            journal_->callConfirmed(call);
+        }
+        else if (open_calls_->confirmed(call))
+            return {200, {{"status", "confirmed already"}, {"call", call}}};
+        else if (own == open.end())
+            return {404, {{"error", "no call " + call + " is in question"}}};
+        // else it is settled there already: a confirmation whose reply was lost, asked for again
+    }
+    catch (const std::exception &e)
+    {
+        return {503, {{"error", std::string("the journal did not take it: ask again: ") + e.what()}}};
+    }
+    const bool waits = own != open.end() && open_calls_->releaseWaits(own->task); // before it may go on
+    open_calls_->confirm(call);
+    // A release waits only in the run that made the call: after a Stop, or in a controller started anew, nothing follows.
+    std::string release = "none: no release waits for it, so what its unit still holds stays held";
+    if (waits)
+        release = open_calls_->open(own->task) ? "waits for the unit's other open calls" : "follows";
+    return {200, {{"status", "confirmed"}, {"call", call}, {"release", release}}};
+}
+
+bool BehaviorTreeController::mayRelease(const bt_run::UnitRecord &unit)
+{
+    std::string waits;
+    if (const auto running = open_calls_->running(unit.task); running > 0)
+        waits = std::to_string(running) + " call(s) on their way";
+    else if (const auto open = open_calls_->unanswered(unit.task); !open.empty())
+    {
+        waits = "somebody to look at the resource and to confirm (POST /operations/Confirm)";
+        for (const auto &call : open)
+            waits += " " + call.invocation + " (" + call.capability + ")";
+    }
+    open_calls_->releaseWaits(unit.task, !waits.empty());
+    if (auto &told = release_waits_[unit.task]; told != waits)
+    {
+        told = waits;
+        std::cerr << "unit " << unit.ordinal
+                  << (waits.empty() ? ": its calls have ended; it is released" : " keeps what it holds: its release waits for " + waits)
+                  << std::endl;
+    }
+    if (waits.empty())
+        release_waits_.erase(unit.task);
+    return waits.empty();
 }
 
 // ═══════════════════════════════════════════════════════════════════════
@@ -272,22 +337,55 @@ void BehaviorTreeController::Starting()
                 held.push_back(row.at("r").value);
         return held;
     };
-    batch_->make_release = [this, heldBy](const bt_run::UnitRecord &unit, BT::Blackboard::Ptr blackboard) -> std::optional<BT::Tree>
+    // Where the unit is, from the store: on a shuttle, in a station.
+    const auto holderOf = [this](const std::string &unit)
+    {
+        std::optional<std::string> holder;
+        if (state_store_)
+            for (const auto &row : state_store_->select(
+                     "SELECT ?h WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { <" + unit +
+                     "> <https://smartproductionlab.aau.dk/semantics/HeldBy> ?h } }"))
+                holder = row.at("h").value;
+        return holder;
+    };
+    // Said at once, though the release may have to wait: for the unit's calls still on their way, whose End effects say
+    // what it holds, and for a person where one got no answer, since the resource may still be at work (plan 4.19 (i)).
+    release_waits_.clear();
+    open_calls_->noReleases();
+    batch_->on_failed = [this, holderOf](const bt_run::UnitRecord &unit)
+    {
+        std::optional<std::string> holder;
+        try
+        {
+            holder = holderOf(unit.unit);
+        }
+        catch (const std::exception &e)
+        {
+            std::cerr << "Where unit " << unit.ordinal << " is cannot be read: " << e.what() << std::endl;
+        }
+        raiseDeviation(unit, holder);
+    };
+    batch_->may_release = [this](const bt_run::UnitRecord &unit) { return mayRelease(unit); };
+    batch_->make_release = [this, heldBy, holderOf](const bt_run::UnitRecord &unit, BT::Blackboard::Ptr blackboard) -> std::optional<BT::Tree>
     {
         if (!state_store_)
             return std::nullopt;
         const auto held = heldBy(unit.task);
-        std::optional<std::string> holder;
-        for (const auto &row : state_store_->select(
-                 "SELECT ?h WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { <" + unit.unit +
-                 "> <https://smartproductionlab.aau.dk/semantics/HeldBy> ?h } }"))
-            holder = row.at("h").value;
+        const auto holder = holderOf(unit.unit);
         std::string names;
         for (const auto &r : held)
             names += " " + r.substr(r.rfind('/') + 1);
         std::cerr << "unit " << unit.ordinal << " failed holding" << (names.empty() ? " nothing" : names)
                   << (holder ? ", the unit held by " + holder->substr(holder->rfind('/') + 1) : "") << std::endl;
-        raiseDeviation(unit, holder);
+        if (holder) // a call that ended after the failure may have moved the unit
+            try
+            {
+                journal_->deviationConcerns(unit.task + "/deviation", nodes_->writer, {*holder});
+            }
+            catch (const std::exception &e)
+            {
+                std::cerr << "The deviation of " << unit.task << " does not name what holds the unit: " << e.what() << std::endl;
+            }
         if (!compiled_process_)
             return std::nullopt;
         // What the unit is on is taken out of production even where the claim is gone (a restarted device forgets it).
@@ -484,6 +582,7 @@ void BehaviorTreeController::Stopping()
     current_packml_state_ = PackML::State::STOPPING;
     if (batch_)
         batch_->halt();
+    open_calls_->noReleases();
     resolving_.reset(); // after the halt: it waits for a solve under way
     endTaskTraces("halted");
     current_packml_state_ = PackML::State::STOPPED;
@@ -495,6 +594,7 @@ void BehaviorTreeController::Aborting()
     current_packml_state_ = PackML::State::ABORTING;
     if (batch_)
         batch_->halt();
+    open_calls_->noReleases();
     resolving_.reset(); // after the halt: it waits for a solve under way
     endTaskTraces("halted");
     current_packml_state_ = PackML::State::ABORTED;

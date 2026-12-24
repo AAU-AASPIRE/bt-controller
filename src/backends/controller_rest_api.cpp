@@ -11,6 +11,15 @@
 
 using namespace httplib;
 
+namespace
+{
+    /// The JSON as text, also where a message of another server in it is not UTF-8.
+    std::string text(const nlohmann::json &json)
+    {
+        return json.dump(-1, ' ', false, nlohmann::json::error_handler_t::replace);
+    }
+}
+
 ControllerRestApi::ControllerRestApi(int port, BehaviorTreeController *controller)
     : port_(port), controller_(controller)
 {
@@ -146,11 +155,32 @@ void ControllerRestApi::start()
             res.set_content(R"({"status":"unsuspending"})", "application/json");
         });
 
+        svr.Post("/operations/Confirm", [this](const Request &req, Response &res)
+        {
+            // Call: the IRI of a call that got no answer (/health, in_question), as a query parameter or in a JSON body
+            const auto body = nlohmann::json::parse(req.body, nullptr, false);
+            std::string call = req.has_param("Call") ? req.get_param_value("Call") : "";
+            if (call.empty() && body.is_object() && body.contains("Call") && body["Call"].is_string())
+                call = body["Call"].get<std::string>();
+            const std::string uuid = "urn:uuid:";
+            if (call.rfind(uuid, 0) != 0 || call.size() == uuid.size() ||
+                call.find_first_not_of("0123456789abcdefABCDEF-", uuid.size()) != std::string::npos)
+            {
+                res.status = 400;
+                res.set_content(R"({"error":"Call: the IRI (urn:uuid:...) of a call that got no answer"})", "application/json");
+                return;
+            }
+            const auto [status, answer] = controller_->Confirm(call);
+            std::cout << "REST API: Confirm received, Call=" << call << ": " << status << std::endl;
+            res.status = status;
+            res.set_content(text(answer), "application/json");
+        });
+
         svr.Get("/health", [this](const Request &, Response &res)
         {
             auto status = controller_->status();
             status["status"] = "ok";
-            res.set_content(status.dump(), "application/json");
+            res.set_content(text(status), "application/json");
         });
 
         std::cout << "Controller REST API listening on port " << port_ << std::endl;

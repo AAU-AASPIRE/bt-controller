@@ -75,14 +75,41 @@ namespace exec
         store_.update("INSERT DATA { GRAPH <" + graph_ + "> { " + triples + " } }");
     }
 
+    void StoreJournal::callUnanswered(const std::string &invocation, const std::string &message)
+    {
+        const std::string j = NS;
+        store_.update("INSERT DATA { GRAPH <" + graph_ + "> { " + iri(invocation) + " <" + j + "unansweredAt> " + now().sparql() +
+                      " ; <" + j + "message> " + text(message) + " } }");
+    }
+
+    std::optional<StoreJournal::Waiting> StoreJournal::unansweredCall(const std::string &invocation)
+    {
+        const std::string j = NS;
+        const auto rows = store_.select("SELECT ?unit ?writer ?at WHERE { GRAPH <" + graph_ + "> { " + iri(invocation) + " <" + j +
+                                        "unit> ?unit ; <" + j + "writer> ?writer ; <" + j + "sentAt> ?sent .\n  OPTIONAL { " + iri(invocation) + " <" + j +
+                                        "unansweredAt> ?at }\n  FILTER NOT EXISTS { " + iri(invocation) + " <" + j +
+                                        "answeredAt>|<" + j + "settledAt> ?end } } }");
+        if (rows.empty())
+            return std::nullopt;
+        return Waiting{rows.front().at("unit").value, rows.front().at("writer").value, rows.front().count("at") > 0};
+    }
+
+    void StoreJournal::callConfirmed(const std::string &invocation)
+    {
+        const std::string j = NS, at = now().sparql();
+        store_.update("INSERT DATA { GRAPH <" + graph_ + "> { " + iri(invocation) + " <" + j + "confirmedAt> " + at + " ; <" + j +
+                      "settledAt> " + at + " } }");
+    }
+
     std::vector<OpenCall> StoreJournal::openCalls(const std::string &process)
     {
         const std::string j = NS;
         const auto rows = store_.select(
             "SELECT ?call ?unit ?capability ?answered ?status ?outcome ?error WHERE { GRAPH <" + graph_ + "> {\n"
-            "  ?unit <" + j + "process> " + iri(process) + " . FILTER NOT EXISTS { ?unit <" + j + "endedAt> ?e }\n"
+            "  ?unit <" + j + "process> " + iri(process) + " .\n"
             "  ?call <" + j + "unit> ?unit ; <" + j + "capability> ?capability ; <" + j + "sentAt> ?sent .\n"
             "  FILTER NOT EXISTS { ?call <" + j + "settledAt> ?s }\n"
+            "  FILTER (EXISTS { ?call <" + j + "unansweredAt> ?u } || NOT EXISTS { ?unit <" + j + "endedAt> ?e })\n"
             "  OPTIONAL { ?call <" + j + "answeredAt> ?answered ; <" + j + "status> ?status }\n"
             "  OPTIONAL { ?call <" + j + "outcome> ?outcome } OPTIONAL { ?call <" + j + "error> ?error } } }\n"
             "ORDER BY ?sent");

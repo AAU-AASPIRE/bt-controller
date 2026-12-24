@@ -1,6 +1,7 @@
 #pragma once
 
 #include "exec/journal.h"
+#include "exec/open_calls.h"
 #include "exec/operation.h"
 #include "exec/call.h"
 #include "state/state_store.h"
@@ -52,6 +53,7 @@ namespace exec
     {
         std::string node;                                 // for messages
         std::string unit;                                 // the unit the call is for (the journal's); empty: none
+        std::string task;                                 // the task it is made for: its release waits for the call
         std::string capability;                           // what it runs, for the journal
         std::vector<SubjectSpec> subjects;
         std::string pre;                                  // ASK of the Pre conditions; empty: none
@@ -73,6 +75,7 @@ namespace exec
         TimedOut,           // an observed or derived effect did not show in time
         PostconditionFailed,
         Cancelled,          // halted before the call was sent
+        Unanswered,         // the call was sent and got no answer: what the resource did is not known; it stays in question
         Failed,             // the host failed: the store, the SkillInvocation's evaluation, the call, or an outcome the capability does not declare
     };
 
@@ -106,6 +109,8 @@ namespace exec
         Journal *journal = nullptr;
         /// When given: what the store holds of a false check's subjects (trace::collectEvidence), read at once (D48).
         std::function<nlohmann::json(const state::Bindings &)> evidence;
+        /// When given: an AsyncCall is among them from its start to its end, and after it where it got no answer.
+        std::shared_ptr<OpenCalls> open;
     };
 
     /// Run one call to its end: Pre, Start effects, the subjects' state, the SkillInvocation's inputs, invoke, the SkillInvocation's reading of

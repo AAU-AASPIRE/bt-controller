@@ -55,6 +55,8 @@ BehaviorTreeController::BehaviorTreeController(int argc, char *argv[])
     nodes_->writer = "bt:" + app_params_.controller_id;
     journal_ = std::make_unique<exec::StoreJournal>(*state_store_);
     nodes_->journal = journal_.get();
+    open_calls_ = std::make_shared<exec::OpenCalls>();
+    nodes_->open_calls = open_calls_;
     std::shared_ptr<trace::Sink> sink;
     if (!app_params_.trace_influx_url.empty())
     {

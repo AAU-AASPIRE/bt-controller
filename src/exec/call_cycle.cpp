@@ -408,6 +408,11 @@ namespace exec
                 {
                     result_.outputs = host_.invoker.invoke(spec_.operation, result_.inputs);
                 }
+                catch (const NoAnswerError &e)
+                {
+                    stop(CallStatus::Unanswered, std::string("the call got no answer, so what the resource did is not known; "
+                                                             "to be confirmed once somebody has looked at it: ") + e.what());
+                }
                 catch (const InvokeError &e)
                 {
                     stop(CallStatus::Failed, std::string("the call failed: ") + e.what());
@@ -433,6 +438,8 @@ namespace exec
             return "PostconditionFailed";
         case CallStatus::Cancelled:
             return "Cancelled";
+        case CallStatus::Unanswered:
+            return "Unanswered";
         case CallStatus::Failed:
             return "Failed";
         }
@@ -454,8 +461,16 @@ namespace exec
                                  result.status == CallStatus::Succeeded ? "" : result.message, result.outputs};
             try
             {
-                host.journal->callAnswered(result.invocation, answer);
-                result.steps.push_back("journal answered");
+                if (result.status == CallStatus::Unanswered)
+                {
+                    host.journal->callUnanswered(result.invocation, result.message);
+                    result.steps.push_back("journal unanswered");
+                }
+                else
+                {
+                    host.journal->callAnswered(result.invocation, answer);
+                    result.steps.push_back("journal answered");
+                }
             }
             catch (const std::exception &e)
             {
@@ -468,9 +483,16 @@ namespace exec
 
     AsyncCall::AsyncCall(CallSpec spec, CallHost host) : shared_(std::make_shared<Shared>())
     {
-        thread_ = std::thread([shared = shared_, spec = std::move(spec), host]() mutable
+        if (host.open)
+            host.open->begin(spec);
+        const auto task = spec.task, unit = spec.unit;
+        try
+        {
+            thread_ = std::thread([shared = shared_, spec = std::move(spec), host]() mutable
                               {
             auto result = runCall(spec, host, &shared->cancelled);
+            if (host.open)
+                host.open->end(spec, result); // before the tree can read the result: a unit it fails is asked about at once
             std::function<void(const CallResult &)> after;
             {
                 std::lock_guard<std::mutex> lock(shared->mutex);
@@ -479,6 +501,13 @@ namespace exec
             }
             if (after)
                 after(result); });
+        }
+        catch (...)
+        {
+            if (host.open)
+                host.open->drop(task, unit); // no thread, so nothing is sent
+            throw;
+        }
     }
 
     AsyncCall::~AsyncCall()

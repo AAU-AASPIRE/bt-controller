@@ -5,6 +5,7 @@
 #include <nlohmann/json.hpp>
 
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -15,7 +16,8 @@
 /// Per unit: admitted (process, run, writer), ended (its tree's result). Per call: sent (before the Operation is
 /// invoked: a call that cannot be recorded is not made), answered (status, outcome or error, outputs), settled (the
 /// unit wrote state or called again after the answer, or ended). After a crash, a call sent or answered but not
-/// settled, of a unit not ended, is in question.
+/// settled, of a unit not ended, is in question. One that got no answer (unanswered) is so without a crash, until a
+/// person confirms that they have looked at the resource: nothing the unit writes settles it.
 ///
 /// Per task that failed: its deviation (D66), the record of it here and what conditions ask of it (lab:DeviationState,
 /// lab:Concerns) in the state graph, in one request.
@@ -73,9 +75,12 @@ namespace exec
         /// Before the call is made; throws when it cannot be recorded. Settles the unit's earlier calls.
         virtual void callSent(const JournalSent &sent) = 0;
         virtual void callAnswered(const std::string &invocation, const JournalAnswer &answer) = 0;
+        /// The controller waits for the call's answer no longer: it stays in question.
+        virtual void callUnanswered(const std::string &invocation, const std::string &message) = 0;
         /// An update operation that settles the unit's answered calls, to run in the same request as a write.
         virtual std::string settle(const std::string &unit) const = 0;
-        /// The process's calls in question, oldest first, and its units admitted and not ended.
+        /// The process's calls in question, oldest first (those without an answer also of a unit that has ended), and its
+        /// units admitted and not ended.
         virtual std::vector<OpenCall> openCalls(const std::string &process) = 0;
         virtual std::vector<std::string> unfinishedUnits(const std::string &process) = 0;
     };
@@ -96,10 +101,21 @@ namespace exec
         void unitLeft(const std::string &unit) override;
         void callSent(const JournalSent &sent) override;
         void callAnswered(const std::string &invocation, const JournalAnswer &answer) override;
+        void callUnanswered(const std::string &invocation, const std::string &message) override;
         std::string settle(const std::string &unit) const override;
         std::vector<OpenCall> openCalls(const std::string &process) override;
         std::vector<std::string> unfinishedUnits(const std::string &process) override;
-        // The controller's own (the nodes know nothing of deviations):
+        // The controller's own (the nodes know nothing of confirmations and deviations):
+        /// The unit of a call that was sent and not answered, who made it, and whether they wait no longer; nothing where
+        /// the call is not known, answered or settled.
+        struct Waiting
+        {
+            std::string unit, writer;
+            bool given_up = false; // recorded as unanswered
+        };
+        std::optional<Waiting> unansweredCall(const std::string &invocation);
+        /// A person has looked at the resource: the call is settled, without an answer.
+        void callConfirmed(const std::string &invocation);
         /// Raise the deviation of a task that failed: open, once per task. Its IRI: <task>/deviation.
         std::string deviationRaised(const JournalDeviation &deviation);
         /// What the deviation concerns besides: what the task's release left held.

@@ -15,7 +15,8 @@ compiled (D16), and reads its tree from the Process AAS (D28).
 | `Stop`, `Abort` (also SIGINT, SIGTERM) | any → STOPPED, ABORTED (every running tree halted) |
 | `Reset`, `Clear` | STOPPED/COMPLETE/ABORTED → IDLE; ABORTED → STOPPED (the controller comes up STOPPED) |
 | `Hold`/`Unhold`, `Suspend`/`Unsuspend` | EXECUTE ⇄ HELD, SUSPENDED: ticking stops, nothing is halted; calls in flight finish, the trees go on where they stopped |
-| `GET /health` | the state and the batch: quantity, instances, admitted, running, succeeded, failed; with a trace, what its sink wrote, dropped and has queued |
+| `POST /operations/Confirm {"Call": "<urn:uuid>"}` | none: a person has looked at the resource of a call that got no answer, so the release of its unit goes on (below) |
+| `GET /health` | the state and the batch: quantity, instances, admitted, running, succeeded, failed; the calls in question (`in_question`); with a trace, what its sink wrote, dropped and has queued |
 
 Starting registers the nodes, compiles the Process AAS's process graph into the tree (without one: reads its Policy submodel's
 `BehaviourTree`, a Blob or a File's attachment), builds one instance to check it (every `Skill`'s capability resolved, below), and runs the batch.
@@ -129,9 +130,11 @@ In the state store's graph `https://smartproductionlab.aau.dk/state/journal` (te
 | unit admitted | when the batch admits it | `process`, `run`, `writer`, `admittedAt` |
 | call sent | before the Operation is invoked; a call that cannot be recorded is not made | `unit`, `capability`, `operation`, `subject`s, `inputs`, `sentAt` |
 | call answered | after the answer | `status`, `outcome` or `error`, `outputs`, `answeredAt` |
+| call without an answer | when the controller waits for it no longer | `unansweredAt`, `message` |
+| call confirmed | when a person confirms it (`Confirm`) | `confirmedAt`, `settledAt` |
 | call settled | in the same update request as the unit's next write (an `Update` node), with its next call, or at its end | `settledAt` |
 | unit ended | when its tree ends | `result`, `endedAt` |
-| task failed: its deviation, `<task>/deviation` (D66; spec 17.12) | when its tree fails, before its release | `task`, `unit`, `process`, `batch`, `run`, `writer`, `raisedAt`, and the step that failed: `node`, `capability`, `resource`, `check`, `callStatus`, `error`, `message`, `invocation` |
+| task failed: its deviation, `<task>/deviation` (D66; spec 17.12) | when its tree fails, before its release and before what the release waits for | `task`, `unit`, `process`, `batch`, `run`, `writer`, `raisedAt`, and the step that failed: `node`, `capability`, `resource`, `check`, `callStatus`, `error`, `message`, `invocation` |
 
 The deviation's `lab:DeviationState` and `lab:Concerns` go to the state graph in the same request; what the release left
 held is added to `Concerns` when it has ended. The failed step is the task trace's last failed node, which is kept in
@@ -139,7 +142,25 @@ memory without InfluxDB too.
 
 A call sent and not answered (did the device act?) or answered and not settled (are its effects in the store?), of a
 unit not ended, is in question. At Start the controller lists the process's unfinished units and calls in question
-(`/health`, `in_question`); reconciling them (quarantine, confirmation, rebinding an instance to a unit) is phase 8.
+(`/health`, `in_question`); reconciling them (quarantine, rebinding an instance to a unit) is phase 8.
+
+**A call without an answer** (`Unanswered`, plan 4.19 (i)) was sent, and nothing says whether the resource acted: no answer in
+time, a connection lost, or an HTTP error other than a refusal (a 4xx but 408, or a 503). BaSyx answers 424 to every
+delegated call that failed and names the DMP's status in the text; that one decides (400, 404, 500 and 503: nothing was
+sent; 502: the resource answered, with an error; 504: not known). It is not journalled as answered, so nothing the unit writes settles it, and no End
+effect of it is written. A call that was never sent, was refused, or that the resource reports as failed fails as before.
+
+A failed unit's release waits while a call of the unit is open (`exec/open_calls`): on its way (a halted call goes on to its
+answer and its End effects, which decide what the unit holds), or without an answer, until a person has looked at the
+resource and confirms the call. Until then the unit keeps its slot and all it holds (the station, the shuttle), a
+scheduled batch admits nothing new, and the units under way go on; its deviation is raised at once and names the call, and its turns pass on.
+A unit that needs the blocked station waits there for as long as its claim does (`wait_ms`, 15 min) and then fails too.
+
+    curl -X POST http://<controller>:8090/operations/Confirm -H 'Content-Type: application/json' -d '{"Call": "urn:uuid:..."}'
+
+The answer's `release` says whether the release follows. It does not after a Stop or an Abort, or where the controller
+was started anew: what the unit holds then stays held, as after any Stop. An unanswered call of a release itself does not
+keep the unit; it stays listed until somebody confirms it, by the controller while it runs and by the journal at each Start.
 
 ## The trace (`trace/trace`, plan D48, 4.15; aas-model's spec 17.10)
 
@@ -174,6 +195,7 @@ or fails a node: what cannot be written is a gap in history.
 | `trace/trace` | The trace (above): line protocol, the InfluxDB sink, a task's spans, a false check's evidence |
 | `exec/capability` | A capability resolved from its resource's AAS: SkillInvocation (with the End terms and the AAS elements its operands reference), Operation, outcomes, errors (code to idShort), Subjects |
 | `exec/operation` | Invoking an Operation as declared: typed input and in-out variables, references where `AcceptsReference` (D27), outputs read by type |
+| `exec/open_calls` | The calls on their way and those without an answer, by task: what a failed unit's release waits for, and `/health`'s `in_question` with what the journal held at Start |
 | `http` | One HTTP request per handle, safe from any thread |
 | `exec/call` | The SkillInvocation (D40; aas-model's `docs/execution-model.md` section 9, reference evaluator `tests/call_reference.py`): `callInputs` (an Input's `Value`, `ValueReference`, `Formula` or `Fluent`; the `Uuid` supplemental id sends the uuid of a `urn:uuid:` IRI), `callReply` (`ErrorCode` before `Success`; a nonzero code names the SkillError with that code), `callOutcome` (the state after the action: the subjects' state with the End effects that assign overlaid; the one Outcome whose `Condition` holds; `eq`, `neq`, `lt`, `leq`, `gt`, `geq`, `in`, `notin`, `And`, `Or`, `Not`), and a recursive-descent formula evaluator (numbers, `pi`, `+ - * /`, parentheses, `min`, `max`). A Fluent the state does not give fails the call before it is made |
 
@@ -182,5 +204,5 @@ or fails a node: what cannot be written is a gap in history.
 `docker build --target test .` builds the controller with its tests (GoogleTest, `tests/`; warnings are errors) and runs them;
 `tests/with_state_store.sh` runs them beside an Oxigraph, with the tests that need a store; `tests/e2e/run.sh` runs the
 image on a batch of 4 units, 2 at once, against Oxigraph and a fake AAS repository whose station queues, checks the
-journal, kills the controller mid-batch and checks that a fresh one reports what was left in question;
+journal, leaves a call without an answer and confirms it, kills the controller mid-batch and checks that a fresh one reports what was left in question;
 `docker build .` builds the image. The third-party libraries are submodules built in the image's first stage.

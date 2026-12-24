@@ -334,10 +334,115 @@ namespace
             last_answer = answer;
             log.push_back("answered");
         }
+        void callUnanswered(const std::string &invocation, const std::string &message) override
+        {
+            EXPECT_EQ(invocation, last_sent.invocation);
+            EXPECT_FALSE(message.empty());
+            log.push_back("unanswered");
+        }
         std::string settle(const std::string &unit) const override { return "SETTLE " + unit; }
         std::vector<exec::OpenCall> openCalls(const std::string &) override { return {}; }
         std::vector<std::string> unfinishedUnits(const std::string &) override { return {}; }
     };
+}
+
+TEST(CallCycle, ACallWithoutAnAnswerIsNotNotedAsAnsweredAndWritesNoEndEffect)
+{
+    FakeStore store;
+    FakeInvoker invoker;
+    FakeJournal journal;
+    invoker.answer = [](const json &) -> json { throw exec::NoAnswerError("Timeout was reached"); };
+    auto spec = filling();
+    spec.unit = UNIT;
+    const auto before = runCall(spec, {store, invoker, "bt:1", &journal});
+    EXPECT_EQ(before.status, CallStatus::Unanswered);
+    EXPECT_TRUE(before.invoked);
+    EXPECT_TRUE(contains(before.message, "not known")) << before.message;
+    EXPECT_TRUE(contains(before.message, "Timeout was reached"));
+    EXPECT_EQ(journal.log, (std::vector<std::string>{"sent", "unanswered"})) << "an answer would let the unit's next write settle it";
+    EXPECT_FALSE(contains(json(before.steps).dump(), "end effects"));
+
+    // A call refused before it reached the resource is a failure like any other.
+    journal.log.clear();
+    invoker.answer = [](const json &) -> json { throw InvokeError("HTTP 404"); };
+    EXPECT_EQ(runCall(spec, {store, invoker, "bt:1", &journal}).status, CallStatus::Failed);
+    EXPECT_EQ(journal.log, (std::vector<std::string>{"sent", "answered"}));
+}
+
+TEST(OpenCalls, AHaltedCallIsOpenUntilItHasEndedAndOneWithoutAnAnswerUntilItIsConfirmed)
+{
+    FakeStore store;
+    FakeInvoker invoker;
+    const auto open = std::make_shared<exec::OpenCalls>();
+    std::atomic<bool> sent{false}, release{false};
+    std::atomic<bool> silent{false};
+    invoker.answer = [&](const json &) -> json
+    {
+        sent = true;
+        while (!release)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        if (silent)
+            throw exec::NoAnswerError("Timeout was reached");
+        return json{{"ErrorID", 0}, {"Weight", 2.0}};
+    };
+    auto spec = filling();
+    spec.unit = UNIT;
+    spec.capability = "OfferedCapabilities/Filling";
+    const std::string TASK = spec.task = "urn:task:1"; // a recovery's task works on the same unit
+    exec::CallHost host{store, invoker, "bt:1"};
+    host.open = open;
+    const auto haltedWhileItRuns = [&]
+    {
+        sent = release = false;
+        AsyncCall call(spec, host);
+        EXPECT_EQ(open->running(TASK), 1u) << "from its start, before its thread has done anything";
+        EXPECT_TRUE(open->runningForUnit(UNIT));
+        EXPECT_EQ(open->running("urn:task:2"), 0u);
+        while (!sent)
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        call.halt();
+        EXPECT_TRUE(open->open(TASK)) << "the resource is still at work";
+        release = true;
+        for (int i = 0; i < 1000 && open->running(TASK); ++i)
+            std::this_thread::sleep_for(std::chrono::milliseconds(2));
+        EXPECT_EQ(open->running(TASK), 0u);
+    };
+    haltedWhileItRuns();
+    EXPECT_FALSE(open->open(TASK)) << "answered, its End effects written";
+
+    silent = true;
+    haltedWhileItRuns();
+    const auto left = open->unanswered(TASK);
+    ASSERT_EQ(left.size(), 1u);
+    EXPECT_EQ(left[0].capability, "OfferedCapabilities/Filling");
+    EXPECT_TRUE(open->open(TASK));
+    EXPECT_FALSE(open->open("urn:task:2"));
+
+    // /health: with what the journal held from earlier runs, less what has been confirmed
+    const json earlier{{"units", {"urn:uuid:u"}}, {"calls", {{{"call", "urn:uuid:c"}, {"unit", "urn:uuid:u"}}}}};
+    auto question = exec::inQuestion(earlier, *open);
+    ASSERT_EQ(question["calls"].size(), 2u);
+    EXPECT_EQ(question["calls"][0]["call"], left[0].invocation);
+    EXPECT_EQ(question["calls"][0]["answered"], false);
+    open->confirm("urn:uuid:c");
+    open->confirm(left[0].invocation);
+    EXPECT_FALSE(open->open(TASK));
+    exec::CallResult late;
+    late.status = CallStatus::Unanswered;
+    late.invocation = "urn:uuid:c";
+    open->begin(spec);
+    open->end(spec, late);
+    EXPECT_FALSE(open->open(TASK)) << "confirmed from the journal before its thread told";
+    question = exec::inQuestion(earlier, *open);
+    EXPECT_TRUE(question["calls"].empty());
+    EXPECT_EQ(question["units"].size(), 1u);
+    EXPECT_TRUE(exec::inQuestion(json::object(), *open).empty());
+
+    EXPECT_FALSE(open->releaseWaits(TASK));
+    open->releaseWaits(TASK, true);
+    EXPECT_TRUE(open->releaseWaits(TASK));
+    open->noReleases();
+    EXPECT_FALSE(open->releaseWaits(TASK));
 }
 
 TEST(CallCycle, TheJournalRecordsACallBeforeItIsMadeAndItsAnswerAfter)

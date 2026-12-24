@@ -36,6 +36,41 @@ namespace
     }
 }
 
+TEST(Oxigraph, ACallWithoutAnAnswerStaysInQuestionUntilAPersonConfirmsIt)
+{
+    auto s = store();
+    if (!s)
+        GTEST_SKIP() << "STATE_STORE_URL is not set (tests/with_state_store.sh)";
+    StoreJournal journal(*s, "urn:test:journal:" + bt_utils::generateUuid());
+    const std::string process = "https://example.org/aas/Process-" + bt_utils::generateUuid();
+    const std::string unit = uuid(), c1 = uuid(), c2 = uuid();
+    journal.unitAdmitted(unit, process, "run-1", "bt:test");
+    EXPECT_FALSE(journal.unansweredCall(c1)) << "not known";
+    journal.callSent(sent(c1, unit));
+    auto open = journal.unansweredCall(c1);
+    ASSERT_TRUE(open);
+    EXPECT_EQ(open->unit, unit);
+    EXPECT_EQ(open->writer, "bt:test");
+    EXPECT_FALSE(open->given_up) << "its answer may still come";
+
+    journal.callUnanswered(c1, "Timeout was reached");
+    open = journal.unansweredCall(c1);
+    ASSERT_TRUE(open);
+    EXPECT_TRUE(open->given_up);
+    s->update(journal.settle(unit));   // the unit writes state
+    journal.callSent(sent(c2, unit));  // and calls again (its release)
+    journal.callAnswered(c2, {"Succeeded", "", "", "", {}});
+    s->update(journal.settle(unit));
+    EXPECT_EQ(calls(journal.openCalls(process)), (std::vector<std::string>{c1 + " sent"})) << "nobody knows what the resource did";
+    journal.unitEnded(unit, "FAILURE");
+    EXPECT_EQ(calls(journal.openCalls(process)), (std::vector<std::string>{c1 + " sent"})) << "nor does the unit's end tell";
+
+    journal.callConfirmed(c1);
+    EXPECT_TRUE(journal.openCalls(process).empty());
+    EXPECT_FALSE(journal.unansweredCall(c1));
+    EXPECT_FALSE(journal.unansweredCall(c2)) << "answered";
+}
+
 TEST(Oxigraph, AUnitsCallsAreInQuestionUntilSettled)
 {
     auto s = store();

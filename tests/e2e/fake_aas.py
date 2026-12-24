@@ -2,7 +2,8 @@
 whose CapabilityDescription and Skills are laid out as aas-model publishes them (Occupying, Filling, Releasing,
 with aas-model's Calls, D40). Invoking a skill behaves like a station with a process queue: Occupy answers once the
 unit is at the head, a command for another unit is refused, Release takes the head out. GET /stats tells what the
-station saw. Standard library only."""
+station saw. After POST /silent the next call gets what BaSyx answers when the DMP had no answer from the device in
+time. Standard library only."""
 
 import base64
 import hashlib
@@ -157,6 +158,9 @@ class Station:
 
 
 STATION_QUEUE = Station()
+SILENT = threading.Event()
+NO_ANSWER = [{"messageType": "Error", "code": "424", "text": "Unable to delegate the invocation operation on the URI: "
+              "'http://dmp:8080/submodels/Skills/invoke' the response code is 504 GATEWAY_TIMEOUT"}]
 
 
 def unb64(text):
@@ -202,6 +206,12 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         parts = self.path.strip("/").split("/")
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
+        if parts == ["silent"]:
+            SILENT.set()
+            return self.reply(200, {})
+        if parts[-1] == "invoke" and SILENT.is_set():
+            SILENT.clear()
+            return self.reply(424, NO_ANSWER)
         if len(parts) == 5 and parts[0] == "submodels" and parts[4] == "invoke" and unb64(parts[1]) == SKILLS:
             uuid = next(a["value"]["value"] for a in body.get("inoutputArguments", []) if a["value"]["idShort"] == "Uuid")
             state = STATION_QUEUE.command(parts[3].split(".")[0], uuid)
