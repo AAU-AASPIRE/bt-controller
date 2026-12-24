@@ -1,6 +1,7 @@
 #include "bt/batch.h"
 
 #include "bt/bt_log.h"
+#include "timing.h"
 #include "utils.h"
 
 #include <stdexcept>
@@ -73,7 +74,7 @@ namespace bt_run
         record.unit = record.given ? existing->second : "urn:uuid:" + bt_utils::generateUuid();
         record.slot = slot;
         turns_->admit(record.task);
-        record.started = std::chrono::steady_clock::now();
+        record.started = timing::Steady::now();
 
         auto blackboard = BT::Blackboard::create(shared_); // its parent holds the turns (`@turns`)
         blackboard->set("unit", record.unit);
@@ -95,7 +96,7 @@ namespace bt_run
         auto &instance = *slots_[slot];
         auto &record = units_[instance.unit];
         record.status = status;
-        record.ended = std::chrono::steady_clock::now();
+        record.ended = timing::Steady::now();
         BT_LOG_INFO("unit " << record.ordinal << " " << BT::toStr(status) << ": " << record.unit);
         if (on_ended)
             on_ended(record, instance.tree);

@@ -171,6 +171,12 @@ private:
         std::vector<std::string> pending;
         std::vector<std::string> kept; // the first of them, left as they were: admitted meanwhile (D72)
         std::future<Answer> answer;
+        std::shared_ptr<const double> took; // the solve's time, s: there once the answer is
+        std::chrono::steady_clock::time_point asked;
+        std::future<void> solving; // its thread: destroyed, it is waited for
+        /// The answer is there, and the solve's time has passed on the line's clock too: simulated time stands still
+        /// while the solver computes, and solving is not free on the line (D80).
+        bool ready() const;
     };
     std::optional<Resolve> resolving_;
     exec::scheduling::Agenda agenda_;                  // when to solve again, and whether to admit meanwhile

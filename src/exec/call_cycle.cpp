@@ -1,5 +1,6 @@
 #include "exec/call_cycle.h"
 
+#include "timing.h"
 #include "utils.h"
 
 #include <ctime>
@@ -18,7 +19,7 @@ namespace exec
 
         std::string utcNow()
         {
-            const auto now = std::chrono::system_clock::now();
+            const auto now = timing::Clock::now();
             const std::time_t t = std::chrono::system_clock::to_time_t(now);
             std::tm tm{};
             gmtime_r(&t, &tm);
@@ -281,7 +282,7 @@ namespace exec
                 if (effects.awaits.empty())
                     return;
                 Timed timed(*this, "await");
-                const auto deadline = std::chrono::steady_clock::now() + spec_.await_timeout;
+                const auto deadline = timing::Steady::now() + spec_.await_timeout;
                 const auto bindings = phaseBindings(effects);
                 for (const auto &query : effects.awaits)
                 {
@@ -307,7 +308,7 @@ namespace exec
                         }
                         if (record.result)
                             break;
-                        if (std::chrono::steady_clock::now() >= deadline)
+                        if (timing::Steady::now() >= deadline)
                         {
                             record.end = trace::Clock::now();
                             record.evidence = evidence();
@@ -315,7 +316,7 @@ namespace exec
                             stop(CallStatus::TimedOut, "an effect of " + phase + " did not show in the store within " +
                                                            std::to_string(spec_.await_timeout.count()) + " ms");
                         }
-                        std::this_thread::sleep_for(spec_.poll_interval);
+                        timing::sleepFor(spec_.poll_interval);
                     }
                     record.end = trace::Clock::now();
                     checks_.push_back(std::move(record));
@@ -488,7 +489,7 @@ namespace exec
         const auto task = spec.task, unit = spec.unit;
         try
         {
-            thread_ = std::thread([shared = shared_, spec = std::move(spec), host]() mutable
+            thread_ = std::thread([shared = shared_, spec = std::move(spec), host, working = timing::Working()]() mutable
                               {
             auto result = runCall(spec, host, &shared->cancelled);
             if (host.open)
@@ -500,7 +501,8 @@ namespace exec
                 after = std::move(shared->after);
             }
             if (after)
-                after(result); });
+                after(result);
+            working.done(); }); // the result is there before time goes on
         }
         catch (...)
         {

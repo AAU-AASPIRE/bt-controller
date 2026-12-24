@@ -1,6 +1,7 @@
 #pragma once
 
 #include "state/state_store.h"
+#include "timing.h"
 
 #include <nlohmann/json.hpp>
 
@@ -23,7 +24,7 @@
 /// queue a thread of its own writes; a write that fails is retried, and what cannot be written is a gap in history.
 namespace trace
 {
-    using Clock = std::chrono::system_clock;
+    using Clock = timing::Clock; // the line's time (D80)
     using Field = std::variant<std::string, double, long long, bool>;
 
     /// One InfluxDB point.

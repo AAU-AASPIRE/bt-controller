@@ -1,6 +1,7 @@
 #include "bt/nodes.h"
 
 #include "bt/bt_log.h"
+#include "timing.h"
 #include "utils.h"
 
 #include <cctype>
@@ -81,7 +82,7 @@ namespace bt_nodes
 
         std::string utcNow()
         {
-            const std::time_t t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+            const std::time_t t = std::chrono::system_clock::to_time_t(timing::Clock::now());
             std::tm tm{};
             gmtime_r(&t, &tm);
             std::ostringstream out;
@@ -409,7 +410,7 @@ namespace bt_nodes
         record_.query = query_;
         record_.polls = 0;
         record_.start = trace::Clock::now();
-        const auto now = std::chrono::steady_clock::now();
+        const auto now = timing::Steady::now();
         deadline_ = now + std::chrono::milliseconds(getInput<unsigned>("timeout_ms").value_or(30000));
         poll_ = std::chrono::milliseconds(getInput<unsigned>("poll_ms").value_or(50));
         next_poll_ = now;
@@ -420,7 +421,7 @@ namespace bt_nodes
 
     BT::NodeStatus AwaitQuery::poll()
     {
-        const auto now = std::chrono::steady_clock::now();
+        const auto now = timing::Steady::now();
         if (now >= next_poll_)
         {
             next_poll_ = now + poll_;

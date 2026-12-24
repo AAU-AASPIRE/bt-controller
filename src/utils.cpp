@@ -1,4 +1,5 @@
 #include "utils.h"
+#include "timing.h"
 #include <iostream>
 #include <fstream>
 #include <filesystem>
@@ -52,7 +53,7 @@ namespace bt_utils
 {
     std::string getCurrentTimestampISO()
     {
-        auto now = std::chrono::system_clock::now();
+        auto now = timing::Clock::now();
         auto time_point_ms = std::chrono::floor<std::chrono::milliseconds>(now);
         auto time_point_s = std::chrono::time_point_cast<std::chrono::seconds>(time_point_ms);
         auto fraction_ms = time_point_ms - time_point_s;

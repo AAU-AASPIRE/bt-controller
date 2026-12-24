@@ -14,6 +14,7 @@
 #include "exec/journal.h"
 #include "exec/scheduling.h"
 
+#include "timing.h"
 #include "utils.h"
 
 #include <behaviortree_cpp/loggers/groot2_publisher.h>
@@ -36,6 +37,7 @@ int BehaviorTreeController::run()
     if (handleGenerateXmlModelsOption())
         return 0;
 
+    timing::Working working; // the line's time goes on only while this thread waits (D80)
     while (true)
     {
         // ── Command dispatch ─────────────────────────────────────
@@ -97,12 +99,11 @@ int BehaviorTreeController::run()
         // ── State actions ────────────────────────────────────────
         if (current_packml_state_ == PackML::State::EXECUTE)
             Execute();
-        else if (current_packml_state_ == PackML::State::COMPLETE ||
-                 current_packml_state_ == PackML::State::HELD ||
-                 current_packml_state_ == PackML::State::SUSPENDED)
-            std::this_thread::sleep_for(std::chrono::milliseconds(100));
         else
+        {
+            timing::Away away; // waiting for a command, in real time; the calls under way go on in the line's
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
+        }
     }
     return 0;
 }
@@ -295,7 +296,7 @@ void BehaviorTreeController::Starting()
     metrics_.begin("", pid, app_params_.controller_id, options);
     task_traces_.clear();
     tracer_->setRun({pid, metrics_.runId(), task_kind, nodes_->writer, batch_id, orderSeries(batch_id)});
-    origin_ = std::chrono::system_clock::now(); // the schedule's time 0: the batch admits its first units next
+    origin_ = timing::Clock::now(); // the schedule's time 0: the batch admits its first units next
     recordSchedule();
     batch_->on_admitted = [this, pid](const bt_run::UnitRecord &unit, BT::Tree &tree)
     {
@@ -543,7 +544,7 @@ void BehaviorTreeController::Execute()
         std::cout << "State: " << PackML::stateToString(PackML::State::COMPLETE) << std::endl;
         return;
     }
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    timing::sleepFor(std::chrono::milliseconds(100));
 }
 
 void BehaviorTreeController::Completing()

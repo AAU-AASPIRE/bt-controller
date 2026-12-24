@@ -120,6 +120,22 @@ cannot pass a SubTree port (BT.CPP reads a value in braces as a blackboard key),
 as arrays (`[{outcome, update, awaits, bindings}]`, `[{name, value}]`). Every port is given, `""` where the leaf has
 nothing: under `_autoremap` BT.CPP 4.11.2 does not apply an empty model default, and an empty condition holds.
 
+## The line's time (`timing.h`, plan D80)
+
+Everything that concerns the line (deadlines, polls, pauses, the schedule's time, the journal's and the trace's times) is read from
+`timing::Clock` and `timing::Steady` and waited for with `timing::sleepFor`, never from `std::chrono`'s clocks or
+`std::this_thread`. By default they are the real clocks. `timing::install` puts another `Time` in their place, before any
+thread starts: with `SimulatedTime` a batch runs as fast as its computing allows.
+
+Simulated time stands still while a thread computes and jumps to the next waiting thread's time once none does. A thread that
+runs beside the tick loop (a call, a solve) therefore holds a `timing::Working`, made by the thread that starts it. A reschedule
+is taken once the solver's own time has passed on the line's clock too, so that solving is not free in simulated time.
+What concerns the computer stays on real time: HTTP timeouts, the trace sink's flushing, waiting for a command. BT.CPP's own
+`Sleep`, `Delay` and `Timeout` do too: no tree compiled here has them, and one read from an AAS should not.
+
+No setting installs simulated time yet: it needs a simulated line behind `exec::Invoker` and `state::StateStore`, which is
+D80's next step. The tests use it (`tests/test_timing.cpp`).
+
 ## The journal (`exec/journal`, plan 4.9)
 
 In the state store's graph `https://smartproductionlab.aau.dk/state/journal` (terms
@@ -190,6 +206,7 @@ or fails a node: what cannot be written is a gap in history.
 | --- | --- |
 | `include/controller_config.h` | Parameters: `config/controller_config.yaml` (`${VAR:-default}` expanded), then the environment (`BT_METRICS_DIR`, `BT_REST_API_PORT`, `STATE_STORE_URL`, `TRACE_INFLUX_*`, `BT_TASK_KIND`); `-g` writes the node models and exits |
 | `backends/aas/aas_client` | AAS API: the process AAS's behaviour tree, a submodel element by path |
+| `timing` | The line's time (above): the real clocks, or simulated time |
 | `state/state_store` | The state store: SPARQL 1.1 Protocol (ASK, SELECT, UPDATE) against Oxigraph; `bindQuery` binds a compiled query's `$variables` |
 | `exec/journal` | The journal of units and calls (above) |
 | `trace/trace` | The trace (above): line protocol, the InfluxDB sink, a task's spans, a false check's evidence |

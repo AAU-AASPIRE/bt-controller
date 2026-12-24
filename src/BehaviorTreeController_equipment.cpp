@@ -13,6 +13,7 @@
 #include "exec/line_reader.h"
 #include "exec/scheduling.h"
 #include "backends/aas/aas_client.h"
+#include "timing.h"
 #include "utils.h"
 
 #include <iostream>
@@ -216,7 +217,7 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
                 std::cerr << "  " << instance.id << " available after " << instance.available / 1000.0 << " s" << std::endl;
         problem.time_limit = app_params_.schedule_time_limit;
         auto found = schedule::solve(problem);
-        pending_solve_ = PendingSolve{problem, found, std::chrono::system_clock::now()};
+        pending_solve_ = PendingSolve{problem, found, timing::Clock::now()};
         std::cerr << pid << ": schedule " << found.status << " in " << found.solve_time << " s";
         if (found.makespan)
             std::cerr << ", makespan " << *found.makespan / 1000.0 << " s";

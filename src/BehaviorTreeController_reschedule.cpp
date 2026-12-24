@@ -7,6 +7,7 @@
 
 #include "exec/compile.h"
 #include "exec/scheduling.h"
+#include "timing.h"
 
 #include <algorithm>
 #include <iostream>
@@ -14,6 +15,11 @@
 
 namespace
 {
+    timing::Clock::duration timeOf(double seconds)
+    {
+        return std::chrono::duration_cast<timing::Clock::duration>(std::chrono::duration<double>(seconds));
+    }
+
     schedule::Time since(std::chrono::system_clock::time_point origin, std::chrono::system_clock::time_point t)
     {
         return std::chrono::duration_cast<std::chrono::milliseconds>(t - origin).count();
@@ -107,18 +113,24 @@ void BehaviorTreeController::takeSoonest(const std::string &task)
     }
 }
 
+bool BehaviorTreeController::Resolve::ready() const
+{
+    return answer.wait_for(std::chrono::seconds(0)) == std::future_status::ready &&
+           timing::Steady::now() >= asked + timeOf(*took);
+}
+
 void BehaviorTreeController::reschedule()
 {
     if (!batch_ || !schedule_ || !compiled_process_ || app_params_.reschedule_time_limit <= 0)
         return;
     if (resolving_)
     {
-        if (resolving_->answer.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+        if (resolving_->ready())
             applyResolve();
         return;
     }
     const auto process = compiled_process_;
-    const auto now = since(origin_, std::chrono::system_clock::now());
+    const auto now = since(origin_, timing::Clock::now());
     const auto running = runningUnits(false);
     if (agenda_.open())
     {
@@ -183,9 +195,13 @@ void BehaviorTreeController::reschedule()
                 unit.release = now + static_cast<schedule::Time>(app_params_.reschedule_time_limit * 1000.0);
         problem.workers = static_cast<int>(std::max(1u, std::thread::hardware_concurrency() / 2)); // the trees go on
         batch_->turns().mark();
-        auto answer = std::async(std::launch::async, [process, problem, pending, kept, in]
-                                 {
-            Resolve::Answer found{schedule::solve(problem), {}, std::chrono::system_clock::now()};
+        const auto took = std::make_shared<double>(0.0);
+        std::packaged_task<Resolve::Answer()> solve([process, problem, pending, kept, in, took, asked = timing::Clock::now()]
+                                                    {
+            const auto began = std::chrono::steady_clock::now(); // the computer's own time, all of it
+            Resolve::Answer found{schedule::solve(problem), {}, {}};
+            *took = std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count();
+            found.solved = std::max(timing::Clock::now(), asked + timeOf(*took));
             std::map<std::map<std::string, std::string>, std::string> compiled;
             if (found.schedule.solved())
                 for (const auto &task : pending)
@@ -200,7 +216,13 @@ void BehaviorTreeController::reschedule()
                     found.trees[task] = it->second;
                 }
             return found; });
-        resolving_.emplace(Resolve{trigger, std::move(problem), pending, kept, std::move(answer)});
+        auto answer = solve.get_future();
+        const auto asked = timing::Steady::now();
+        auto solving = std::async(std::launch::async, [solve = std::move(solve), working = timing::Working()]() mutable
+                                  {
+            solve();
+            working.done(); }); // the answer is there before time goes on
+        resolving_.emplace(Resolve{trigger, std::move(problem), pending, kept, std::move(answer), took, asked, std::move(solving)});
     }
     catch (const std::exception &e)
     {
@@ -211,7 +233,7 @@ void BehaviorTreeController::reschedule()
 
 void BehaviorTreeController::answered(exec::scheduling::Agenda::Answer answer, const std::string &trigger)
 {
-    if (!agenda_.answered(answer, trigger, batch_->running() > 0, since(origin_, std::chrono::system_clock::now())))
+    if (!agenda_.answered(answer, trigger, batch_->running() > 0, since(origin_, timing::Clock::now())))
         return;
     std::cerr << "No schedule for the units to come and none running: " << batch_->pending().size() << " unit(s) not made" << std::endl;
     batch_->close();

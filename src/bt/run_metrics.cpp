@@ -1,5 +1,6 @@
 #include "bt/run_metrics.h"
 
+#include "timing.h"
 #include "utils.h"
 
 namespace bt_run
@@ -42,7 +43,7 @@ namespace bt_run
         process_aas_id_ = process_aas_id;
         controller_id_ = controller_id;
         options_ = options;
-        started_ = std::chrono::steady_clock::now();
+        started_ = timing::Steady::now();
         observers_.clear();
         units_ = nlohmann::json::array();
         by_node_.clear();
@@ -110,7 +111,7 @@ namespace bt_run
                 {"process_aas_id", process_aas_id_},
                 {"completed_at", bt_utils::getCurrentTimestampISO()},
                 {"final_status", BT::toStr(final_status)},
-                {"time_to_completion_s", seconds(std::chrono::steady_clock::now() - started_)},
+                {"time_to_completion_s", seconds(timing::Steady::now() - started_)},
                 {"quantity", options_.quantity},
                 {"instances", options_.instances},
                 {"units_ended", units_.size()},
