@@ -50,7 +50,7 @@ namespace bt_run
     {
         std::vector<std::string> found;
         for (const auto &instance : slots_)
-            if (instance && !instance->release)
+            if (instance && !instance->failed)
                 found.push_back(units_[instance->unit].task);
         return found;
     }
@@ -135,7 +135,6 @@ namespace bt_run
     {
         auto &instance = *slots_[slot];
         auto &record = units_[instance.unit];
-        turns_->drop(record.task); // the units behind it need not wait for its release
         if (!make_release)
             return false;
         try
@@ -148,6 +147,15 @@ namespace bt_run
             instance.release.reset();
         }
         return instance.release.has_value();
+    }
+
+    void Batch::release(std::size_t slot)
+    {
+        if (may_release && !may_release(units_[slots_[slot]->unit]))
+            return; // asked again on the next tick
+        if (!startRelease(slot))
+            end(slot, BT::NodeStatus::FAILURE);
+        // else its release runs from the next tick, in its slot
     }
 
     BT::NodeStatus Batch::tick()
@@ -175,14 +183,23 @@ namespace bt_run
                 }
                 continue;
             }
-            const auto status = tickTree(instance.tree, record);
-            if (status == BT::NodeStatus::FAILURE && startRelease(slot))
-                continue; // its release runs from the next tick, in its slot
-            if (BT::isStatusCompleted(status))
+            if (instance.failed)
             {
-                end(slot, status);
-                // the slot is free: the next unit starts on the next tick, after the tree it replaces is gone
+                release(slot);
+                continue;
             }
+            const auto status = tickTree(instance.tree, record);
+            if (status == BT::NodeStatus::FAILURE)
+            {
+                instance.failed = true;
+                turns_->drop(record.task); // the units behind it need not wait for its release
+                if (on_failed)
+                    on_failed(record);
+                release(slot);
+            }
+            else if (status == BT::NodeStatus::SUCCESS)
+                end(slot, status);
+            // a slot that is free: the next unit starts on the next tick, after the tree it replaces is gone
         }
         if (!done())
             return BT::NodeStatus::RUNNING;

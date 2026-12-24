@@ -312,6 +312,40 @@ TEST_F(Fixture, AFailedUnitsReleaseRunsInItsSlotBeforeItEndsAndItsTurnsPassAtOnc
     EXPECT_EQ(line.log.size(), 6u) << "the unit's work, its release's, then the next unit's: the slot was its until released";
 }
 
+TEST_F(Fixture, AFailedUnitsReleaseWaitsUntilItMayBeginAndTheUnitKeepsItsSlot)
+{
+    // Its calls are still on their way, or one got no answer (plan 4.19 (i)): the others go on, nothing is admitted.
+    bt_run::BatchOptions options{.quantity = 3, .instances = 2};
+    options.tasks = {"urn:task:a", "urn:task:b", "urn:task:c"}; // named, as a schedule does: only these are asked about
+    Batch batch(tree(2, /*fail ordinal*/ 1), options, "urn:process");
+    bool may = false;
+    std::vector<std::string> events;
+    batch.on_admitted = [&](const bt_run::UnitRecord &unit, BT::Tree &)
+    {
+        if (unit.ordinal == 1)
+            batch.turns().set({{"urn:station", {unit.task}}});
+    };
+    batch.on_failed = [&](const bt_run::UnitRecord &unit)
+    {
+        events.push_back("failed " + std::to_string(unit.ordinal));
+        EXPECT_TRUE(batch.turns().order().at("urn:station").empty()) << "its turns pass on when it fails, not when it is released";
+    };
+    batch.may_release = [&](const bt_run::UnitRecord &unit) { EXPECT_EQ(unit.ordinal, 1u); return may; };
+    batch.may_admit = [&](const std::string &) { return batch.working().size() == batch.running(); };
+    batch.make_release = [&](const bt_run::UnitRecord &unit, BT::Blackboard::Ptr) -> std::optional<BT::Tree>
+    { events.push_back("release " + std::to_string(unit.ordinal)); return std::nullopt; };
+    batch.on_ended = [&](const bt_run::UnitRecord &unit, BT::Tree &) { events.push_back("ended " + std::to_string(unit.ordinal)); };
+    for (int i = 0; i < 20; ++i)
+        ASSERT_EQ(batch.tick(), BT::NodeStatus::RUNNING);
+    EXPECT_EQ(events, (std::vector<std::string>{"failed 1", "ended 2"})) << "said once, and not released";
+    EXPECT_EQ(batch.running(), 1u);
+    EXPECT_TRUE(batch.working().empty()) << "its tree has failed";
+    EXPECT_EQ(batch.admitted(), 2u);
+    may = true;
+    EXPECT_EQ(runToEnd(batch), BT::NodeStatus::FAILURE);
+    EXPECT_EQ(events, (std::vector<std::string>{"failed 1", "ended 2", "release 1", "ended 1", "ended 3"}));
+}
+
 TEST_F(Fixture, AFailedUnitWithNothingToReleaseEndsAtOnce)
 {
     Batch batch(tree(1, 1), {.quantity = 1, .instances = 1}, "urn:process");

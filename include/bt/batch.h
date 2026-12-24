@@ -72,6 +72,11 @@ namespace bt_run
         /// on at once. A release tree that throws or fails ends the unit as well: what it did not release stays held.
         using MakeRelease = std::function<std::optional<BT::Tree>(const UnitRecord &, BT::Blackboard::Ptr)>;
         MakeRelease make_release;
+        /// Called at once when a unit's tree has failed, before its release is asked for.
+        std::function<void(const UnitRecord &)> on_failed;
+        /// Whether a failed unit's release may begin (plan 4.19 (i): not while a call of the unit is open, on its way or
+        /// without an answer); until then the unit keeps its slot and all it holds. Without it, at once. Asked every tick.
+        std::function<bool(const UnitRecord &)> may_release;
         /// Called when a failed unit's release tree has ended, before on_ended.
         std::function<void(const UnitRecord &, BT::NodeStatus)> on_released;
 
@@ -83,7 +88,8 @@ namespace bt_run
         void replan(const std::vector<std::string> &tasks);
         /// Admit no more units: the batch ends with those it has, and did not make its quantity (FAILURE).
         void close() { closed_ = true; }
-        /// The tasks of the units not admitted yet; the units running, less those whose tree failed (being released).
+        /// The tasks of the units not admitted yet; the units running, less those whose tree failed (being released, or
+        /// waiting for it).
         std::vector<std::string> pending() const;
         std::vector<std::string> working() const;
 
@@ -113,6 +119,7 @@ namespace bt_run
             BT::Tree tree;
             BT::Blackboard::Ptr blackboard;
             std::optional<BT::Tree> release; // running once the unit's tree failed (make_release)
+            bool failed = false;             // its tree failed: it is ticked no more, its release may still wait
         };
         MakeTree make_tree_;
         BatchOptions options_;
@@ -131,5 +138,7 @@ namespace bt_run
         BT::NodeStatus tickTree(BT::Tree &tree, UnitRecord &record);
         /// Start the failed unit's release tree; false where there is none.
         bool startRelease(std::size_t slot);
+        /// The failed unit's release, once it may begin; the unit ends where it has none.
+        void release(std::size_t slot);
     };
 }
