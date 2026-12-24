@@ -1040,6 +1040,30 @@ TEST(Rescheduling, AFailedUnitsInstanceIsNotUsedAgainAndTheOthersFinish)
     EXPECT_LE(failed_at, line.admitted_at.at("urn:t:1"));
 }
 
+TEST(Rescheduling, AUnitJustAdmittedIsNextOnWhatItStartsWith)
+{
+    Line line(claimsFirst());
+    std::map<std::string, std::string> assigned;
+    for (const auto &[role, ids] : line.eligible)
+        assigned[role] = ids.front();
+    const auto committed = [&](std::vector<exec::scheduling::Ran> ran)
+    {
+        const auto problem = exec::scheduling::remaining(line.f.graph, line.f.line, line.f.reading, line.eligible,
+                                                         {{"urn:t:1", assigned, std::move(ran), {}}}, {"urn:t:2"}, line.positions, 100);
+        std::vector<std::string> found;
+        for (const auto &unit : problem.units)
+            for (const auto &path : unit.committed)
+                found.push_back(unit.task + " " + last(path));
+        std::sort(found.begin(), found.end());
+        return found;
+    };
+    using Found = std::vector<std::string>;
+    EXPECT_EQ(committed({}), (Found{"urn:t:1 Occupying_LoadingModule", "urn:t:1 Occupying_PlanarShuttle1"}))
+        << "none of its steps has begun";
+    const auto claims = exec::scheduling::openingClaims(line.f.graph);
+    EXPECT_EQ(committed({{line.steps.at(claims.front()), 0, 100, "succeeded", ""}}), (Found{"urn:t:1 Occupying_LoadingModule"}));
+}
+
 TEST(Rescheduling, AnUnassumedOutcomeAndALateStepAreAnsweredOnce)
 {
     Line line;

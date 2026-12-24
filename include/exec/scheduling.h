@@ -97,7 +97,8 @@ namespace exec::scheduling
 
     /// The problem of what is left at `now`: each running unit on its own instances, on the branch its outcomes took,
     /// with what has run of it; `pending` (not admitted) as in `problem`, on `eligible`, first in `processes`. An
-    /// Occupying that has not ended has not started: until then the unit is not on the instance.
+    /// Occupying that has not ended has not started: until then the unit is not on the instance. It is next there where its
+    /// turn has passed, and on what it starts with from its admission on, which was given for that.
     schedule::Problem remaining(const graph::Graph &graph, const reading::Environment &line, const reading::Reading &reading,
                                 const std::map<std::string, std::vector<std::string>> &eligible,
                                 const std::vector<Running> &running, const std::vector<std::string> &pending,

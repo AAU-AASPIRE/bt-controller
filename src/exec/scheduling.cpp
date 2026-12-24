@@ -569,6 +569,7 @@ namespace exec::scheduling
         }
         const auto paths = pathsByName(graph);
         const auto on = held(graph, running);
+        const auto claims = openingClaims(graph);
         for (const auto &unit : running)
         {
             std::map<std::string, std::vector<std::string>> own;
@@ -585,7 +586,7 @@ namespace exec::scheduling
                 leaf.first.clear();
             }
             for (auto &span : process.spans) // what it has not taken yet it does not hold, whatever it started with
-                for (const auto &path : openingClaims(graph))
+                for (const auto &path : claims)
                     if (graph.processes.at(path).binding->role == span.role)
                         span.first = path;
             process.name += "#" + unit.task;
@@ -599,8 +600,10 @@ namespace exec::scheduling
                 const auto it = runs.find(leaf.path);
                 if (it == runs.end() || (it->second->end ? !done(*it->second) : occupying))
                 {
-                    if (occupying && leaf.role && unit.assigned.count(*leaf.role) && it != runs.end() && !it->second->end &&
-                        unit.passing.count(unit.assigned.at(*leaf.role)))
+                    // next there: its turn has passed, or it was admitted for it and has not come to it yet
+                    const bool opening = std::find(claims.begin(), claims.end(), leaf.path) != claims.end();
+                    if (occupying && leaf.role && unit.assigned.count(*leaf.role) && (it == runs.end() ? opening : !it->second->end) &&
+                        (opening || unit.passing.count(unit.assigned.at(*leaf.role))))
                         scheduled.committed.push_back(leaf.path);
                     continue;
                 }
