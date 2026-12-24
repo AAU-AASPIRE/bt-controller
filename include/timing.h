@@ -1,6 +1,7 @@
 #pragma once
 
 #include <chrono>
+#include <condition_variable>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -24,6 +25,8 @@ namespace timing
         virtual void started() {}
         virtual void ended() {}
         virtual bool inUse() { return false; } // threads work or wait in it
+        /// The process ends: simulated time stands still from here on, and a thread that waits in it is not woken any more.
+        virtual void finish() {}
     };
 
     /// Install the process's time, before any thread that uses it starts; nullptr: the real clocks. std::logic_error where
@@ -106,15 +109,39 @@ namespace timing
         void started() override;
         void ended() override;
         bool inUse() override;
+        void finish() override;
 
-    private:
-        struct Waiter;
-        void wakeNext(); // with the mutex held
+    protected:
+        struct Waiter
+        {
+            std::condition_variable changed;
+            bool woken = false;
+        };
+
+        using Turn = std::pair<std::chrono::system_clock::time_point, std::uint64_t>; // when a thread goes on, in which order
+
+        /// How far time goes on, while no thread works: to `next`, the first waiting thread's time. Called with the mutex
+        /// held; a simulated line that answers sooner says so, and lets its threads go on (`sooner`).
+        virtual std::chrono::system_clock::time_point goOn(std::chrono::system_clock::time_point next) { return next; }
+
+        /// std::logic_error where no thread works: time would not know of the one that is about to wait.
+        void mustWork() const;
+        /// The working thread waits until `self` is made ready; with the mutex held by `lock`.
+        void wait(std::unique_lock<std::mutex> &lock, Waiter &self);
+        /// `waiter` goes on at `time`, in its turn; with the mutex held.
+        Turn ready(Waiter &waiter, std::chrono::system_clock::time_point time) { return waiting_.emplace(Turn{time, ++waits_}, &waiter).first->first; }
+        /// The one that would go on at `turn` goes on at `time` instead; with the mutex held.
+        void sooner(const Turn &turn, std::chrono::system_clock::time_point time);
 
         std::mutex mutex_;
         std::chrono::system_clock::time_point now_;
+
+    private:
+        void wakeNext(); // with the mutex held
+
         std::size_t working_ = 0;
         std::uint64_t waits_ = 0;
-        std::map<std::pair<std::chrono::system_clock::time_point, std::uint64_t>, Waiter *> waiting_;
+        bool finished_ = false;
+        std::map<Turn, Waiter *> waiting_;
     };
 }

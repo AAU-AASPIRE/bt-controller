@@ -1,7 +1,6 @@
 #include "timing.h"
 
 #include <algorithm>
-#include <condition_variable>
 #include <stdexcept>
 #include <thread>
 
@@ -46,12 +45,6 @@ namespace timing
         return installed().time;
     }
 
-    struct SimulatedTime::Waiter
-    {
-        std::condition_variable changed;
-        bool woken = false;
-    };
-
     std::chrono::system_clock::time_point SimulatedTime::now()
     {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -83,14 +76,36 @@ namespace timing
         return working_ > 0 || !waiting_.empty();
     }
 
+    void SimulatedTime::finish()
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        finished_ = true;
+    }
+
+    void SimulatedTime::sooner(const Turn &turn, std::chrono::system_clock::time_point time)
+    {
+        auto waiting = waiting_.extract(turn);
+        waiting.key() = {time, ++waits_};
+        waiting_.insert(std::move(waiting));
+    }
+
     void SimulatedTime::sleepFor(std::chrono::nanoseconds d)
     {
         std::unique_lock<std::mutex> lock(mutex_);
+        mustWork();
+        Waiter self;
+        ready(self, now_ + std::chrono::ceil<Clock::duration>(std::max(d, std::chrono::nanoseconds(0))));
+        wait(lock, self);
+    }
+
+    void SimulatedTime::mustWork() const
+    {
         if (working_ == 0)
             throw std::logic_error("a thread waits in simulated time without a timing::Working");
-        Waiter self;
-        const auto until = now_ + std::chrono::ceil<Clock::duration>(std::max(d, std::chrono::nanoseconds(0)));
-        waiting_.emplace(std::pair{until, ++waits_}, &self);
+    }
+
+    void SimulatedTime::wait(std::unique_lock<std::mutex> &lock, Waiter &self)
+    {
         --working_;
         wakeNext();
         self.changed.wait(lock, [&self] { return self.woken; });
@@ -98,13 +113,18 @@ namespace timing
 
     void SimulatedTime::wakeNext()
     {
-        if (working_ > 0 || waiting_.empty())
-            return;
-        const auto next = waiting_.begin();
-        now_ = std::max(now_, next->first.first); // the readings since may have passed it by some nanoseconds
-        next->second->woken = true;
-        ++working_; // counted before it runs, so that time stands still until it does
-        next->second->changed.notify_one();
-        waiting_.erase(next);
+        while (working_ == 0 && !waiting_.empty() && !finished_)
+        {
+            const auto next = waiting_.begin();
+            if (next->first.first > now_) // (the readings since may have passed it by some nanoseconds)
+                now_ = std::max(now_, goOn(next->first.first));
+            else
+            {
+                next->second->woken = true;
+                ++working_; // counted before it runs, so that time stands still until it does
+                next->second->changed.notify_one();
+                waiting_.erase(next);
+            }
+        }
     }
 }

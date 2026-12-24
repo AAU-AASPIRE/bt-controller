@@ -105,6 +105,7 @@ int BehaviorTreeController::run()
             std::this_thread::sleep_for(std::chrono::milliseconds(100));
         }
     }
+    timing::current()->finish(); // a call still out is not answered into a controller that is being taken down
     return 0;
 }
 
