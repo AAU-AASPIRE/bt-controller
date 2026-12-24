@@ -177,7 +177,8 @@ exec::scheduling::Positions BehaviorTreeController::positionsNow()
         for (const auto &row : state_store_->select(
                  "SELECT ?s ?p ?v WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { ?s ?p ?v "
                  "FILTER(?p IN (<https://smartproductionlab.aau.dk/semantics/AbsoluteX>, "
-                 "<https://smartproductionlab.aau.dk/semantics/AbsoluteY>)) } }"))
+                 "<https://smartproductionlab.aau.dk/semantics/AbsoluteY>, "
+                 "<https://smartproductionlab.aau.dk/semantics/AbsoluteYaw>)) } }"))
             try
             {
                 positions[row.at("s").value][row.at("p").value] = std::stod(row.at("v").value);

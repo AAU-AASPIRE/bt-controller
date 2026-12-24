@@ -319,14 +319,14 @@ TEST(Scheduling, AnAssignedInstanceThatCannotFillItsRoleIsRefused)
 
 namespace
 {
-    /// The lab's state store on 18 Dec: the places' and the shuttles' absolute X and Y (mm).
+    /// The lab's state store on 18 Dec: the places' and the shuttles' absolute X and Y (mm), none of them turned.
     exec::scheduling::Positions labPositions()
     {
         const std::string aas = "https://smartproductionlab.aau.dk/aas/";
         const auto point = [&](const std::string &station, const std::string &name)
         { return aas + station + "/submodels/Variables#Measurements.Coordinates." + name; };
         const auto at = [&](double x, double y)
-        { return std::map<std::string, double>{{LAB + "AbsoluteX", x}, {LAB + "AbsoluteY", y}}; };
+        { return std::map<std::string, double>{{LAB + "AbsoluteX", x}, {LAB + "AbsoluteY", y}, {LAB + "AbsoluteYaw", 0}}; };
         return {{point("LoadingModule", "Process"), at(120, 120)}, {point("FillingModule", "Fill"), at(60, 600)},
                 {point("StopperingModule", "Process"), at(120, 900)}, {point("CappingModule", "Process"), at(600, 900)},
                 {point("InspectionModule", "Process"), at(660, 600)}, {point("UnloadingModule", "Process"), at(600, 120)},
@@ -366,6 +366,25 @@ TEST(Scheduling, AMoveTakesItsDistanceFromWhereTheLeafBeforeLeftTheShuttle)
             EXPECT_TRUE(leaf.first.empty()) << leaf.path;
 }
 
+TEST(Scheduling, ATurnTakesItsTimeTheShorterWayRound)
+{
+    const auto &f = fixture();
+    const auto eligible = exec::compile::eligibleInstances(f.graph, f.line, f.reading);
+    auto positions = labPositions();
+    for (auto &[id, at] : positions) // each station's own heading; the shuttles stand at 0
+        for (const auto &[station, yaw] : std::map<std::string, double>{{"LoadingModule", -90}, {"FillingModule", 180}, {"StopperingModule", 90}})
+            if (id.find("/" + station + "/") != std::string::npos)
+                at[LAB + "AbsoluteYaw"] = yaw;
+    const auto problem = exec::scheduling::problem(f.graph, f.line, f.reading, eligible, {"urn:task:1"}, positions);
+    std::map<std::string, long long> moves;
+    for (const auto &leaf : problem.processes[0].leaves)
+        if (leaf.capability == LAB + "Transporting")
+            moves[f.graph.processes.at(leaf.path).binding->subjects.at(1).role] = leaf.duration;
+    const double quarter = 90.0 / 110.0 * 1000.0; // ms at 110 deg/s
+    EXPECT_NEAR(static_cast<double>(moves.at("FillingModule") - travel(60, 480)), quarter, 1.0) << "from -90 to 180: a quarter, not three";
+    EXPECT_NEAR(static_cast<double>(moves.at("StopperingModule") - travel(60, 300)), quarter, 1.0);
+}
+
 TEST(Scheduling, TheInstanceStandingNearestGoesFirst)
 {
     const auto &f = fixture();
@@ -374,7 +393,7 @@ TEST(Scheduling, TheInstanceStandingNearestGoesFirst)
     {
         const std::string id = "https://smartproductionlab.aau.dk/aas/" + near;
         auto positions = labPositions();
-        positions[id] = {{LAB + "AbsoluteX", 60}, {LAB + "AbsoluteY", 60}};
+        positions[id] = {{LAB + "AbsoluteX", 60}, {LAB + "AbsoluteY", 60}, {LAB + "AbsoluteYaw", 0}};
         auto problem = exec::scheduling::problem(f.graph, f.line, f.reading, eligible, {"urn:t:1", "urn:t:2", "urn:t:3"}, positions);
         const auto s = schedule::solve(problem);
         ASSERT_TRUE(s.solved());
@@ -1099,8 +1118,8 @@ TEST(LateChoice, OfThoseAlikeAndFreeTheOneDoneSoonestFromWhereItIsNow)
         if (instance != given)
             near = instance;
     auto positions = labPositions();
-    positions[near] = {{LAB + "AbsoluteX", 60}, {LAB + "AbsoluteY", 60}};
-    positions[given] = {{LAB + "AbsoluteX", 660}, {LAB + "AbsoluteY", 900}};
+    positions[near] = {{LAB + "AbsoluteX", 60}, {LAB + "AbsoluteY", 60}, {LAB + "AbsoluteYaw", 0}};
+    positions[given] = {{LAB + "AbsoluteX", 660}, {LAB + "AbsoluteY", 900}, {LAB + "AbsoluteYaw", 0}};
     auto present = exec::scheduling::problem(f.graph, f.line, f.reading, line.eligible, {task}, positions).processes.front();
     const auto choice = [&](const std::map<std::string, std::string> &held)
     {
@@ -1137,7 +1156,7 @@ TEST(LateChoice, ABatchRunsThroughWhereTheFreeOnesAreMovedAboutBeforeEveryStart)
                 free.push_back(instance);
         ++turn;
         for (std::size_t i = 0; i < free.size(); ++i) // the front passes on
-            l.positions[free[(i + turn) % free.size()]] = {{LAB + "AbsoluteX", 60.0 + 120.0 * static_cast<double>(i)}, {LAB + "AbsoluteY", 60}};
+            l.positions[free[(i + turn) % free.size()]] = {{LAB + "AbsoluteX", 60.0 + 120.0 * static_cast<double>(i)}, {LAB + "AbsoluteY", 60}, {LAB + "AbsoluteYaw", 0}};
     };
     std::vector<std::string> tasks;
     for (int i = 1; i <= 12; ++i)
