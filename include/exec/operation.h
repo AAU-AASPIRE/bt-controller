@@ -1,8 +1,11 @@
 #pragma once
 
+#include "http.h"
+
 #include <nlohmann/json.hpp>
 
 #include <chrono>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <stdexcept>
@@ -73,15 +76,19 @@ namespace exec
     class AasInvoker : public Invoker
     {
     public:
-        /// `call_timeout`: how long a call may take; the DMP holds a delegated one up to 15 min.
+        /// Sends an invocation and waits for its answer: over HTTP, or to a simulated line (backends/simulated_line.h).
+        using Post = std::function<http::Response(const std::string &url, const std::string &body, std::chrono::milliseconds timeout)>;
+
+        /// `call_timeout`: how long a call may take; the DMP holds a delegated one up to 15 min. `post`: empty, http::post.
         explicit AasInvoker(std::string aas_server_url,
-                            std::chrono::seconds call_timeout = std::chrono::seconds(16 * 60));
+                            std::chrono::seconds call_timeout = std::chrono::seconds(16 * 60), Post post = {});
 
         nlohmann::json invoke(const OperationRef &operation, const nlohmann::json &inputs) override;
 
     private:
         std::string base_url_;
         std::chrono::seconds call_timeout_;
+        Post post_;
         std::mutex mutex_;
         std::map<std::string, nlohmann::json> declarations_;
 

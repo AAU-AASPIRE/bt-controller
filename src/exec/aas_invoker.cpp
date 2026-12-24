@@ -198,9 +198,12 @@ namespace exec
         return out;
     }
 
-    AasInvoker::AasInvoker(std::string aas_server_url, std::chrono::seconds call_timeout)
-        : base_url_(std::move(aas_server_url)), call_timeout_(call_timeout)
+    AasInvoker::AasInvoker(std::string aas_server_url, std::chrono::seconds call_timeout, Post post)
+        : base_url_(std::move(aas_server_url)), call_timeout_(call_timeout), post_(std::move(post))
     {
+        if (!post_)
+            post_ = [](const std::string &url, const std::string &body, std::chrono::milliseconds timeout)
+            { return http::post(url, body, timeout); };
         while (!base_url_.empty() && base_url_.back() == '/')
             base_url_.pop_back();
     }
@@ -234,7 +237,7 @@ namespace exec
     {
         const auto request = buildInvocation(declaration(operation), inputs, call_timeout_);
         const std::string url = elementUrl(operation) + "/invoke";
-        const auto response = http::post(url, request.dump(), call_timeout_ + std::chrono::seconds(30));
+        const auto response = post_(url, request.dump(), call_timeout_ + std::chrono::seconds(30));
         if (!response.error.empty())
         {
             const std::string why = "POST " + url + ": " + response.error;

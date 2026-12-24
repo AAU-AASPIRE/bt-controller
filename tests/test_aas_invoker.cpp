@@ -186,6 +186,40 @@ TEST(AasInvoker, ACallThatWasSentAndNotAnsweredIsToldFromOneThatWasNot)
     EXPECT_EQ(thrown(invoker, operation), "refused");
 }
 
+TEST(AasInvoker, SendsAnInvocationTheWayItIsGiven)
+{
+    const std::string submodel = "urn:skills";
+    const std::string path = "/submodels/" + bt_utils::base64urlEncode(submodel) + "/submodel-elements/Filling.Start.Start";
+    httplib::Server server;
+    server.Get(path, [&](const httplib::Request &, httplib::Response &res)
+               { res.set_content(DISPENSING.dump(), "application/json"); });
+    const int port = server.bind_to_any_port("127.0.0.1");
+    std::thread serving([&] { server.listen_after_bind(); });
+    server.wait_until_ready();
+    const std::string url = "http://127.0.0.1:" + std::to_string(port);
+    std::string to;
+    json sent;
+    http::Response answer;
+    answer.status = 200;
+    answer.body = R"({"success":true,"outputArguments":[{"value":{"idShort":"Weight","valueType":"xs:double","value":"2.01"}}]})";
+    exec::AasInvoker invoker(url, std::chrono::seconds(5),
+                             [&](const std::string &url, const std::string &body, std::chrono::milliseconds timeout)
+                             {
+                                 EXPECT_EQ(timeout, std::chrono::seconds(35));
+                                 to = url;
+                                 sent = json::parse(body);
+                                 return answer;
+                             });
+    const exec::OperationRef operation{submodel, "Filling/Start/Start"};
+    EXPECT_EQ(invoker.invoke(operation, {{"Volume", 2.0}}), (json{{"Weight", 2.01}}));
+    EXPECT_EQ(to, url + path + "/invoke");
+    EXPECT_EQ(sent["inputArguments"][0]["value"]["value"], "2.0");
+    answer.error = "no answer in time";
+    EXPECT_EQ(thrown(invoker, operation), "no answer");
+    server.stop();
+    serving.join();
+}
+
 TEST(AasInvoker, ARequestThatTimedOutWasSent)
 {
     httplib::Server server;
