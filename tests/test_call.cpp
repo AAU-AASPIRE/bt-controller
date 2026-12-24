@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 
 #include "call_helpers.h"
+#include "exec/capability.h"
 
 using namespace call_helpers;
 using exec::CallModel;
@@ -115,7 +116,7 @@ namespace
                                     if (e["idShort"] == "SkillInvocation")
                                     {
                                         CallModel model;
-                                        model.call = e;
+                                        model.call = exec::bySubjectIndex(capability, e);
                                         return model;
                                     }
         throw std::runtime_error("no SkillInvocation of " + capability_name);
@@ -130,29 +131,26 @@ TEST(Call, TheModulesOccupyingSendsNothingAndSucceedsWhenTheOperationCompleted)
     EXPECT_FALSE(exec::callOutcome(*occupy, json::object(), fillingSubjects())) << "no OneOf, no outcome";
 }
 
-TEST(Call, APackMlCommandCarriesTheUnitsUuidAndSucceedsWhereStateIsSuccess)
+TEST(Call, APackMlCommandCarriesTheTaskAndSucceedsWhereStateIsSuccess)
 {
     const auto occupy = shuttleCall("ModuleControl", "Occupying");
-    const json subjects = json::array({subjectState("shuttle"), subjectState("place"), subjectState("type"), subjectState(UNIT)});
-    EXPECT_EQ(exec::callInputs(occupy, subjects), (json{{"Uuid", UNIT_UUID}}));
-    EXPECT_TRUE(reply(occupy, {{"State", "SUCCESS"}, {"Uuid", UNIT_UUID}}).ok);
+    const json subjects = json::array({subjectState("shuttle"), subjectState("urn:t:1")});
+    EXPECT_EQ(exec::callInputs(occupy, subjects), (json{{"Uuid", "urn:t:1"}})) << "the task's IRI (D50), whatever it is";
+    EXPECT_TRUE(reply(occupy, {{"State", "SUCCESS"}, {"Uuid", "urn:t:1"}}).ok);
     const auto aborted = reply(occupy, {{"State", "ABORTED"}});
     EXPECT_FALSE(aborted.ok);
     EXPECT_FALSE(aborted.error);
     EXPECT_FALSE(reply(occupy, json::object()).ok) << "an answer without State is no success";
     EXPECT_FALSE(exec::callOutcome(occupy, {{"State", "SUCCESS"}}, subjects)) << "no OneOf, no outcome";
-
-    const json other = json::array({subjectState("shuttle"), subjectState("place"), subjectState("type"), subjectState("urn:x:1")});
-    EXPECT_THROW(exec::callInputs(occupy, other), std::runtime_error) << "not a unit IRI";
 }
 
-TEST(Call, AMoveGoesToThePlacesPoseForTheUnitTheShuttleServes)
+TEST(Call, AMoveGoesToThePlacesPoseForTheTaskTheShuttleServes)
 {
     const auto move = shuttleCall("AuxiliaryCapabilities", "MoveToPosition");
-    json subjects = json::array({subjectState("shuttle", {{SEMANTICS + "OccupiedBy", UNIT}}),
-                                 subjectState("place", {{SEMANTICS + "AbsoluteX", 240.0}, {SEMANTICS + "AbsoluteY", 660.0}})});
+    json subjects = json::array({subjectState("shuttle", {{SEMANTICS + "OccupiedBy", "urn:t:1"}}),
+                                 subjectState("place", {{SEMANTICS + "AbsoluteX", 240.0}, {SEMANTICS + "AbsoluteY", 660.0}, {SEMANTICS + "AbsoluteYaw", 180.0}})});
     EXPECT_EQ(exec::callInputs(move, subjects),
-              (json{{"Uuid", UNIT_UUID}, {"ProductID", UNIT}, {"X", 240.0}, {"Y", 660.0}, {"Theta", 0.0}}));
+              (json{{"Uuid", "urn:t:1"}, {"ProductID", "urn:t:1"}, {"X", 240.0}, {"Y", 660.0}, {"Theta", 180.0}}));
     EXPECT_TRUE(reply(move, {{"State", "SUCCESS"}}).ok);
     EXPECT_FALSE(reply(move, {{"State", "FAILURE"}}).ok);
 
@@ -160,7 +158,7 @@ TEST(Call, AMoveGoesToThePlacesPoseForTheUnitTheShuttleServes)
     try
     {
         exec::callInputs(move, subjects);
-        FAIL() << "a shuttle that serves no unit is sent nowhere";
+        FAIL() << "a shuttle that serves no task is sent nowhere";
     }
     catch (const exec::UnknownOperand &e)
     {
