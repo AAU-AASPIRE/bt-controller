@@ -1,5 +1,5 @@
 // The line's time (plan D80): the real clocks by default, and simulated time, in which the controller's own code runs
-// faster than real time: a batch at a station, an effect that never shows.
+// faster than real time: a batch at a station, a claim's pauses, an effect that never shows.
 
 #include <gtest/gtest.h>
 
@@ -255,7 +255,7 @@ TEST_F(Simulated, ABatchTakesTheLinesTimeNotTheComputers)
     std::cout << "the line: " << passed() << " s, computed in " << reallyPassed() << " s" << std::endl;
 }
 
-TEST_F(Simulated, TimeoutsAreTheLines)
+TEST_F(Simulated, PausesAndTimeoutsAreTheLines)
 {
     Store store;
     store.holds = false;
@@ -265,8 +265,12 @@ TEST_F(Simulated, TimeoutsAreTheLines)
     bt_nodes::registerNodes(factory, context);
     timing::Working working;
 
+    auto pause = factory.createTreeFromText(treeOf(R"(<Pause msec="5000"/>)"));
+    EXPECT_EQ(run(pause), BT::NodeStatus::SUCCESS);
+    EXPECT_NEAR(passed(), 5.0, READINGS);
+
     auto await = factory.createTreeFromText(treeOf(R"(<AwaitQuery query="ASK { ?s ?p ?o }" timeout_ms="30000"/>)"));
     EXPECT_EQ(run(await), BT::NodeStatus::FAILURE);
-    EXPECT_NEAR(passed(), 30.0, READINGS);
+    EXPECT_NEAR(passed(), 35.0, READINGS);
     EXPECT_LT(reallyPassed(), 5.0);
 }

@@ -57,7 +57,7 @@ namespace bt_nodes
     /// same, the call made once the resource is free of other tasks and again while it refuses; `occupies`).
     std::string leafTemplates(const std::string &state_graph);
 
-    /// Register MintUnit, Predicate, Bind, Update, AwaitQuery, Skill and Step with the factory, and the leaf templates.
+    /// Register MintUnit, Predicate, Bind, Update, AwaitQuery, Pause, Skill and Step with the factory, and the leaf templates.
     void registerNodes(BT::BehaviorTreeFactory &factory, NodeContext &context);
 
     /// <MintUnit unit="{unit}"/>: a new unit IRI, urn:uuid:<uuid> (D35).
@@ -67,6 +67,21 @@ namespace bt_nodes
         MintUnit(const std::string &name, const BT::NodeConfig &config);
         static BT::PortsList providedPorts();
         BT::NodeStatus tick() override;
+    };
+
+    /// <Pause msec="1000"/>: RUNNING for so long on the line's clock (D80), then SUCCESS. Instead of BT.CPP's Sleep,
+    /// whose timer runs on real time.
+    class Pause : public BT::StatefulActionNode
+    {
+    public:
+        Pause(const std::string &name, const BT::NodeConfig &config);
+        static BT::PortsList providedPorts();
+        BT::NodeStatus onStart() override;
+        BT::NodeStatus onRunning() override;
+        void onHalted() override {}
+
+    private:
+        std::chrono::steady_clock::time_point until_;
     };
 
     /// <Predicate query="ASK ..." bindings="..." check="Pre"/>: SUCCESS when the ASK holds; FAILURE when it does not, or the

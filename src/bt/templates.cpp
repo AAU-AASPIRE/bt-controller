@@ -74,7 +74,7 @@ namespace bt_nodes
                   <Script name="Claim gives up" code="_claim_failed:=true"/>
                 </Sequence>
                 <Sequence name="Claim refused">
-                  <Sleep name="Claim pauses" msec="{retry_ms}"/>
+                  <Pause name="Claim pauses" msec="{retry_ms}"/>
                   <AlwaysFailure name="Claim again"/>
                 </Sequence>
               </Fallback>

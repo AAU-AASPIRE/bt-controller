@@ -125,6 +125,7 @@
             <xs:element name="MintUnit" type="MintUnitType"/>
             <xs:element name="Parallel" type="ParallelType"/>
             <xs:element name="ParallelAll" type="ParallelAllType"/>
+            <xs:element name="Pause" type="PauseType"/>
             <xs:element name="Precondition" type="PreconditionType"/>
             <xs:element name="Predicate" type="PredicateType"/>
             <xs:element name="ReactiveFallback" type="ReactiveFallbackType"/>
@@ -287,6 +288,10 @@
         <xs:group ref="oneNodeGroup" minOccurs="0" maxOccurs="unbounded"/>
         <xs:attributeGroup ref="commonAttributeGroup"/>
         <xs:attribute name="max_failures" type="integerOrBlackboardType" default="1"/>
+    </xs:complexType>
+    <xs:complexType name="PauseType">
+        <xs:attributeGroup ref="commonAttributeGroup"/>
+        <xs:attribute name="msec" type="integerOrBlackboardType" use="required"/>
     </xs:complexType>
     <xs:complexType name="PreconditionType">
         <xs:group ref="oneNodeGroup" minOccurs="1" maxOccurs="1"/>

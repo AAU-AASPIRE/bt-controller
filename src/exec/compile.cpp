@@ -1194,7 +1194,7 @@ namespace exec::compile
             attrib["outcome"] = "{release_outcome_" + two(i) + "}";
             attrib["error"] = "{release_error_" + two(i) + "}";
             const auto pause = element("Sequence", {{"name", "Pause before trying again"}}, "            ",
-                                       element("Sleep", {{"msec", std::to_string(pause_ms)}}, "              ") +
+                                       element("Pause", {{"msec", std::to_string(pause_ms)}}, "              ") +
                                            element("AlwaysFailure", {}, "              "));
             const auto attempt = element("Fallback", {{"name", "Release attempt"}}, "          ",
                                          element("SubTree", attrib, "            ") + pause);

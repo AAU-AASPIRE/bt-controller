@@ -73,6 +73,7 @@ anything else an IRI.
 | `Bind query bindings` | The first row of a SELECT onto the blackboard, by column; FAILURE without a row |
 | `Update update bindings` | One update: an effect phase, a unit's admission; it also binds `$writer` and `$time` for the provenance record |
 | `AwaitQuery query bindings timeout_ms poll_ms phase check` | RUNNING until the ASK holds (SUCCESS) or the timeout (FAILURE): an effect on an observed or derived variable (D36), or a condition waited for (`phase="cond-wait" check="Pre"`: an Occupying waiting for its resource) |
+| `Pause msec` | RUNNING for so long on the line's clock, then SUCCESS; instead of BT.CPP's `Sleep`, whose timer runs on real time |
 | `Step node capability resource role` | A decorator: the leaf of the process graph its child runs, one span of the unit's trace (below) |
 | `Skill capability subjects call outcome error` | Runs the capability: its subjects bound, its state read, the SkillInvocation's inputs evaluated, the Operation invoked, the answer read by the SkillInvocation, on a thread of its own; the outcome on `outcome`, a skill's error on `error`; with `results="<prefix>"` each output of the answer on `<prefix><idShort>` and the call's IRI on `<prefix>invocation` |
 

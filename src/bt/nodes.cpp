@@ -460,6 +460,26 @@ namespace bt_nodes
         return BT::NodeStatus::RUNNING;
     }
 
+    // ── Pause ────────────────────────────────────────────────────────
+
+    Pause::Pause(const std::string &name, const BT::NodeConfig &config) : BT::StatefulActionNode(name, config) {}
+
+    BT::PortsList Pause::providedPorts() { return {BT::InputPort<unsigned>("msec", "how long")}; }
+
+    BT::NodeStatus Pause::onStart()
+    {
+        const auto msec = getInput<unsigned>("msec");
+        if (!msec)
+            throw BT::RuntimeError(name() + ": no msec: " + msec.error());
+        until_ = timing::Steady::now() + std::chrono::milliseconds(msec.value());
+        return onRunning();
+    }
+
+    BT::NodeStatus Pause::onRunning()
+    {
+        return timing::Steady::now() >= until_ ? BT::NodeStatus::SUCCESS : BT::NodeStatus::RUNNING;
+    }
+
     // ── Skill ────────────────────────────────────────────────────────
 
     Skill::Skill(const std::string &name, const BT::NodeConfig &config, NodeContext &context)
@@ -965,6 +985,7 @@ namespace bt_nodes
         factory.registerNodeType<WaitTurn>("WaitTurn");
         factory.registerNodeType<After>("After");
         factory.registerNodeType<MintUnit>("MintUnit");
+        factory.registerNodeType<Pause>("Pause");
         factory.registerNodeType<Predicate>("Predicate", std::ref(context));
         factory.registerNodeType<Bind>("Bind", std::ref(context));
         factory.registerNodeType<Update>("Update", std::ref(context));
