@@ -1,2 +1,4 @@
 # The scripts run in Linux containers, also from a checkout on Windows.
 *.sh text eol=lf
+# The tests compare these with what the controller writes.
+schema/* text eol=lf
