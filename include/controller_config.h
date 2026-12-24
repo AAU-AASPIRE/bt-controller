@@ -25,6 +25,8 @@ struct BtControllerParameters
 
     std::string state_store_url = "http://state-store:7878"; // STATE_STORE_URL: the state store (Oxigraph)
 
+    std::string simulated_line; // SIMULATED_LINE, host:port: calls go to a simulated line, in its time (D80); empty: the real one
+
     // The execution trace (plan D48, 4.15): written to InfluxDB when TRACE_INFLUX_URL is set
     std::string trace_influx_url;               // TRACE_INFLUX_URL, e.g. http://influxdb:8086; empty: no trace
     std::string trace_influx_org = "ap2030";    // TRACE_INFLUX_ORG

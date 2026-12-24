@@ -11,12 +11,14 @@
 #include <behaviortree_cpp/xml_parsing.h>
 
 #include "backends/controller_rest_api.h"
+#include "backends/simulated_line.h"
 #include "backends/aas/aas_client.h"
 #include "bt/nodes.h"
 #include "exec/capability.h"
 #include "exec/journal.h"
 #include "exec/operation.h"
 #include "state/state_store.h"
+#include "timing.h"
 #include "trace/trace.h"
 #include "utils.h"
 
@@ -46,7 +48,16 @@ BehaviorTreeController::BehaviorTreeController(int argc, char *argv[])
 
     aas_client_ = std::make_unique<AASClient>(app_params_.aasServerUrl, app_params_.aasRegistryUrl);
     state_store_ = std::make_unique<state::SparqlStore>(state::SparqlStore::oxigraph(app_params_.state_store_url));
-    invoker_ = std::make_unique<exec::AasInvoker>(app_params_.aasServerUrl);
+    exec::AasInvoker::Post post;
+    if (!app_params_.simulated_line.empty())
+    {
+        auto line = std::make_shared<SimulatedLine>(SimulatedLine::tcp(app_params_.simulated_line));
+        timing::install(line);
+        post = [line](const std::string &url, const std::string &body, std::chrono::milliseconds timeout)
+        { return line->post(url, body, timeout); };
+        std::cout << "Calls go to the simulated line at " << app_params_.simulated_line << ", in its time" << std::endl;
+    }
+    invoker_ = std::make_unique<exec::AasInvoker>(app_params_.aasServerUrl, std::chrono::seconds(16 * 60), std::move(post));
     capabilities_ = std::make_unique<exec::AasCapabilityResolver>(app_params_.aasServerUrl);
     nodes_ = std::make_unique<bt_nodes::NodeContext>();
     nodes_->capabilities = capabilities_.get();

@@ -87,6 +87,7 @@ BtControllerParameters loadControllerParameters(int argc, char *argv[])
     params.metrics_dir = envOrDefault("BT_METRICS_DIR", params.metrics_dir);
     params.rest_api_port = std::stoi(envOrDefault("BT_REST_API_PORT", std::to_string(params.rest_api_port)));
     params.state_store_url = envOrDefault("STATE_STORE_URL", params.state_store_url);
+    params.simulated_line = envOrDefault("SIMULATED_LINE", params.simulated_line);
     params.instances = std::stoul(envOrDefault("BT_INSTANCES", std::to_string(params.instances)));
     params.schedule_time_limit = std::stod(envOrDefault("BT_SCHEDULE_TIME_LIMIT", std::to_string(params.schedule_time_limit)));
     params.reschedule_time_limit = std::stod(envOrDefault("BT_RESCHEDULE_TIME_LIMIT", std::to_string(params.reschedule_time_limit)));

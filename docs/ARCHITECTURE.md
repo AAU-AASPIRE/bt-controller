@@ -134,8 +134,17 @@ is taken once the solver's own time has passed on the line's clock too, so that 
 What concerns the computer stays on real time: HTTP timeouts, the trace sink's flushing, waiting for a command. BT.CPP's own
 `Sleep`, `Delay` and `Timeout` do too: no tree compiled here has them, and one read from an AAS should not.
 
-No setting installs simulated time yet: it needs a simulated line behind `exec::Invoker` and `state::StateStore`, which is
-D80's next step. The tests use it (`tests/test_timing.cpp`).
+`SIMULATED_LINE=host:port` connects the controller to a simulated line (`backends/simulated_line`): it keeps the time and answers the
+calls, in place of the AAS server's /invoke. Everything else is as at the real line: the AASs are read, the calls built and their
+answers read by `AasInvoker`, the state read from and written to the state store, whose observed values the simulation keeps. A JSON
+text a line each way, over TCP, exchanged only when no thread of the controller works:
+
+    -> {"hello": true}                                              <- {"now": ns}
+    -> {"now": ns, "until": ns, "calls": [{"id", "url", "body"}]}   <- {"now": ns, "answers": [{"id", "status", "body"}]}
+
+The line goes on until `until`, the next time the controller acts by itself or gives a call up, or until it answers a call,
+whichever comes first. The controller's clock is held meanwhile: the line must not wait for a request to the controller that reads
+it (`/operations/Confirm`). A controller that finds the line gone, or not where it was asked to go, ends. Never set it at a real line.
 
 ## The journal (`exec/journal`, plan 4.9)
 
@@ -205,9 +214,10 @@ or fails a node: what cannot be written is a gap in history.
 
 | Where | What |
 | --- | --- |
-| `include/controller_config.h` | Parameters: `config/controller_config.yaml` (`${VAR:-default}` expanded), then the environment (`BT_METRICS_DIR`, `BT_REST_API_PORT`, `STATE_STORE_URL`, `TRACE_INFLUX_*`, `BT_TASK_KIND`); `-g` writes the node models and exits |
+| `include/controller_config.h` | Parameters: `config/controller_config.yaml` (`${VAR:-default}` expanded), then the environment (`BT_METRICS_DIR`, `BT_REST_API_PORT`, `STATE_STORE_URL`, `TRACE_INFLUX_*`, `BT_TASK_KIND`, `SIMULATED_LINE`); `-g` writes the node models and exits |
 | `backends/aas/aas_client` | AAS API: the process AAS's behaviour tree, a submodel element by path |
 | `timing` | The line's time (above): the real clocks, or simulated time |
+| `backends/simulated_line` | A simulated line that keeps the time and answers the calls (above) |
 | `state/state_store` | The state store: SPARQL 1.1 Protocol (ASK, SELECT, UPDATE) against Oxigraph; `bindQuery` binds a compiled query's `$variables` |
 | `exec/journal` | The journal of units and calls (above) |
 | `trace/trace` | The trace (above): line protocol, the InfluxDB sink, a task's spans, a false check's evidence |
