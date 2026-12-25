@@ -259,7 +259,8 @@ void BehaviorTreeController::Starting()
         given_unit = requested_unit_;
     }
     stop_command_ = reset_command_ = abort_command_ = false;
-    complete_command_ = false;
+    // one sent while nothing ran was for the batch before, not for this one
+    hold_command_ = unhold_command_ = suspend_command_ = unsuspend_command_ = complete_command_ = false;
     if (pid.empty() || options.quantity == 0 || !setupEquipmentAndNodes(pid) ||
         !createBehaviorTree(pid, batch_id))
     {
