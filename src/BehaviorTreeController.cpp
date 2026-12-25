@@ -39,6 +39,7 @@ BehaviorTreeController::BehaviorTreeController(int argc, char *argv[])
       unhold_command_{false},
       suspend_command_{false},
       unsuspend_command_{false},
+      complete_command_{false},
       nodes_registered_{false},
       current_packml_state_{PackML::State::STOPPED},
       current_bt_tick_status_{BT::NodeStatus::IDLE}

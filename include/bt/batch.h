@@ -88,6 +88,9 @@ namespace bt_run
         void replan(const std::vector<std::string> &tasks);
         /// Admit no more units: the batch ends with those it has, and did not make its quantity (FAILURE).
         void close() { closed_ = true; }
+        bool closed() const { return closed_; }
+        /// Finish early (Complete): close the batch, the turns of the units not admitted given up first.
+        void complete();
         /// The tasks of the units not admitted yet; the units running, less those whose tree failed (being released, or
         /// waiting for it).
         std::vector<std::string> pending() const;

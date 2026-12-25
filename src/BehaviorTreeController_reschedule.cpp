@@ -266,8 +266,9 @@ void BehaviorTreeController::applyResolve()
         if (found.makespan)
             std::cerr << (resolve.later > 0 ? ", they end at " : ", the batch ends at ") << *found.makespan / 1000.0 << " s";
         std::cerr << std::endl;
-        if (agenda_.failed())
-            return answered(Answer::Superseded, resolve.trigger); // read before that unit failed: the next one answers
+        if (agenda_.failed() || (batch_->closed() && !resolve.pending.empty()))
+            // read before that unit failed, or before the batch was closed (Complete), for units that do not come: the next one answers
+            return answered(Answer::Superseded, resolve.trigger);
         if (!found.solved())
         {
             for (const auto &conflict : found.conflicts)

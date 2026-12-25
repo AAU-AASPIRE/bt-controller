@@ -43,7 +43,8 @@ void BehaviorTreeController::updateStatus()
                            {"admitted", batch_->admitted()},
                            {"running", batch_->running()},
                            {"succeeded", batch_->succeeded()},
-                           {"failed", batch_->failed()}};
+                           {"failed", batch_->failed()},
+                           {"closed", batch_->closed()}};
     if (!in_question_.empty())
         status["in_question"] = in_question_;
     if (tracer_ && tracer_->enabled())

@@ -40,6 +40,13 @@ namespace bt_run
         options_.tasks.insert(options_.tasks.end(), tasks.begin(), tasks.end());
     }
 
+    void Batch::complete()
+    {
+        for (const auto &task : pending())
+            turns_->drop(task);
+        close();
+    }
+
     std::vector<std::string> Batch::pending() const
     {
         if (closed_ || options_.tasks.size() <= units_.size())

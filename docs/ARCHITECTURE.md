@@ -15,6 +15,7 @@ compiled (D16), and reads its tree from the Process AAS (D28).
 | `Stop`, `Abort` (also SIGINT, SIGTERM) | any → STOPPED, ABORTED (every running tree halted) |
 | `Reset`, `Clear` | STOPPED/COMPLETE/ABORTED → IDLE; ABORTED → STOPPED (the controller comes up STOPPED) |
 | `Hold`/`Unhold`, `Suspend`/`Unsuspend` | EXECUTE ⇄ HELD, SUSPENDED: ticking stops, nothing is halted; calls in flight finish, the trees go on where they stopped |
+| `Complete` | EXECUTE, HELD, SUSPENDED → COMPLETE, once the units running have ended: no more are admitted (`/health`: `batch.closed`), and a new schedule being solved for those is not taken. Held or suspended, the units go on only after `Unhold` or `Unsuspend` (the answer's `waits_for`). 409 where no batch runs |
 | `POST /operations/Confirm {"Call": "<urn:uuid>"}` | none: a person has looked at the resource of a call that got no answer, so the release of its unit goes on (below) |
 | `GET /health` | the state and the batch: quantity, instances, admitted, running, succeeded, failed; the calls in question (`in_question`); with a trace, what its sink wrote, dropped and has queued |
 

@@ -7,6 +7,7 @@
 ///  Reset   → STOPPED/COMPLETE/ABORTED → RESETTING → IDLE
 ///  Abort   → any  → ABORTING → ABORTED  (SIGINT maps here)
 ///  Clear   → ABORTED/STOPPED → CLEARING → STOPPED
+///  Complete → EXECUTE, HELD, SUSPENDED: no more units admitted, COMPLETE once those running have ended
 
 #include "BehaviorTreeController.h"
 #include "bt/nodes.h"
@@ -95,6 +96,13 @@ int BehaviorTreeController::run()
             Unsuspending();
             unsuspend_command_ = false;
         }
+        else if (complete_command_.load() && inBatch())
+        {
+            batch_->complete();
+            complete_command_ = false;
+            updateStatus();
+            std::cout << "Completing: " << batch_->running() << " unit(s) running, no more are admitted" << std::endl;
+        }
 
         // ── State actions ────────────────────────────────────────
         if (current_packml_state_ == PackML::State::EXECUTE)
@@ -121,6 +129,20 @@ void BehaviorTreeController::Hold() { hold_command_ = true; }
 void BehaviorTreeController::Unhold() { unhold_command_ = true; }
 void BehaviorTreeController::Suspend() { suspend_command_ = true; }
 void BehaviorTreeController::Unsuspend() { unsuspend_command_ = true; }
+
+bool BehaviorTreeController::inBatch() const
+{
+    const PackML::State state = current_packml_state_;
+    return state == PackML::State::EXECUTE || state == PackML::State::HELD || state == PackML::State::SUSPENDED;
+}
+
+bool BehaviorTreeController::Complete()
+{
+    if (!inBatch())
+        return false;
+    complete_command_ = true;
+    return true;
+}
 
 void BehaviorTreeController::Start(const std::string &process_id, std::optional<std::size_t> quantity,
                                    std::optional<std::size_t> instances, std::optional<std::string> task_kind,
@@ -237,6 +259,7 @@ void BehaviorTreeController::Starting()
         given_unit = requested_unit_;
     }
     stop_command_ = reset_command_ = abort_command_ = false;
+    complete_command_ = false;
     if (pid.empty() || options.quantity == 0 || !setupEquipmentAndNodes(pid) ||
         !createBehaviorTree(pid, batch_id))
     {
@@ -553,11 +576,6 @@ void BehaviorTreeController::Completing()
     std::cout << "Batch completed: " << BT::toStr(current_bt_tick_status_) << " (" << batch_->succeeded() << " of "
               << batch_->admitted() << " units succeeded)" << std::endl;
     writeRunMetrics(current_bt_tick_status_);
-}
-
-void BehaviorTreeController::Complete()
-{
-    std::this_thread::sleep_for(std::chrono::milliseconds(100));
 }
 
 void BehaviorTreeController::Resetting()

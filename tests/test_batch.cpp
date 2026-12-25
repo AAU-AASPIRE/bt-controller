@@ -425,6 +425,22 @@ TEST_F(Fixture, AClosedBatchEndsWithTheUnitsItHasAndDidNotMakeItsQuantity)
     EXPECT_EQ(batch.succeeded(), 1u);
 }
 
+TEST_F(Fixture, ACompletedBatchEndsItsUnitsAndNobodyWaitsForThoseNotAdmitted)
+{
+    Batch batch(tree(2), {.quantity = 3, .instances = 3, .tasks = {"a", "b", "c"}}, "urn:process");
+    batch.may_admit = [](const std::string &task) { return task == "a"; };
+    batch.tick();
+    batch.turns().set({{"press", {"b", "a", "c"}}});
+    EXPECT_FALSE(batch.closed());
+    batch.complete();
+    EXPECT_TRUE(batch.closed());
+    EXPECT_EQ(batch.turns().order().at("press"), (std::deque<std::string>{"a"}));
+    batch.may_admit = nullptr;
+    EXPECT_EQ(runToEnd(batch), BT::NodeStatus::FAILURE) << "it did not make its quantity";
+    EXPECT_EQ(batch.admitted(), 1u);
+    EXPECT_EQ(batch.succeeded(), 1u);
+}
+
 TEST(Turns, ANewOrderHoldsOnlyWhereTheLineDidNotContradictItMeanwhile)
 {
     bt_nodes::TurnLedger turns;

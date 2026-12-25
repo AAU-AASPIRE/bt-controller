@@ -87,6 +87,9 @@ public:
     void Unhold();
     void Suspend();
     void Unsuspend();
+    /// End the batch early, PackML's Complete: no more units are admitted, those running go on to their end, then COMPLETE.
+    /// False, and nothing asked for, where no batch runs (EXECUTE, HELD, SUSPENDED).
+    bool Complete();
     /// A person has looked at the resource of a call that got no answer (plan 4.19 (i)): the call keeps the release of
     /// its unit waiting no longer. The HTTP status and what to answer: 404 for a call that is not in question, 409 for
     /// one whose answer is still waited for, 503 where the journal did not take it. The answer's `release` says whether
@@ -229,12 +232,14 @@ private:
     std::atomic<bool> unhold_command_;
     std::atomic<bool> suspend_command_;
     std::atomic<bool> unsuspend_command_;
+    std::atomic<bool> complete_command_;
+
+    bool inBatch() const; // a batch runs, or waits where it is: EXECUTE, HELD, SUSPENDED
 
     // ── PackML state methods ────────────────────────────────────
     void Starting();     // IDLE → STARTING → EXECUTE
     void Execute();      // tick loop, → COMPLETE / STOPPED / HELD / SUSPENDED
     void Completing();   // publish metrics, → COMPLETE
-    void Complete();     // terminal, waits for Reset
     void Resetting();    // cleanup, → IDLE
     void Stopping();     // halt tree, → STOPPED
     void Aborting();     // halt tree (SIGINT), → ABORTED

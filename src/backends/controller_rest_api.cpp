@@ -141,6 +141,22 @@ void ControllerRestApi::start()
             res.set_content(R"({"status":"unholding"})", "application/json");
         });
 
+        svr.Post("/operations/Complete", [this](const Request &, Response &res)
+        {
+            std::cout << "REST API: Complete received" << std::endl;
+            const auto state = controller_->status().value("state", "");
+            if (!controller_->Complete())
+            {
+                res.status = 409;
+                res.set_content(nlohmann::json{{"error", "no batch runs that could be completed: " + state}}.dump(), "application/json");
+                return;
+            }
+            nlohmann::json answer{{"status", "completing"}};
+            if (state == "HELD" || state == "SUSPENDED")
+                answer["waits_for"] = state == "HELD" ? "Unhold" : "Unsuspend"; // the units running stand still until then
+            res.set_content(answer.dump(), "application/json");
+        });
+
         svr.Post("/operations/Suspend", [this](const Request &, Response &res)
         {
             std::cout << "REST API: Suspend received" << std::endl;
