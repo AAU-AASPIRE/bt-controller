@@ -1,5 +1,5 @@
 // The scheduler (execution plan 4.14 step 8) on the slice: a shuttle carries the vial to the filling module and on to
-// the unloading station, occupying and releasing as leaves (D46), the shuttle released once the station has taken the
+// the unloading module, occupying and releasing as leaves (D46), the shuttle released once the module has taken the
 // vial.
 #include "schedule/construct.h"
 #include "schedule/schedule.h"
@@ -299,8 +299,8 @@ TEST(Schedule, AUnitNextOnAnInstanceKeepsItsPlaceThere)
 
 namespace
 {
-    /// The vial that sets off once it is next at the next station: the station is occupied before the move ends (execution
-    /// model 17.1), and the station before is released once the next one is its own.
+    /// The vial that sets off once it is next at the next module: the module is occupied before the move ends (execution
+    /// model 17.1), and the module before is released once the next one is its own.
     Process driving_ahead()
     {
         Process process = vial();
@@ -313,7 +313,7 @@ namespace
         return process;
     }
 
-    /// The same, each station occupied before the move there starts.
+    /// The same, each module occupied before the move there starts.
     Process one_after_the_other()
     {
         Process process = driving_ahead();
@@ -458,7 +458,7 @@ TEST(Schedule, WhatStartsWithAnotherSaysSo)
     EXPECT_EQ(s.at(task(1), "Fill")->reason, "after MoveToFiller");
 }
 
-TEST(Schedule, AMoveUnderWayEndsOnceItsStationIsItsOwn)
+TEST(Schedule, AMoveUnderWayEndsOnceItsModuleIsItsOwn)
 {
     // unit 1 fills until 21000; unit 2 has its turn and is on its way since 3000; unit 3 may not set off before 2 is there
     auto all = units(3);

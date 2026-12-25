@@ -33,7 +33,7 @@ namespace
         std::vector<std::string> log;
         std::function<bool(const std::string &)> answer = [](const std::string &) { return true; };
         std::function<std::vector<Row>(const std::string &)> rows = [](const std::string &)
-        { return std::vector<Row>{{{"station", Term::iri(MODULE)}, {"volume", Term::literal(2.0)}}}; };
+        { return std::vector<Row>{{{"module", Term::iri(MODULE)}, {"volume", Term::literal(2.0)}}}; };
         bool ask(const std::string &q) override { keep("ask " + q); return answer(q); }
         std::vector<Row> select(const std::string &q) override { keep("select " + q); return rows(q); }
         void update(const std::string &u) override { keep("update " + u); }
@@ -60,7 +60,7 @@ namespace
     };
 
     /// The SkillInvocation of the capability as the module's AAS holds it: the unit's IRI, the volume the third subject is bound to, a
-    /// state variable of the station; the weight answered classifies the fill (assigned to the unit, decided by its Conditions).
+    /// state variable of the module; the weight answered classifies the fill (assigned to the unit, decided by its Conditions).
     std::shared_ptr<const exec::CallModel> fillCall()
     {
         namespace ch = call_helpers;
@@ -119,7 +119,7 @@ namespace
                     return q.find(MODULE) != std::string::npos
                                ? std::vector<Row>{{{"property", Term::iri("urn:p#free")}, {"value", Term::literal(true)}}}
                                : std::vector<Row>{};
-                return std::vector<Row>{{{"station", Term::iri(MODULE)}, {"volume", Term::literal(2.0)}}};
+                return std::vector<Row>{{{"module", Term::iri(MODULE)}, {"volume", Term::literal(2.0)}}};
             };
             invoker.answer = [this](const json &inputs)
             {
@@ -144,20 +144,20 @@ namespace
         return R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
         <MintUnit unit="{unit}"/>
         <Update update="INSERT DATA { $unit &lt;urn:p#admitted&gt; true }" bindings="unit={unit}"/>
-        <Bind query="SELECT ?station ?volume WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
-        <Predicate query="ASK { $station &lt;urn:p#free&gt; true }" bindings="station={station}"/>
+        <Bind query="SELECT ?module ?volume WHERE { ?module &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
+        <Predicate query="ASK { $module &lt;urn:p#free&gt; true }" bindings="module={module}"/>
         <Skill )" + skill_attributes + R"( outcome="{outcome}" error="{error}"/>
         <Switch2 variable="{outcome}" case_1="InTolerance" case_2="OutOfTolerance">
             <Update update="INSERT DATA { $unit &lt;urn:p#result&gt; 'in' }" bindings="unit={unit}"/>
             <Update update="INSERT DATA { $unit &lt;urn:p#result&gt; 'out' }" bindings="unit={unit}"/>
             <AlwaysFailure/>
         </Switch2>
-        <AwaitQuery query="ASK { $station &lt;urn:p#idle&gt; true }" bindings="station={station}" timeout_ms="300" poll_ms="5"/>
+        <AwaitQuery query="ASK { $module &lt;urn:p#idle&gt; true }" bindings="module={module}" timeout_ms="300" poll_ms="5"/>
         <Script code="branch := outcome == 'InTolerance' ? 'stopper' : 'reject'"/>
     </Sequence></BehaviorTree></root>)";
     }
 
-    const std::string SKILL = "capability='" + CAPABILITY + "' subjects='[{\"key\":\"station\"},{\"key\":\"unit\"},"
+    const std::string SKILL = "capability='" + CAPABILITY + "' subjects='[{\"key\":\"module\"},{\"key\":\"unit\"},"
                               "{\"id\":\"" + LAB + "FillVolume\",\"element\":[{\"type\":\"Submodel\",\"value\":\"urn:batch\"}]}]'";
     const std::string TREE = tree(SKILL);
 }
@@ -188,7 +188,7 @@ TEST_F(Fixture, TheAnswerIsOnTheBlackboardForTheEffectsAndTheirProvenance)
 {
     const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
         <MintUnit unit="{unit}"/>
-        <Bind query="SELECT ?station WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
+        <Bind query="SELECT ?module WHERE { ?module &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
         <Skill )" + SKILL + R"( outcome="{outcome}" error="{error}" results="fill_"/>
         <Update update="INSERT DATA { $unit &lt;urn:p#weight&gt; $weight . &lt;urn:r&gt; &lt;urn:p#source&gt; $invocation ; &lt;urn:p#writer&gt; $writer ; &lt;urn:p#time&gt; $time }"
                 bindings="unit={unit};weight={fill_Weight};invocation={fill_invocation}"/>
@@ -299,7 +299,7 @@ namespace
     {
         return R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
         <MintUnit unit="{unit}"/>
-        <Bind query="SELECT ?station WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
+        <Bind query="SELECT ?module WHERE { ?module &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
         <Skill )" + skill_attributes + R"( outcome="{outcome}" error="{error}" results="fill_"/>
     </Sequence></BehaviorTree></root>)";
     }
@@ -397,7 +397,7 @@ namespace
         return R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
         <MintUnit unit="{unit}"/>
         <Script code="task:='urn:task:1'"/>
-        <Bind query="SELECT ?station WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
+        <Bind query="SELECT ?module WHERE { ?module &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
         )" + leaf + R"(
     </Sequence></BehaviorTree></root>)";
     }
@@ -408,9 +408,9 @@ namespace
 
     std::string fillLeaf(const std::string &planned, const std::string &tag = "Leaf", const std::string &more = "")
     {
-        return R"(<SubTree ID=")" + tag + R"(" _autoremap="true" node="Fill_1" bindings="unit={unit};station={station}"
-            pre="ASK { $unit &lt;urn:p#empty&gt; true }" start="INSERT DATA { $station &lt;urn:p#filling&gt; $unit }"
-            invariant="ASK { $station &lt;urn:p#powered&gt; true }" post="ASK { $unit &lt;urn:p#filled&gt; true }"
+        return R"(<SubTree ID=")" + tag + R"(" _autoremap="true" node="Fill_1" bindings="unit={unit};module={module}"
+            pre="ASK { $unit &lt;urn:p#empty&gt; true }" start="INSERT DATA { $module &lt;urn:p#filling&gt; $unit }"
+            invariant="ASK { $module &lt;urn:p#powered&gt; true }" post="ASK { $unit &lt;urn:p#filled&gt; true }"
             )" + SKILL + " " + FILL_ENDINGS + R"( parameters='[{"name":"Volume","value":3.0}]' results="fill_"
             start_awaits="" call="" resource="" role="" planned=")" + planned + "\" " + more +
                (more.find("ends_after=") == std::string::npos ? " ends_after=\"\"" : "") +
@@ -486,7 +486,7 @@ TEST_F(Fixture, AnOccupyLeafWaitsForTheResourceAndCallsAgainWhileItIsRefused)
         return ++answered < 3 ? json{{"ErrorID", 7}} : json{{"ErrorID", 0}, {"Weight", 2.0}};
     };
     auto t = factory.createTreeFromText(
-        leafTree(fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{station}" retry_ms="1" wait_ms="500")")));
+        leafTree(fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{module}" retry_ms="1" wait_ms="500")")));
     ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
     EXPECT_EQ(calls.size(), 3u) << "refused twice (NotPermitted), then served";
     const auto free = asked(store, "ask ASK { FILTER NOT EXISTS");
@@ -503,7 +503,7 @@ TEST_F(Fixture, AnOccupyLeafGivesUpOnAnyOtherError)
         return json{{"ErrorID", 3}};
     };
     auto t = factory.createTreeFromText(
-        leafTree(fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{station}" retry_ms="1")")));
+        leafTree(fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{module}" retry_ms="1")")));
     EXPECT_EQ(run(t), BT::NodeStatus::FAILURE);
     EXPECT_EQ(calls.size(), 1u);
     EXPECT_EQ(t.rootBlackboard()->get<std::string>("error"), "PumpFault");
@@ -600,7 +600,7 @@ TEST_F(Fixture, AnOccupyLeafWaitingForItsTurnAsksAndWritesNothing)
     ledger->admit("urn:task:other");
     ledger->admit("urn:task:1");
     auto t = factory.createTreeFromText(
-        leafTree(fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{station}" retry_ms="1")")), BT::Blackboard::create(shared));
+        leafTree(fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{module}" retry_ms="1")")), BT::Blackboard::create(shared));
     for (int i = 0; i < 5; ++i)
         EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
     EXPECT_TRUE(asked(store, "ask ").empty()) << "no Pre, no Invariant, no wait for the resource: only the turn";
@@ -695,9 +695,9 @@ TEST_F(Fixture, ALeafThatSetOffForAFreePlaceWasNotAhead)
     }
 }
 
-TEST_F(Fixture, AMoveBegunWhileItsStationServesAnotherIsMarkedAheadInTheTrace)
+TEST_F(Fixture, AMoveBegunWhileItsModuleServesAnotherIsMarkedAheadInTheTrace)
 {
-    for (const bool held : {true, false}) // what the store answers when the turn comes: another is on the station still, or it is free
+    for (const bool held : {true, false}) // what the store answers when the turn comes: another is on the module still, or it is free
     {
         auto sink = std::make_shared<trace::MemorySink>();
         trace::Tracer tracer(sink);
@@ -718,7 +718,7 @@ TEST_F(Fixture, AMoveBegunWhileItsStationServesAnotherIsMarkedAheadInTheTrace)
         task->begin();
         auto t = factory.createTreeFromText(
             leafTree(R"(<Parallel success_count="-1" failure_count="1"><After name="claim" after="" done="done_00" begun="begun_00" turn="true">)" +
-                     fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{station}" retry_ms="1" begun="{begun_00}" held="{held_00}"
+                     fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{module}" retry_ms="1" begun="{begun_00}" held="{held_00}"
                          approach="SELECT ?held WHERE { $occupied &lt;urn:approach&gt; $task }")") +
                      R"(</After><After name="way" after="begun_00" done="done_01">)" +
                      fillLeaf("InTolerance", "Leaf", R"(ends_after="done_00" ahead_of="held_00")") + R"(</After></Parallel>)"),
@@ -766,7 +766,7 @@ TEST_F(Fixture, WhatWaitsForATurnBeginsOnceItHasComeWithAUnitStillOnTheResource)
             ledger->passes(MODULE, "urn:task:unplanned");
         auto t = factory.createTreeFromText(
             leafTree(R"(<Parallel success_count="-1" failure_count="1"><After name="claim" after="" done="done_00" begun="begun_00" turn="true">)" +
-                     fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{station}" retry_ms="1" begun="{begun_00}" held="{held_00}"
+                     fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{module}" retry_ms="1" begun="{begun_00}" held="{held_00}"
                          approach="SELECT ?held WHERE { $occupied &lt;urn:approach&gt; $task }")") +
                      R"(</After><After name="way" after="begun_00" done="done_01"><Script code="on_its_way:=true"/></After></Parallel>)"),
             BT::Blackboard::create(shared));
@@ -957,7 +957,7 @@ TEST_F(Fixture, AHaltedCallsLateAnswerIsTracedUnderItsEndedNode)
     invoker.hold = true;
     const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
         <MintUnit unit="{unit}"/>
-        <Bind query="SELECT ?station WHERE { ?station &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
+        <Bind query="SELECT ?module WHERE { ?module &lt;urn:p#serves&gt; $unit }" bindings="unit={unit}"/>
         <Step node="Fill_1" resource=")" + MODULE + R"(" role="Filler">
             <Skill )" + SKILL + " " + ENDINGS + R"( outcome="{outcome}" error="{error}" results="fill_"/>
         </Step>
@@ -1011,7 +1011,7 @@ TEST_F(Fixture, StepsPhasesAndChecksAreTracedWithTheEvidenceOfAFalseCheck)
     };
     const std::string xml = R"(<root BTCPP_format="4"><BehaviorTree ID="Unit"><Sequence>
         <Step node="Occupying_1" resource=")" + MODULE + R"(" capability="Occupying">
-            <AwaitQuery query="ASK { $station &lt;urn:p#free&gt; true }" bindings="station={station}" phase="cond-wait" check="Pre" timeout_ms="1000" poll_ms="2"/>
+            <AwaitQuery query="ASK { $module &lt;urn:p#free&gt; true }" bindings="module={module}" phase="cond-wait" check="Pre" timeout_ms="1000" poll_ms="2"/>
         </Step>
         <Step node="Fill_1" resource=")" + MODULE + R"(" role="Filler">
             <Sequence>
@@ -1022,7 +1022,7 @@ TEST_F(Fixture, StepsPhasesAndChecksAreTracedWithTheEvidenceOfAFalseCheck)
     </Sequence></BehaviorTree></root>)";
     auto blackboard = BT::Blackboard::create();
     blackboard->set("unit", std::string("urn:uuid:u1"));
-    blackboard->set("station", MODULE);
+    blackboard->set("module", MODULE);
     auto task = std::make_shared<trace::TaskTrace>(tracer, "urn:uuid:u1");
     blackboard->set(TRACE_KEY, task);
     auto t = factory.createTreeFromText(xml, blackboard);

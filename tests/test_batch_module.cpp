@@ -1,6 +1,6 @@
-// Instances of a batch share a station through its process queue (plan D35, D37; phase 7: "two instances queue for
+// Instances of a batch share a module through its process queue (plan D35, D37; phase 7: "two instances queue for
 // the module through Occupy"): real Skill nodes, aas-model's SkillInvocations for Occupying, Filling and Releasing,
-// and a station of the test's that serves the unit at the head of its queue, as the simulated stations do.
+// and a module of the test's that serves the unit at the head of its queue, as the simulated modules do.
 
 #include <gtest/gtest.h>
 
@@ -17,9 +17,9 @@ using nlohmann::json;
 
 namespace
 {
-    const std::string STATION = "https://smartproductionlab.aau.dk/aas/FillingModule";
+    const std::string MODULE = "https://smartproductionlab.aau.dk/aas/FillingModule";
 
-    /// aas-model's SkillInvocation of a station command (resource_template, stations/dispensing_station.py): the unit's uuid is
+    /// aas-model's SkillInvocation of a module command (resource_template, modules/dispensing_module.py): the unit's uuid is
     /// sent as Uuid, and the command succeeded where State is SUCCESS.
     std::shared_ptr<const exec::CallModel> commandForUnit()
     {
@@ -34,9 +34,9 @@ namespace
         void update(const std::string &) override {}
     };
 
-    /// A station with a process queue: Occupy queues the unit's Uuid and answers once it is at the head; a command
+    /// A module with a process queue: Occupy queues the unit's Uuid and answers once it is at the head; a command
     /// for another unit than the head's is refused; Release takes the head out.
-    struct Station : exec::Invoker
+    struct Module : exec::Invoker
     {
         std::mutex mutex;
         std::condition_variable changed;
@@ -77,7 +77,7 @@ namespace
         }
     };
 
-    struct StationCapabilities : exec::CapabilityResolver
+    struct ModuleCapabilities : exec::CapabilityResolver
     {
         std::shared_ptr<const exec::ResolvedCapability> capability(const json &keys) override
         {
@@ -87,7 +87,7 @@ namespace
             c->call = commandForUnit();
             c->call_hash = exec::callHash(c->call->call);
             const std::string command = name == "Occupying" ? "Occupy" : name == "Releasing" ? "Release" : "Dispense";
-            c->operation = {STATION + "/submodels/Skills", command + "/Start/Start"};
+            c->operation = {MODULE + "/submodels/Skills", command + "/Start/Start"};
             c->subjects = {json::object(), json::object()};
             return c;
         }
@@ -96,20 +96,20 @@ namespace
 
     std::string skill(const std::string &capability)
     {
-        return R"(<Skill capability='[{"type":"Submodel","value":")" + STATION +
+        return R"(<Skill capability='[{"type":"Submodel","value":")" + MODULE +
                R"(/submodels/CapabilityDescription"},{"type":"SubmodelElementCollection","value":")" + capability +
-               R"("}]' subjects='[{"id":")" + STATION + R"("},{"key":"unit"}]'/>)";
+               R"("}]' subjects='[{"id":")" + MODULE + R"("},{"key":"unit"}]'/>)";
     }
 }
 
-TEST(BatchAtAStation, InstancesQueueForTheStationThroughOccupy)
+TEST(BatchAtAModule, InstancesQueueForTheModuleThroughOccupy)
 {
     NoState store;
-    Station station;
-    StationCapabilities capabilities;
+    Module module;
+    ModuleCapabilities capabilities;
     bt_nodes::NodeContext context;
     context.store = &store;
-    context.invoker = &station;
+    context.invoker = &module;
     context.capabilities = &capabilities;
     context.writer = "bt:test";
     BT::BehaviorTreeFactory factory;
@@ -129,12 +129,12 @@ TEST(BatchAtAStation, InstancesQueueForTheStationThroughOccupy)
 
     ASSERT_EQ(status, BT::NodeStatus::SUCCESS);
     EXPECT_EQ(batch.succeeded(), 4u);
-    EXPECT_GE(station.longest_queue, 2u) << "instances waited in the station's queue";
-    EXPECT_EQ(station.most_dispensing, 1) << "the station served one unit at a time";
-    ASSERT_EQ(station.served.size(), 4u);
+    EXPECT_GE(module.longest_queue, 2u) << "instances waited in the module's queue";
+    EXPECT_EQ(module.most_dispensing, 1) << "the module served one unit at a time";
+    ASSERT_EQ(module.served.size(), 4u);
     std::set<std::string> units;
     for (const auto &unit : batch.units())
         units.insert(unit.unit.substr(9));
-    EXPECT_EQ(std::set<std::string>(station.served.begin(), station.served.end()), units) << "every unit served once";
-    EXPECT_TRUE(station.queue.empty()) << "every unit released the station";
+    EXPECT_EQ(std::set<std::string>(module.served.begin(), module.served.end()), units) << "every unit served once";
+    EXPECT_TRUE(module.queue.empty()) << "every unit released the module";
 }

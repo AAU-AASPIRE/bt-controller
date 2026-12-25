@@ -1,5 +1,5 @@
 """Drives the end-to-end test: Start a batch on the controller, wait until it is complete, then check what the
-controller, the state store and the station say. Exits non-zero on the first thing that is not as it should be."""
+controller, the state store and the module say. Exits non-zero on the first thing that is not as it should be."""
 
 import json
 import sys
@@ -138,16 +138,16 @@ check(batch["admitted"] == QUANTITY and batch["succeeded"] == QUANTITY, f"{QUANT
 check(most_running == INSTANCES, f"{INSTANCES} instances ran at once (the WIP limit), seen {most_running}")
 
 stats = call("GET", f"{AAS}/stats")
-check(stats["longest_queue"] >= 2, "units waited in the station's process queue")
-check(stats["most_dispensing"] == 1, "the station served one unit at a time")
-check(stats["refused"] == 0, "no command came for a unit the station was not serving")
+check(stats["longest_queue"] >= 2, "units waited in the module's process queue")
+check(stats["most_dispensing"] == 1, "the module served one unit at a time")
+check(stats["refused"] == 0, "no command came for a unit the module was not serving")
 check(len(set(stats["served"])) == QUANTITY, "every unit was dispensed once")
 
 rows = call("POST", f"{STORE}/query", "SELECT ?u WHERE { GRAPH <https://smartproductionlab.aau.dk/state> "
             "{ ?u <urn:test#filled> true . ?u <urn:test#admitted> true } }", "application/sparql-query")
 units = {b["u"]["value"] for b in rows["results"]["bindings"]}
 check(len(units) == QUANTITY and all(u.startswith("urn:uuid:") for u in units), "the store holds every unit's effects")
-check({u[len("urn:uuid:"):] for u in units} == set(stats["served"]), "the units in the store are those the station served")
+check({u[len("urn:uuid:"):] for u in units} == set(stats["served"]), "the units in the store are those the module served")
 ended = sparql(f"SELECT ?u ?r WHERE {{ GRAPH <{JOURNAL}> {{ ?u <{J}process> <{PROCESS}> ; <{J}result> ?r }} }}")
 check(sorted(b["r"]["value"] for b in ended if b["u"]["value"] in units) == ["SUCCESS"] * QUANTITY,
       "the journal has every unit ended, succeeded")

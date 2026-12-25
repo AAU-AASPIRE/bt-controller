@@ -1,7 +1,7 @@
 #!/bin/sh
 # The controller's image end to end: Oxigraph as the state store, a fake AAS repository with a process AAS and a
-# station that queues (tests/e2e/fake_aas.py), and a driver that starts a batch of 4 units with 2 instances and checks
-# what the controller, the store and the station say (drive.py). Run from the repository's root.
+# module that queues (tests/e2e/fake_aas.py), and a driver that starts a batch of 4 units with 2 instances and checks
+# what the controller, the store and the module say (drive.py). Run from the repository's root.
 set -eu
 name=bt-e2e-$$
 here=$(cd "$(dirname "$0")" && pwd)

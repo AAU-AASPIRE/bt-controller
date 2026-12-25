@@ -192,7 +192,7 @@ TEST(Scheduling, AfterOneFailedInspectionOfTwoOnlyTheRejectionIsPlanned)
     using Leaves = std::set<std::string>;
     EXPECT_EQ(exec::scheduling::assumedLeaves(graph), (Leaves{"Release", "Side", "Top", "Unload"}));
     EXPECT_EQ(exec::scheduling::assumedLeaves(graph, {{"Side", LAB + "Failed"}}), (Leaves{"Reject", "Release", "Side", "Top"}))
-        << "the unloading station is not booked for a unit it will not get";
+        << "the unloading module is not booked for a unit it will not get";
 }
 
 TEST(Scheduling, EveryShuttleMayFillTheShuttleRole)
@@ -323,8 +323,8 @@ namespace
     exec::scheduling::Positions labPositions()
     {
         const std::string aas = "https://smartproductionlab.aau.dk/aas/";
-        const auto point = [&](const std::string &station, const std::string &name)
-        { return aas + station + "/submodels/Variables#Measurements.Coordinates." + name; };
+        const auto point = [&](const std::string &module, const std::string &name)
+        { return aas + module + "/submodels/Variables#Measurements.Coordinates." + name; };
         const auto at = [&](double x, double y)
         { return std::map<std::string, double>{{LAB + "AbsoluteX", x}, {LAB + "AbsoluteY", y}, {LAB + "AbsoluteYaw", 0}}; };
         return {{point("LoadingModule", "Process"), at(120, 120)}, {point("FillingModule", "Fill"), at(60, 600)},
@@ -354,7 +354,7 @@ TEST(Scheduling, AMoveTakesItsDistanceFromWhereTheLeafBeforeLeftTheShuttle)
     const auto &f = fixture();
     const auto eligible = exec::compile::eligibleInstances(f.graph, f.line, f.reading);
     const auto problem = exec::scheduling::problem(f.graph, f.line, f.reading, eligible, {"urn:task:1"}, labPositions());
-    std::map<std::string, long long> moves; // the move's target station -> its duration
+    std::map<std::string, long long> moves; // the move's target module -> its duration
     for (const auto &leaf : problem.processes[0].leaves)
         if (leaf.capability == LAB + "Transporting")
         {
@@ -382,9 +382,9 @@ TEST(Scheduling, ATurnTakesItsTimeTheShorterWayRound)
     const auto &f = fixture();
     const auto eligible = exec::compile::eligibleInstances(f.graph, f.line, f.reading);
     auto positions = labPositions();
-    for (auto &[id, at] : positions) // each station's own heading; the shuttles stand at 0
-        for (const auto &[station, yaw] : std::map<std::string, double>{{"LoadingModule", -90}, {"FillingModule", 180}, {"StopperingModule", 90}})
-            if (id.find("/" + station + "/") != std::string::npos)
+    for (auto &[id, at] : positions) // each module's own heading; the shuttles stand at 0
+        for (const auto &[module, yaw] : std::map<std::string, double>{{"LoadingModule", -90}, {"FillingModule", 180}, {"StopperingModule", 90}})
+            if (id.find("/" + module + "/") != std::string::npos)
                 at[LAB + "AbsoluteYaw"] = yaw;
     const auto problem = exec::scheduling::problem(f.graph, f.line, f.reading, eligible, {"urn:task:1"}, positions);
     std::map<std::string, long long> moves;

@@ -1,8 +1,8 @@
-"""An AAS repository for the end-to-end test: a process AAS whose Policy holds the tree as a Blob, and a station
+"""An AAS repository for the end-to-end test: a process AAS whose Policy holds the tree as a Blob, and a module
 whose CapabilityDescription and Skills are laid out as aas-model publishes them (Occupying, Filling, Releasing,
-with aas-model's Calls, D40). Invoking a skill behaves like a station with a process queue: Occupy answers once the
+with aas-model's Calls, D40). Invoking a skill behaves like a module with a process queue: Occupy answers once the
 unit is at the head, a command for another unit is refused, Release takes the head out. GET /stats tells what the
-station saw. After POST /silent the next call gets what BaSyx answers when the DMP had no answer from the device in
+module saw. After POST /silent the next call gets what BaSyx answers when the DMP had no answer from the device in
 time. Standard library only."""
 
 import base64
@@ -13,9 +13,9 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 BASE = "https://example.org/aas"
-STATION = f"{BASE}/TestStation"
-CD = f"{STATION}/submodels/CapabilityDescription"
-SKILLS = f"{STATION}/submodels/Skills"
+MODULE = f"{BASE}/TestModule"
+CD = f"{MODULE}/submodels/CapabilityDescription"
+SKILLS = f"{MODULE}/submodels/Skills"
 PROCESS = f"{BASE}/TestProcess"
 POLICY = f"{PROCESS}/submodels/Policy"
 STATE = "https://smartproductionlab.aau.dk/state"
@@ -78,7 +78,7 @@ def capability(name):
                           ("SubmodelElementCollection", name), ("Capability", "Capability")),
              "second": ref(("Submodel", SKILLS), ("SubmodelElementCollection", COMMANDS[name]))},
             {"idShort": "Subjects", "modelType": "SubmodelElementList", "value": [
-                {"modelType": "ReferenceElement", "value": ref(("AssetAdministrationShell", STATION))},
+                {"modelType": "ReferenceElement", "value": ref(("AssetAdministrationShell", MODULE))},
                 {"modelType": "ReferenceElement",
                  "value": {"type": "ExternalReference", "keys": [{"type": "GlobalReference",
                                                                    "value": "https://smartproductionlab.aau.dk/Product"}]}}]},
@@ -96,7 +96,7 @@ def operation(command):
 def skill(name):
     keys = json.dumps([{"type": "Submodel", "value": CD}, {"type": "SubmodelElementCollection", "value": "OfferedCapabilities"},
                        {"type": "SubmodelElementCollection", "value": name}])
-    subjects = json.dumps([{"id": STATION}, {"key": "unit"}])
+    subjects = json.dumps([{"id": MODULE}, {"key": "unit"}])
     return f"<Skill name=\"{name}\" capability='{keys}' subjects='{subjects}' call=\"{call_hash(name)}\"/>"
 
 
@@ -127,7 +127,7 @@ SUBMODELS = {
 SHELLS = {PROCESS: {"id": PROCESS, "submodels": [ref(("Submodel", POLICY))]}}
 
 
-class Station:
+class Module:
     def __init__(self):
         self.lock = threading.Condition()
         self.queue = []
@@ -157,7 +157,7 @@ class Station:
         return "SUCCESS"
 
 
-STATION_QUEUE = Station()
+MODULE_QUEUE = Module()
 SILENT = threading.Event()
 NO_ANSWER = [{"messageType": "Error", "code": "424", "text": "Unable to delegate the invocation operation on the URI: "
               "'http://dmp:8080/submodels/Skills/invoke' the response code is 504 GATEWAY_TIMEOUT"}]
@@ -191,7 +191,7 @@ class Handler(BaseHTTPRequestHandler):
         parts = self.path.strip("/").split("/")
         try:
             if parts == ["stats"]:
-                return self.reply(200, STATION_QUEUE.stats)
+                return self.reply(200, MODULE_QUEUE.stats)
             if parts[0] == "shells":
                 return self.reply(200, SHELLS[unb64(parts[1])])
             if parts[0] == "submodels":
@@ -214,7 +214,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(424, NO_ANSWER)
         if len(parts) == 5 and parts[0] == "submodels" and parts[4] == "invoke" and unb64(parts[1]) == SKILLS:
             uuid = next(a["value"]["value"] for a in body.get("inoutputArguments", []) if a["value"]["idShort"] == "Uuid")
-            state = STATION_QUEUE.command(parts[3].split(".")[0], uuid)
+            state = MODULE_QUEUE.command(parts[3].split(".")[0], uuid)
             return self.reply(200, {"success": True, "executionState": "Completed",
                                     "outputArguments": [{"value": {"idShort": "State", "modelType": "Property",
                                                                    "valueType": "xs:string", "value": state}}],

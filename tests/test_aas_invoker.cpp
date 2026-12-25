@@ -19,7 +19,7 @@ using nlohmann::json;
 namespace
 {
     // Filling's Operation as aas-model publishes it (examples/aas/FillingModule.json), with an in-out Uuid
-    // as a station's command has it.
+    // as a module's command has it.
     const json DISPENSING = json::parse(R"({"idShort":"Start","modelType":"Operation",
         "inputVariables":[{"value":{"idShort":"Volume","modelType":"Property","valueType":"xs:double","value":"1.0",
             "qualifiers":[{"kind":"ConceptQualifier","type":"AcceptsReference","value":"true","valueType":"xs:boolean"}]}},
@@ -191,11 +191,11 @@ TEST(AasInvoker, AnErrorLeavesOpenWhatTheResourceDidUnlessTheCallWasRefused)
 
 TEST(AasInvoker, AnErrorsTextIsCutBetweenCharacters)
 {
-    const std::string text = "Station f\xC3\xBCllt"; // a u with two dots, two bytes
-    EXPECT_EQ(exec::clipped(text, 10), "Station f");
-    EXPECT_EQ(exec::clipped(text, 11), "Station f\xC3\xBC");
+    const std::string text = "Module f\xC3\xBCllt"; // a u with two dots, two bytes
+    EXPECT_EQ(exec::clipped(text, 9), "Module f");
+    EXPECT_EQ(exec::clipped(text, 10), "Module f\xC3\xBC");
     EXPECT_EQ(exec::clipped(text, 100), text);
-    EXPECT_NO_THROW(json(exec::clipped(text, 10)).dump());
+    EXPECT_NO_THROW(json(exec::clipped(text, 9)).dump());
 }
 
 TEST(AasInvoker, ACallThatWasSentAndNotAnsweredIsToldFromOneThatWasNot)

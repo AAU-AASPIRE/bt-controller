@@ -293,12 +293,12 @@ TEST_F(Fixture, AFailedUnitsReleaseRunsInItsSlotBeforeItEndsAndItsTurnsPassAtOnc
     batch.on_admitted = [&](const bt_run::UnitRecord &unit, BT::Tree &)
     {
         if (unit.ordinal == 1)
-            batch.turns().set({{"urn:station", {unit.task}}});
+            batch.turns().set({{"urn:module", {unit.task}}});
     };
     batch.make_release = [&](const bt_run::UnitRecord &unit, BT::Blackboard::Ptr blackboard) -> std::optional<BT::Tree>
     {
         events.push_back("release " + std::to_string(unit.ordinal));
-        EXPECT_TRUE(batch.turns().order().at("urn:station").empty()) << "its turns passed on when it failed";
+        EXPECT_TRUE(batch.turns().order().at("urn:module").empty()) << "its turns passed on when it failed";
         EXPECT_EQ(blackboard->get<std::string>("unit"), unit.unit) << "on the unit's own blackboard";
         return factory.createTreeFromText(R"(<root BTCPP_format="4"><BehaviorTree ID="Release">
             <Work ticks="3" unit="{unit}" ordinal="{ordinal}"/></BehaviorTree></root>)", blackboard);
@@ -323,12 +323,12 @@ TEST_F(Fixture, AFailedUnitsReleaseWaitsUntilItMayBeginAndTheUnitKeepsItsSlot)
     batch.on_admitted = [&](const bt_run::UnitRecord &unit, BT::Tree &)
     {
         if (unit.ordinal == 1)
-            batch.turns().set({{"urn:station", {unit.task}}});
+            batch.turns().set({{"urn:module", {unit.task}}});
     };
     batch.on_failed = [&](const bt_run::UnitRecord &unit)
     {
         events.push_back("failed " + std::to_string(unit.ordinal));
-        EXPECT_TRUE(batch.turns().order().at("urn:station").empty()) << "its turns pass on when it fails, not when it is released";
+        EXPECT_TRUE(batch.turns().order().at("urn:module").empty()) << "its turns pass on when it fails, not when it is released";
     };
     batch.may_release = [&](const bt_run::UnitRecord &unit) { EXPECT_EQ(unit.ordinal, 1u); return may; };
     batch.may_admit = [&](const std::string &) { return batch.working().size() == batch.running(); };

@@ -1,5 +1,5 @@
 // The line's time (plan D80): the real clocks by default, and simulated time, in which the controller's own code runs
-// faster than real time: a batch at a station, a claim's pauses, an effect that never shows.
+// faster than real time: a batch at a module, a claim's pauses, an effect that never shows.
 
 #include <gtest/gtest.h>
 
@@ -42,8 +42,8 @@ namespace
         void update(const std::string &) override {}
     };
 
-    /// A station that serves one unit at a time and takes 10 s of the line's time to do it.
-    struct Station : exec::Invoker
+    /// A module that serves one unit at a time and takes 10 s of the line's time to do it.
+    struct Module : exec::Invoker
     {
         std::mutex mutex;
         std::string serves;
@@ -103,7 +103,7 @@ namespace
     std::string skill(const std::string &capability)
     {
         return R"(<Skill capability='[{"type":"Submodel","value":"urn:cd"},{"type":"SubmodelElementCollection","value":")" + capability +
-               R"("}]' subjects='[{"id":"urn:station"},{"key":"unit"}]'/>)";
+               R"("}]' subjects='[{"id":"urn:module"},{"key":"unit"}]'/>)";
     }
 
     std::string treeOf(const std::string &nodes)
@@ -223,11 +223,11 @@ TEST_F(Simulated, RefusesAWaitItCannotKnowOf)
 TEST_F(Simulated, ABatchTakesTheLinesTimeNotTheComputers)
 {
     Store store;
-    Station station;
+    Module module;
     Capabilities capabilities;
     bt_nodes::NodeContext context;
     context.store = &store;
-    context.invoker = &station;
+    context.invoker = &module;
     context.capabilities = &capabilities;
     context.writer = "bt:test";
     BT::BehaviorTreeFactory factory;
@@ -244,7 +244,7 @@ TEST_F(Simulated, ABatchTakesTheLinesTimeNotTheComputers)
         status = batch.tick();
     }
     ASSERT_EQ(status, BT::NodeStatus::SUCCESS);
-    EXPECT_EQ(station.served.size(), 12u);
+    EXPECT_EQ(module.served.size(), 12u);
     EXPECT_GE(passed(), 120.0) << "one unit at a time, 10 s each";
     EXPECT_LE(passed(), 130.0) << "and little beside it: a few ticks a unit";
     EXPECT_LT(reallyPassed(), 30.0);

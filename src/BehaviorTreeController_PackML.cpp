@@ -339,7 +339,7 @@ void BehaviorTreeController::Starting()
                 held.push_back(row.at("r").value);
         return held;
     };
-    // Where the unit is, from the store: on a shuttle, in a station.
+    // Where the unit is, from the store: on a shuttle, in a module.
     const auto holderOf = [this](const std::string &unit)
     {
         std::optional<std::string> holder;

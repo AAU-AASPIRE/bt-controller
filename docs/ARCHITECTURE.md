@@ -27,7 +27,7 @@ default `BT_INSTANCES`, 1; 0: every unit's at once, each waiting for its turns, 
 holding `unit` (`urn:uuid:<uuid>`, minted on admission), `ordinal` and `ProcessAASId`; the tree admits the unit
 itself (an `Update` writing its initial state). Every 100 ms each running instance is ticked once; an instance that
 ends frees its slot, and the next unit is admitted on the next tick. The batch succeeds if every unit did; a failed
-unit is not replaced (open question 3). The instances share the stations through their process queues: a unit's
+unit is not replaced (open question 3). The instances share the modules through their process queues: a unit's
 Occupy answers once it is at the head (D37). Run metrics (`$BT_METRICS_DIR/<run>/bt_controller.json`): each unit with
 its status and time, each node's transitions summed over the units by its path. Groot2 follows the instance in
 slot 0.
@@ -133,7 +133,7 @@ still checked, for the leaves it ends no earlier than (`ends_after`: their done 
 `begun` flag as soon as its turn has come, if `approach` then has a row (the resource is free, or held by a task that serves a
 unit and could be claimed but for that: the store contradicts no Pre term of the claim about the resource itself), else once the
 resource is occupied. The turn comes to one task at a time and for good (`Turns`): nobody
-else occupies the resource before that task is on it or has ended. So a carrier is on its way to a station that still serves
+else occupies the resource before that task is on it or has ended. So a carrier is on its way to a module that still serves
 another unit, one at a time to each. `approach`'s `?held`, whether another task was on the resource, is the claim's flag `held`; a leaf
 that ends after such a claim (`ahead_of`) writes `ahead_ms`, how long it had run when the last of `ends_after` was done, and its
 time is then not learned from. JSON objects
@@ -198,9 +198,9 @@ effect of it is written. A call that was never sent, was refused, or that the re
 
 A failed unit's release waits while a call of the unit is open (`exec/open_calls`): on its way (a halted call goes on to its
 answer and its End effects, which decide what the unit holds), or without an answer, until a person has looked at the
-resource and confirms the call. Until then the unit keeps its slot and all it holds (the station, the shuttle), a
+resource and confirms the call. Until then the unit keeps its slot and all it holds (the module, the shuttle), a
 scheduled batch admits nothing new, and the units under way go on; its deviation is raised at once and names the call, and its turns pass on.
-A unit that needs the blocked station waits there for as long as its claim does (`wait_ms`, 15 min) and then fails too.
+A unit that needs the blocked module waits there for as long as its claim does (`wait_ms`, 15 min) and then fails too.
 
     curl -X POST http://<controller>:8090/operations/Confirm -H 'Content-Type: application/json' -d '{"Call": "urn:uuid:..."}'
 
@@ -253,6 +253,6 @@ or fails a node: what cannot be written is a gap in history.
 
 `docker build --target test .` builds the controller with its tests (GoogleTest, `tests/`; warnings are errors) and runs them;
 `tests/with_state_store.sh` runs them beside an Oxigraph, with the tests that need a store; `tests/e2e/run.sh` runs the
-image on a batch of 4 units, 2 at once, against Oxigraph and a fake AAS repository whose station queues, checks the
+image on a batch of 4 units, 2 at once, against Oxigraph and a fake AAS repository whose module queues, checks the
 journal, leaves a call without an answer and confirms it, kills the controller mid-batch and checks that a fresh one reports what was left in question;
 `docker build .` builds the image. The third-party libraries are submodules built in the image's first stage.

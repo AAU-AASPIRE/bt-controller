@@ -13,7 +13,7 @@
 #include <vector>
 
 /// A batch as the controller runs it (plan D31, D35, 4.8): one tree per unit, up to `instances` of them at once,
-/// units admitted until the batch's quantity is reached. The instances share the resources through the stations'
+/// units admitted until the batch's quantity is reached. The instances share the resources through the modules'
 /// process queues (Occupy, D37), not through the controller.
 namespace bt_run
 {

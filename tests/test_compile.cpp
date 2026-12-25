@@ -565,8 +565,8 @@ TEST(Compile, ReleasesWhatAFailedTaskHoldsThroughTheReleasingsItsGraphPlanned)
     const auto &f = fixture();
     const auto compiled = exec::compile::compile(f.graph, f.line, f.reading, f.info.product);
     const std::string aas = "https://smartproductionlab.aau.dk/aas/";
-    const std::string shuttle = compiled.roles.at("PlanarShuttle"), station = aas + "StopperingModule";
-    const auto xml = exec::compile::releases(compiled, f.graph, {station, shuttle, "urn:planned:nothing"}, 4, 250);
+    const std::string shuttle = compiled.roles.at("PlanarShuttle"), module = aas + "StopperingModule";
+    const auto xml = exec::compile::releases(compiled, f.graph, {module, shuttle, "urn:planned:nothing"}, 4, 250);
     EXPECT_NE(xml.find("main_tree_to_execute=\"Release\""), std::string::npos);
     size_t leaves = 0;
     for (auto at = xml.find("ID=\"Leaf\""); at != std::string::npos; at = xml.find("ID=\"Leaf\"", at + 1))
@@ -578,7 +578,7 @@ TEST(Compile, ReleasesWhatAFailedTaskHoldsThroughTheReleasingsItsGraphPlanned)
     EXPECT_NE(xml.find("<Parallel"), std::string::npos) << "each resource released on its own, at once";
     // the leaf as planned: the same attributes as the unit's tree has for it
     for (const auto &[path, attrib] : compiled.leaves)
-        if (attrib.at("resource") == station && path.find("Releasing") != std::string::npos)
+        if (attrib.at("resource") == module && path.find("Releasing") != std::string::npos)
         {
             EXPECT_NE(xml.find("name=\"" + attrib.at("name") + "\""), std::string::npos) << attrib.at("name");
             break;

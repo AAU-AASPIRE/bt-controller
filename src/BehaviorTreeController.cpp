@@ -117,7 +117,7 @@ bool BehaviorTreeController::handleGenerateXmlModelsOption()
 {
     if (!app_params_.generate_xml_models)
         return false;
-    std::cout << "Generating XML models requires station configuration..." << std::endl;
+    std::cout << "Generating XML models requires module configuration..." << std::endl;
     if (!nodes_registered_)
     {
         registerNodesWithAASConfig();

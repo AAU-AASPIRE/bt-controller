@@ -11,7 +11,7 @@
 
 /// The calls that are open (plan 4.19 (i)): those on their way, by the task they are for, and those that got no answer,
 /// so that nobody knows what the resource did. A failed unit's release waits for its task's: what it would let go (the
-/// station, the shuttle at it) may still be at work. In memory, for this controller's own calls; the journal has them
+/// module, the shuttle at it) may still be at work. In memory, for this controller's own calls; the journal has them
 /// too. Every call runs on a thread of its own, so it is locked.
 namespace exec
 {

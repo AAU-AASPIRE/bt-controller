@@ -205,7 +205,7 @@ namespace trace
             std::string role;
         };
         /// A node's span begun; its id names it in the calls below. Several nodes of one task may be open at once: the
-        /// graph's parallel branches (a station released while the next one works).
+        /// graph's parallel branches (a module released while the next one works).
         std::string beginNode(NodeInfo info, Clock::time_point when = Clock::now());
         /// status: succeeded, failed, halted, skipped
         void endNode(const std::string &span, const std::string &status, Clock::time_point when = Clock::now());
