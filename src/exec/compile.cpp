@@ -235,7 +235,8 @@ namespace exec::compile
         };
 
         std::string write(const std::string &s, const std::string &p, const std::optional<std::string> &value,
-                          Scope &scope, const std::optional<std::pair<std::string, std::string>> &add = std::nullopt)
+                          Scope &scope, const std::optional<std::pair<std::string, std::string>> &add = std::nullopt,
+                          const std::string &reads = "") // what `add` reads of the store besides the old value
         {
             const auto old = scope.fresh("old"), fresh_new = scope.fresh("new"), record = scope.fresh("record"),
                        rp = scope.fresh("rp"), ro = scope.fresh("ro");
@@ -250,7 +251,7 @@ namespace exec::compile
             if (add)
             {
                 inserted = fresh_new;
-                where = where_old + " BIND(" + old + " " + add->first + " " + add->second + " AS " + fresh_new + ")";
+                where = where_old + reads + " BIND(" + old + " " + add->first + " " + add->second + " AS " + fresh_new + ")";
             }
             else
             {
@@ -645,9 +646,12 @@ namespace exec::compile
                         }
                         else if (e->op == "increase" || e->op == "decrease")
                         {
-                            const auto value = scope.value(e->operand, true);
+                            std::string reads;
+                            const auto value = e->operand.kind == Operand::Kind::Formula
+                                                   ? "(" + scope.expression(e->operand, reads) + ")"
+                                                   : scope.value(e->operand, true);
                             operations.push_back(write(s, p, std::nullopt, scope,
-                                                       std::make_pair(std::string(e->op == "increase" ? "+" : "-"), value)));
+                                                       std::make_pair(std::string(e->op == "increase" ? "+" : "-"), value), reads));
                         }
                         else
                             throw Refused(e->path + ": " + e->op);

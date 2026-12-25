@@ -57,7 +57,7 @@ namespace exec::reading
             Element,   // identity: what the store calls it (an AAS's id, or <submodel id>#<path>)
             Parameter, // target: the Operation's variable as a SkillInvocation input names it; output: an output variable
             Fluent,    // property, index (-1: unresolved)
-            Formula,   // text, with $0, $1, … for what `arguments` read (each a Fluent, an Element or a Parameter)
+            Formula,   // text, with $0, $1, … for what `arguments` read (each a Fluent, an Element, a Parameter or a requirement Subject)
         };
         Kind kind = Kind::None;
         std::string type;

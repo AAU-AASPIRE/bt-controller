@@ -260,6 +260,64 @@ TEST(Compile, APlaceIsOccupiedByWhatItsResourceIs)
     EXPECT_NE(leaf.at("post").find("_holder <" + LAB + "OccupiedBy> $task"), std::string::npos) << leaf.at("post");
 }
 
+TEST(Compile, WhatTheCallMeasuredIsCountedByAFormula)
+{
+    using exec::reading::Operand;
+    using exec::reading::Term;
+    const auto &f = fixture();
+    auto reading = f.reading;
+    const std::string module = "https://smartproductionlab.aau.dk/aas/FillingModule", amount = LAB + "MaterialAmount";
+    for (auto &capability : reading.capabilities) // the volume ordered when the call starts, corrected by the weight it answers
+        if (capability.aas == module && capability.meaning == LAB + "Filling")
+        {
+            Operand weight, volume, density, beyond;
+            for (const auto &t : capability.end)
+                if (t.operand.kind == Operand::Kind::Parameter)
+                    (t.operand.output ? weight : volume) = t.operand;
+            ASSERT_EQ(weight.kind, Operand::Kind::Parameter);
+            ASSERT_EQ(volume.kind, Operand::Kind::Parameter);
+            exec::reading::Subject required;
+            required.name = "RequiredDensity";
+            required.kind = exec::reading::Subject::Kind::Requirement;
+            required.target = LAB + "Density";
+            capability.subjects.push_back(required);
+            density.kind = Operand::Kind::Subject;
+            density.index = static_cast<int>(capability.subjects.size()) - 1;
+            beyond.kind = Operand::Kind::Formula;
+            beyond.text = "$0 / $1 - $2";
+            beyond.arguments = {weight, density, volume};
+            Term used;
+            used.kind = Term::Kind::Effect;
+            used.property = amount;
+            used.op = "decrease";
+            for (size_t i = 0; i < capability.subjects.size(); ++i)
+                if (capability.subjects[i].kind == exec::reading::Subject::Kind::Fixed && capability.subjects[i].target == module)
+                    used.subject = static_cast<int>(i);
+            used.operand = volume;
+            capability.start.push_back(used);
+            used.operand = beyond;
+            capability.end.push_back(used);
+        }
+    exec::reading::Knowledge left;
+    left.aas = module;
+    left.property = amount;
+    left.value_type = "number";
+    left.kind = "asserted";
+    reading.knowledge.push_back(left);
+    const auto compiled = exec::compile::compile(f.graph, f.line, reading, f.info.product);
+    const auto &leaf = compiled.leaves.at("ProcessStructures/Main/Processes/Filling");
+    const auto ordered = exec::compile::literal(2.0), density = exec::compile::literal(1.0); // as the product states them
+    EXPECT_NE(leaf.at("start").find(" - " + ordered + " AS "), std::string::npos) << leaf.at("start");
+    const auto endings = nlohmann::json::parse(leaf.at("outcomes"));
+    ASSERT_FALSE(endings.empty());
+    for (const auto &ending : endings) // in tolerance or not
+    {
+        const auto update = ending.at("update").get<std::string>();
+        EXPECT_NE(update.find("<" + amount + "> "), std::string::npos) << update;
+        EXPECT_NE(update.find(" - ($out_fillweight / " + density + " - " + ordered + ") AS "), std::string::npos) << update;
+    }
+}
+
 namespace
 {
     exec::reading::Operand number(double value)
