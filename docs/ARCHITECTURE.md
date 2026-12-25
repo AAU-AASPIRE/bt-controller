@@ -51,6 +51,11 @@ moves on by itself; where half of it or less is left before one ends (`runsOut`,
 not planned yet is not admitted. A makespan in the trace is then that of the units planned; `inputs` says how many come
 `later`.
 
+A leaf that starts with a claim (a StartToStart edge) starts with its turn, not with its call. The solver gives such a claim
+a turn of its own: after its predecessors, and after every unit before it on the instance has taken it, not left it. A leaf
+that ends no earlier than a claim (EndToEnd) is planned to end with it at the earliest; `exec_planned`'s `assumed_ms` is what
+it takes without that wait, and it is `late` by its own time only.
+
 ## The Process AAS
 
 The controller compiles its process graph (submodel `ProcessStructures`, aas-model's spec 17) into the unit's tree
@@ -122,7 +127,15 @@ same way everywhere. `Leaf`: a `Step` (`node`, `resource`, `role`) over Pre (`pr
 `results`, `outcomes`), the outcome the plan assumed (`planned`), Post (`post`); `bindings` binds them all.
 `OccupyLeaf` is the same in the task's turn at `occupies` (`WaitTurn` over the whole leaf, the batch's `@turns`: a
 task waiting checks, writes and asks nothing), with the call made only once the store shows `occupies` free of other tasks (`wait_ms`),
-and made again while the resource answers `NotPermitted` (`retry_ms`); any other error fails it. JSON objects
+and made again while the resource answers `NotPermitted` (`retry_ms`); any other error fails it. What an edge with a
+Relation orders (execution model 17.1, D82) is in both: a leaf waits, once its call has ended and before Post, with its Invariant
+still checked, for the leaves it ends no earlier than (`ends_after`: their done flags; `EndsAfter`), and an `OccupyLeaf` sets its
+`begun` flag as soon as its turn has come, if `approach` then has a row (the resource is free, or in Production and held by a
+task that serves a unit), else once the resource is occupied. The turn comes to one task at a time and for good (`Turns`): nobody
+else occupies the resource before that task is on it or has ended. So a carrier is on its way to a station that still serves
+another unit, one at a time to each. `approach`'s `?held`, whether another task was on the resource, is the claim's flag `held`; a leaf
+that ends after such a claim (`ahead_of`) writes `ahead_ms`, how long it had run when the last of `ends_after` was done, and its
+time is then not learned from. JSON objects
 cannot pass a SubTree port (BT.CPP reads a value in braces as a blackboard key), so `outcomes` and `parameters` go
 as arrays (`[{outcome, update, awaits, bindings}]`, `[{name, value}]`). Every port is given, `""` where the leaf has
 nothing: under `_autoremap` BT.CPP 4.11.2 does not apply an empty model default, and an empty condition holds.

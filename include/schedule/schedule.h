@@ -58,14 +58,26 @@ namespace schedule
         std::map<std::string, Time> first = {};
     };
 
+    /// Which ends of its two leaves a Precedes orders (execution model 17.1, D82).
+    enum class Relation
+    {
+        EndToStart,
+        StartToStart,
+        EndToEnd
+    };
+
     /// `first` ends before `second` starts, by at least `min_delay` and, where given, at most `max_delay` (a timing
-    /// limit: stoppered within 5 min of filling).
+    /// limit: stoppered within 5 min of filling). StartToStart: `second` starts no earlier than `first`, or, where `first`
+    /// occupies an instance (a span's), than its turn there comes: every unit before it has taken the instance, the last
+    /// may be on it still. EndToEnd: `second` ends no earlier than `first`, and takes that much longer (a carrier waiting
+    /// on its way). These two have no delays.
     struct Precedes
     {
         std::string first;
         std::string second;
         Time min_delay = 0;
-        std::optional<Time> max_delay;
+        std::optional<Time> max_delay = std::nullopt;
+        Relation relation = Relation::EndToStart;
     };
 
     /// `role` is occupied from `first`'s start to `last`'s end (an Occupying to its Releasing).
@@ -124,8 +136,8 @@ namespace schedule
         std::map<std::string, std::set<std::string>> learned; // leaf -> the instances whose duration was learned (D65)
     };
 
-    /// A leaf of a unit as scheduled; `reason`: the constraint that holds its start ("after <leaf>", "after <task> on
-    /// <instance>", "<instance> available", "release", "now", "timing limit before <leaf>"; "ran" and "running" for
+    /// A leaf of a unit as scheduled; `reason`: the constraint that holds its start ("after <leaf>", "with <leaf>" (a
+    /// StartToStart), "after <task> on <instance>", "<instance> available", "release", "now", "timing limit before <leaf>"; "ran" and "running" for
     /// what has started; "slack" where none is tight, in a schedule not proven optimal).
     struct Planned
     {
@@ -134,7 +146,7 @@ namespace schedule
         Time start = 0;
         Time end = 0;
         std::optional<std::string> instance;
-        Time duration = 0;
+        Time duration = 0; // what it takes: less than from start to end where it waits for another's end (an EndToEnd)
         std::string reason;
     };
 

@@ -236,7 +236,9 @@ namespace bt_nodes
     /// have ended (`after`: their done flags, blackboard keys, ';'-separated), and is skipped (its `done` flag
     /// "skipped", SUCCESS without its child) where one of them was or a guard does not hold (`when`: `key=value`
     /// pairs, the outcome the leaf before it answered); with `join` Any, only where none of the guards holds (each edge
-    /// into it is one: an unguarded edge `done_NN=ran`). Its child run, its flag is "ran".
+    /// into it is one: an unguarded edge `done_NN=ran`). Its child run, its flag is "ran". `begun`: the flag another
+    /// chain starts with (a StartToStart edge from the chain's first leaf): "ran" once its child starts, or, where the leaf
+    /// has a `turn` to wait for (an OccupyLeaf, which then sets it), at its end at the latest.
     class After : public BT::DecoratorNode
     {
     public:
@@ -247,6 +249,24 @@ namespace bt_nodes
 
     private:
         bool started_ = false;
+    };
+
+    /// <EndsAfter firsts="done_03;done_04"> call </EndsAfter>: what an EndToEnd edge orders (execution model 17.1): it ends
+    /// once its child has succeeded and each leaf in `firsts` has ended or is skipped (their done flags). Its child is not
+    /// run again while it waits. Where one of the `held` flags is "true" as it starts (the resource one of them occupies still
+    /// served another task), how long it had run when the last of them ended is the node's `ahead_ms` in the trace. Without
+    /// `firsts` it is its child.
+    class EndsAfter : public BT::DecoratorNode
+    {
+    public:
+        EndsAfter(const std::string &name, const BT::NodeConfig &config);
+        static BT::PortsList providedPorts();
+        BT::NodeStatus tick() override;
+        void halt() override;
+
+    private:
+        bool started_ = false, met_ = false, ran_ = false, ahead_ = false;
+        trace::Clock::time_point since_;
     };
 
     class Step : public BT::DecoratorNode

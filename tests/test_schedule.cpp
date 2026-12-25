@@ -294,6 +294,99 @@ TEST(Schedule, AUnitNextOnAnInstanceKeepsItsPlaceThere)
     EXPECT_EQ(nlohmann::json(p).get<Problem>().units[0].committed, p.units[0].committed);
 }
 
+namespace
+{
+    /// The vial that sets off once it is next at the next station: the station is occupied before the move ends (execution
+    /// model 17.1), and the station before is released once the next one is its own.
+    Process driving_ahead()
+    {
+        Process process = vial();
+        process.precedes = {{"OccupyShuttle", "OccupyFiller"}, {"OccupyFiller", "MoveToFiller", 0, std::nullopt, Relation::StartToStart},
+                            {"OccupyFiller", "MoveToFiller", 0, std::nullopt, Relation::EndToEnd}, {"MoveToFiller", "Fill"},
+                            {"Fill", "OccupyUnloader"}, {"OccupyUnloader", "MoveToUnloader", 0, std::nullopt, Relation::StartToStart},
+                            {"OccupyUnloader", "MoveToUnloader", 0, std::nullopt, Relation::EndToEnd},
+                            {"OccupyUnloader", "ReleaseFiller", 0, std::nullopt, Relation::StartToStart},
+                            {"MoveToUnloader", "ReleaseShuttle"}, {"MoveToUnloader", "Unload"}, {"Unload", "ReleaseUnloader"}};
+        return process;
+    }
+
+    /// The same, each station occupied before the move there starts.
+    Process one_after_the_other()
+    {
+        Process process = driving_ahead();
+        std::vector<Precedes> plain;
+        for (const auto &p : process.precedes)
+            if (p.relation != Relation::EndToEnd)
+                plain.push_back({p.first, p.second});
+        process.precedes = plain;
+        return process;
+    }
+}
+
+TEST(Schedule, AUnitSetsOffWhileTheOneBeforeItIsStillThere)
+{
+    auto s = solve(problem(line(), driving_ahead(), units(3)));
+    ASSERT_EQ(s.status, "optimal");
+    std::vector<std::string> order;
+    for (const auto &held : s.order["filler1"])
+        order.push_back(held.task);
+    ASSERT_EQ(order.size(), 3u);
+    for (std::size_t i = 1; i < order.size(); ++i)
+    {
+        const auto *before = s.at(order[i - 1], "ReleaseFiller"), *claim = s.at(order[i], "OccupyFiller"),
+                   *move = s.at(order[i], "MoveToFiller");
+        EXPECT_GE(claim->start, before->end) << "the filler is held by one at a time";
+        EXPECT_LT(move->start, before->end) << "on its way before the other has left";
+        EXPECT_GE(move->start, s.at(order[i - 1], "OccupyFiller")->end) << "but only once it is the next there";
+        EXPECT_GE(move->end, claim->end) << "and there no earlier than the filler is its own";
+        EXPECT_GE(s.at(order[i], "Fill")->start, move->end);
+    }
+    // the one behind waits at the filler, not the filler for the move
+    EXPECT_EQ(s.at(order[1], "Fill")->start, s.at(order[0], "ReleaseFiller")->end + 100);
+    EXPECT_LT(*s.makespan, *solve(problem(line(), one_after_the_other(), units(3))).makespan);
+}
+
+TEST(Schedule, WhatStartsWithAnotherSaysSo)
+{
+    auto s = solve(problem(line(), driving_ahead(), units(1)));
+    ASSERT_EQ(s.status, "optimal");
+    EXPECT_EQ(s.at(task(1), "MoveToFiller")->reason, "with OccupyFiller");
+    EXPECT_EQ(s.at(task(1), "MoveToFiller")->start, s.at(task(1), "OccupyFiller")->start);
+    EXPECT_EQ(s.at(task(1), "Fill")->reason, "after MoveToFiller");
+}
+
+TEST(Schedule, AMoveUnderWayEndsOnceItsStationIsItsOwn)
+{
+    // unit 1 fills until 21000; unit 2 has its turn and is on its way since 3000; unit 3 may not set off before 2 is there
+    auto all = units(3);
+    all[0].assigned = {{"shuttle", "shuttle1"}, {"filler", "filler1"}};
+    all[0].progress = {{"OccupyShuttle", 0, 100}, {"OccupyFiller", 100, 200}, {"MoveToFiller", 100, 4100}, {"Fill", 4100, std::nullopt}};
+    all[1].assigned = {{"shuttle", "shuttle2"}, {"filler", "filler1"}};
+    all[1].progress = {{"OccupyShuttle", 0, 100}, {"MoveToFiller", 3000, std::nullopt}};
+    all[1].committed = {"OccupyFiller"};
+    all[2].assigned = {{"shuttle", "shuttle3"}, {"filler", "filler1"}};
+    all[2].progress = {{"OccupyShuttle", 0, 100}};
+    auto p = problem(line(), driving_ahead(), all);
+    p.now = 10000;
+    auto s = solve(p);
+    ASSERT_TRUE(s.solved()) << s.status;
+    const auto taken = s.at(task(2), "OccupyFiller")->end;
+    EXPECT_GE(taken, 24100) << "after the first unit's filling";
+    EXPECT_EQ(s.at(task(2), "MoveToFiller")->end, taken) << "it arrived long ago, and waits";
+    EXPECT_EQ(s.at(task(2), "MoveToFiller")->duration, 4000) << "what the move takes, not its wait";
+    EXPECT_GE(s.at(task(3), "MoveToFiller")->start, taken);
+    EXPECT_EQ(s.at(task(3), "OccupyFiller")->start, s.at(task(2), "ReleaseFiller")->end);
+}
+
+TEST(Schedule, ARelationIsKeptInTheJson)
+{
+    const auto p = problem(line(), driving_ahead(), units(2));
+    const nlohmann::json j = p;
+    EXPECT_EQ(j["processes"][0]["precedes"][1]["relation"], "StartToStart");
+    EXPECT_FALSE(j["processes"][0]["precedes"][0].contains("relation"));
+    EXPECT_EQ(nlohmann::json(j.get<Problem>()), j);
+}
+
 TEST(Schedule, AReferenceToNothingIsRefused)
 {
     auto s = solve(problem(line(), vial({{"Fill", "Stopper"}}), units(1)));

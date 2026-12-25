@@ -69,7 +69,17 @@ namespace exec::graph
         bool needsAll() const { return join == ALL; }
     };
 
-    /// first ends before second starts; guarded by an outcome of first's capability (its meaning) or by a Guard.
+    /// Which ends of its two processes an edge orders (17.1, D82): second starts once first has ended (an edge without a
+    /// Relation), second starts once first has started, or second ends once first has ended.
+    enum class Relation
+    {
+        EndToStart,
+        StartToStart,
+        EndToEnd
+    };
+
+    /// first ends before second starts, or as its relation says; guarded by an outcome of first's capability (its meaning)
+    /// or by a Guard, where it is EndToStart.
     struct Edge
     {
         std::string path;
@@ -77,7 +87,10 @@ namespace exec::graph
         std::string second;
         std::optional<std::string> outcome;
         std::optional<std::string> condition;
+        Relation relation = Relation::EndToStart;
 
+        /// Whether it decides that second runs, and when it starts (17.2): every one but an EndToEnd.
+        bool decides() const { return relation != Relation::EndToEnd; }
         bool guarded() const { return outcome.has_value() || condition.has_value(); }
     };
 
@@ -100,6 +113,8 @@ namespace exec::graph
         /// Each process -> whether it runs or is skipped (section 17.2 (3)), where `holds` says of each guarded edge whether
         /// its guard holds once its first process has succeeded.
         std::map<std::string, bool> runs(const std::function<bool(const Edge &)> &holds) const;
+        /// Whether `first` starts before `second` does by the order, whatever each edge's relation.
+        bool startsBefore(const std::string &first, const std::string &second) const;
     };
 
     /// The submodel of a Process AAS's possible structures, and one of them, a collection in it.

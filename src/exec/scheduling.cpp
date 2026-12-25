@@ -361,7 +361,10 @@ namespace exec::scheduling
         }
         for (const auto &edge : graph.edges)
             if (leaves.count(edge.first) && leaves.count(edge.second))
-                process.precedes.push_back({edge.first, edge.second, 0, std::nullopt});
+                process.precedes.push_back({edge.first, edge.second, 0, std::nullopt,
+                                            edge.relation == graph::Relation::StartToStart ? schedule::Relation::StartToStart
+                                            : edge.relation == graph::Relation::EndToEnd   ? schedule::Relation::EndToEnd
+                                                                                           : schedule::Relation::EndToStart});
 
         // Formula Durations (D60): walked in order, each role's instance where the leaf before it left it.
         const auto capabilityOf = [&](const std::string &instance, const graph::Process &p)
@@ -646,7 +649,9 @@ namespace exec::scheduling
     {
         const auto paths = pathsByName(graph);
         for (const auto &unit : running)
-            for (const auto &[path, ran] : lastRuns(paths, unit))
+        {
+            const auto runs = lastRuns(paths, unit);
+            for (const auto &[path, ran] : runs)
             {
                 const auto &p = graph.processes.at(path);
                 // an Occupying waits for another unit: what that one runs is what is late
@@ -655,6 +660,24 @@ namespace exec::scheduling
                 const auto *planned = schedule.at(unit.task, path);
                 if (!planned)
                     continue;
+                // one that ends no earlier than another (an EndToEnd) waits for that one, and is as late as it was
+                bool waits = false;
+                schedule::Time behind = 0;
+                for (const auto &edge : graph.edges)
+                {
+                    if (edge.second != path || edge.relation != graph::Relation::EndToEnd)
+                        continue;
+                    const auto *before = schedule.at(unit.task, edge.first);
+                    if (!before)
+                        continue; // on a branch not taken
+                    const auto first = runs.find(edge.first);
+                    if (first == runs.end() || !first->second->end)
+                        waits = true;
+                    else
+                        behind = std::max(behind, *first->second->end - before->end);
+                }
+                if (waits)
+                    continue;
                 schedule::Time margin = planned->duration / 2;
                 if (planned->instance)
                     if (const auto *c = compile::planned(reading, *planned->instance, p.capability, p.name))
@@ -662,9 +685,10 @@ namespace exec::scheduling
                             margin = std::llround(l->residual == "Ratio" && l->p50 > 0
                                                       ? planned->duration * (*l->p95 / l->p50 - 1)
                                                       : (*l->p95 - l->p50) * 1000.0);
-                if (now > planned->end + std::max(margin, least))
+                if (now > planned->end + behind + std::max(margin, least))
                     return unit.task + " " + p.name;
             }
+        }
         return "";
     }
 

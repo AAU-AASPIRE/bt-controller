@@ -7,8 +7,10 @@
         <AwaitQuery name="Start shown" queries="{start_awaits}" bindings="{bindings}" check="Await"/>
         <ReactiveSequence name="While the call runs">
           <Predicate name="Invariant" query="{invariant}" bindings="{bindings}" check="Invariant"/>
+          <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}">
           <Skill name="Call" capability="{capability}" subjects="{subjects}" call="{call}" parameters="{parameters}"
                  results="{results}" outcomes="{outcomes}" outcome="{outcome}" error="{error}"/>
+          </EndsAfter>
         </ReactiveSequence>
         <ScriptCondition name="Planned outcome" code="planned == '' || outcome == planned"/>
         <Predicate name="Post" query="{post}" bindings="{bindings}" check="Post"/>
@@ -22,8 +24,16 @@
         <Predicate name="Pre" query="{pre}" bindings="{bindings}" check="Pre"/>
         <Update name="Start" update="{start}" bindings="{bindings}"/>
         <AwaitQuery name="Start shown" queries="{start_awaits}" bindings="{bindings}" check="Await"/>
+        <ForceSuccess name="What waits for the turn">
+          <Sequence name="The turn has come">
+            <ScriptCondition name="Something waits" code="approach != ''"/>
+            <Bind name="Free, or with a unit" query="{approach}" bindings="occupied={occupies};task={task}"/>
+            <Script name="May begin" code="begun:='ran'"/>
+          </Sequence>
+        </ForceSuccess>
         <ReactiveSequence name="While the call runs">
           <Predicate name="Invariant" query="{invariant}" bindings="{bindings}" check="Invariant"/>
+          <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}">
           <Sequence name="Claim">
             <Script name="Claim begins" code="_claim_failed:=false"/>
             <RetryUntilSuccessful name="Until the resource serves the task" num_attempts="-1">
@@ -48,6 +58,7 @@
             </RetryUntilSuccessful>
             <ScriptCondition name="Claimed" code="_claim_failed == false"/>
           </Sequence>
+          </EndsAfter>
         </ReactiveSequence>
         <ScriptCondition name="Planned outcome" code="planned == '' || outcome == planned"/>
         <Predicate name="Post" query="{post}" bindings="{bindings}" check="Post"/>
@@ -71,6 +82,8 @@
       <input_port name="call" default="">the SkillInvocation's hash the plan was made with</input_port>
       <input_port name="parameters" default="">the inputs the plan gives, [{name, value}]</input_port>
       <input_port name="results" default="">the blackboard prefix of the answer's outputs and invocation</input_port>
+      <input_port name="ends_after" default="">the done flags of the leaves it ends no earlier than, ';'-separated</input_port>
+      <input_port name="ahead_of" default="">the held flags of those, ';'-separated</input_port>
       <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>
       <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>
     </SubTree>
@@ -89,9 +102,14 @@
       <input_port name="call" default="">the SkillInvocation's hash the plan was made with</input_port>
       <input_port name="parameters" default="">the inputs the plan gives, [{name, value}]</input_port>
       <input_port name="results" default="">the blackboard prefix of the answer's outputs and invocation</input_port>
+      <input_port name="ends_after" default="">the done flags of the leaves it ends no earlier than, ';'-separated</input_port>
+      <input_port name="ahead_of" default="">the held flags of those, ';'-separated</input_port>
       <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>
       <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>
       <input_port name="occupies">the resource the task occupies: its IRI, or {key}</input_port>
+      <input_port name="approach" default="">a SELECT on $occupied and $task: a row where what waits for its turn may begin once it has come, its ?held whether another task is on the resource still</input_port>
+      <inout_port name="begun">the flag those wait for: "ran"</inout_port>
+      <inout_port name="held">that ?held: "true" or "false"</inout_port>
       <input_port name="wait_ms" default="900000">how long to wait for another task to release it (a skill's longest run)</input_port>
       <input_port name="retry_ms" default="200">the pause before a refused claim is made again</input_port>
     </SubTree>

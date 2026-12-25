@@ -6,6 +6,7 @@
 #include <ortools/util/sorted_interval_list.h>
 
 #include <algorithm>
+#include <functional>
 #include <set>
 
 /// The model: per unit and role a choice of one eligible instance; per leaf a start and an end, its duration the
@@ -15,6 +16,10 @@
 /// rescheduling fixes what has run and starts the rest at `now`. What has run is a fact, not constrained: a leaf that
 /// has started need not come after its predecessors, and a span whose last leaf has started no longer excludes others
 /// (the line hands over within milliseconds, which would make the facts infeasible).
+///
+/// A leaf that may start once an Occupying has its turn (a StartToStart) waits for the unit before it to have *taken* the
+/// instance, not to have left it: each such Occupying has a turn, no earlier than its predecessors' ends, and the time from
+/// its turn to its end overlaps no other's on the instance. So one unit at most is on its way to an instance still held.
 ///
 /// Two solves, lexicographic: the tardiness, then the makespan; then, with those held and the first solution as hint,
 /// the sum of the starts, so that every leaf starts as early as the order allows and its reason is a tight constraint
@@ -150,6 +155,8 @@ namespace schedule
             bool leaving = false;   // its last leaf has started: no longer in the others' way
             bool started = false;   // its first leaf has
             bool committed = false; // next on the instance (Unit::committed)
+            sat::IntVar turn;       // when its turn on the instance has come, and when it has taken it: its first leaf's
+            sat::IntVar taken;      // turn (its start, where nothing waits for that) and end
         };
 
         using Key = std::pair<std::string, std::string>; // (task, leaf or role)
@@ -215,7 +222,10 @@ namespace schedule
             std::map<Key, std::map<std::string, sat::BoolVar>> choice_; // (task, role) -> instance -> literal
             std::map<std::string, std::map<std::string, sat::BoolVar>> first_; // instance -> task: it is the first there
             std::map<Key, sat::IntVar> start_, end_;                     // (task, leaf)
+            std::map<Key, sat::IntVar> turn_;                            // (task, Occupying another leaf starts with)
+            std::map<Key, sat::LinearExpr> own_;                         // how long a leaf takes that may wait for another's end
             std::map<std::string, std::vector<OnInstance>> on_;
+            std::set<int> turns_;                                        // those of turn_, by the variable's index
             std::map<std::string, sat::IntVar> unit_start_, unit_end_;
             std::vector<sat::IntVar> tardiness_;
             sat::IntVar makespan_;
@@ -274,7 +284,23 @@ namespace schedule
                     for (const auto &next : spans)
                         for (const auto &other : spans)
                             if (next.committed && !other.committed && !other.started && next.task != other.task)
+                            {
                                 cp_.AddLessOrEqual(next.end, other.start).OnlyEnforceIf({next.present, other.present});
+                                cp_.AddLessOrEqual(next.taken, other.turn).OnlyEnforceIf({next.present, other.present});
+                            }
+                    // From its turn to when it has taken the instance each is alone; those that have or are next: above.
+                    if (std::any_of(spans.begin(), spans.end(), [&](const auto &s) { return turns_.count(s.turn.index()) > 0; }))
+                    {
+                        std::vector<sat::IntervalVar> approaches;
+                        for (const auto &span : spans)
+                            if (!span.started && !span.committed)
+                            {
+                                auto size = newTime(span.task + " " + span.role + " approached");
+                                cp_.AddEquality(size, span.taken - span.turn);
+                                approaches.push_back(cp_.NewOptionalIntervalVar(span.turn, size, span.taken, span.present));
+                            }
+                        cp_.AddNoOverlap(approaches);
+                    }
                 }
                 // A unit is an instance's first where it is there before every other, and where units are there one is.
                 for (const auto &[instance, tasks] : first_)
@@ -322,6 +348,13 @@ namespace schedule
                 }
             }
 
+            /// When the leaf may run: an Occupying's turn, where another leaf starts with it, else its start.
+            sat::IntVar turnOr(const std::string &task, const std::string &leaf) const
+            {
+                const auto turn = turn_.find({task, leaf});
+                return turn != turn_.end() ? turn->second : start_.at({task, leaf});
+            }
+
             void addUnit(const Unit &unit, const Process &process)
             {
                 const auto &task = unit.task;
@@ -346,6 +379,14 @@ namespace schedule
                     cp_.AddExactlyOne(one);
                 }
                 std::vector<sat::LinearExpr> starts, ends;
+                std::map<std::string, std::vector<std::string>> ends_after; // leaf -> the firsts of its EndToEnds
+                std::set<std::string> begun;                                // the firsts of StartToStarts
+                for (const auto &p : process.precedes)
+                    if (p.relation == Relation::EndToEnd)
+                        ends_after[p.second].push_back(p.first);
+                    else if (p.relation == Relation::StartToStart)
+                        begun.insert(p.first);
+                std::vector<std::function<void()>> late;                    // once every leaf has its variables
                 for (const auto &leaf : process.leaves)
                 {
                     Key key{task, leaf.path};
@@ -374,7 +415,26 @@ namespace schedule
                         }
                     }
                     auto ran = progress.find(leaf.path);
-                    if (ran == progress.end())
+                    const auto firsts = ends_after.find(leaf.path);
+                    if (firsts != ends_after.end() && (ran == progress.end() || !ran->second->end))
+                    {
+                        own_.emplace(key, d);
+                        const bool running = ran != progress.end();
+                        if (running)
+                            cp_.AddEquality(s, ran->second->start);
+                        else
+                            cp_.AddGreaterOrEqual(s, std::max(now, unit.release));
+                        late.push_back([this, e, s, d, running, now, &task, paths = firsts->second]
+                                       {
+                                           std::vector<sat::LinearExpr> none_before{s + d};
+                                           if (running)
+                                               none_before.emplace_back(now);
+                                           for (const auto &path : paths)
+                                               none_before.emplace_back(end_.at({task, path}));
+                                           cp_.AddMaxEquality(e, none_before);
+                                       });
+                    }
+                    else if (ran == progress.end())
                     {
                         cp_.AddGreaterOrEqual(s, std::max(now, unit.release));
                         cp_.AddEquality(e, s + d);
@@ -394,12 +454,30 @@ namespace schedule
                     starts.emplace_back(s);
                     ends.emplace_back(e);
                 }
+                for (const auto &constrain : late)
+                    constrain();
+                for (const auto &span : process.spans) // an Occupying another leaf starts with: its turn, apart from its start
+                    if (begun.count(span.first) && !progress.count(span.first))
+                    {
+                        auto turn = newTime("turn " + task + " " + span.first);
+                        const bool next = std::find(unit.committed.begin(), unit.committed.end(), span.first) != unit.committed.end();
+                        cp_.AddLessOrEqual(turn, start_.at({task, span.first}));
+                        cp_.AddGreaterOrEqual(turn, next ? 0 : std::max(now, unit.release)); // next there: it has come
+                        turn_.emplace(Key{task, span.first}, turn);
+                        turns_.insert(turn.index());
+                    }
                 for (const auto &p : process.precedes)
                 {
-                    if (progress.count(p.second))
+                    if (progress.count(p.second) || p.relation == Relation::EndToEnd)
                         continue;
+                    if (p.relation == Relation::StartToStart)
+                    {
+                        const auto turn = turn_.find({task, p.first});
+                        cp_.AddGreaterOrEqual(turnOr(task, p.second), turn != turn_.end() ? turn->second : start_.at({task, p.first}));
+                        continue;
+                    }
                     auto first = end_.at({task, p.first});
-                    auto second = start_.at({task, p.second});
+                    auto second = turnOr(task, p.second);
                     cp_.AddGreaterOrEqual(second, first + p.min_delay);
                     if (p.max_delay)
                         cp_.AddLessOrEqual(second, first + *p.max_delay)
@@ -417,7 +495,8 @@ namespace schedule
                     for (const auto &[instance, present] : choice_.at({task, span.role}))
                     {
                         auto interval = cp_.NewOptionalIntervalVar(s, size, e, present);
-                        on_[instance].push_back({interval, task, span.role, s, e, present, leaving, started, committed});
+                        on_[instance].push_back({interval, task, span.role, s, e, present, leaving, started, committed,
+                                                 turnOr(task, span.first), end_.at({task, span.first})});
                         const Time available = instances_.at(instance)->available;
                         if (available > now && !started)
                             cp_.AddGreaterOrEqual(s, available)
@@ -523,7 +602,7 @@ namespace schedule
                 auto value = [&](const sat::IntVar &x) { return sat::SolutionIntegerValue(found, x); };
                 cp_.ClearHints();
                 std::vector<sat::IntVar> all{makespan_};
-                for (const auto *vars : {&start_, &end_})
+                for (const auto *vars : {&start_, &end_, &turn_})
                     for (const auto &[_, v] : *vars)
                         all.push_back(v);
                 for (const auto *vars : {&unit_start_, &unit_end_})
@@ -613,7 +692,9 @@ namespace schedule
                             reason = it->second->end ? "ran" : "running";
                         else
                             reason = this->reason(unit, process, leaf.path, s, r, found);
-                        found.planned.push_back({unit.task, leaf.path, s, e, instance, e - s, reason});
+                        const auto own = own_.find(key); // without what it waits
+                        const Time takes = own == own_.end() ? e - s : sat::SolutionIntegerValue(r, own->second);
+                        found.planned.push_back({unit.task, leaf.path, s, e, instance, takes, reason});
                     }
                 }
                 found.n = mostAtOnce(units);
@@ -628,7 +709,7 @@ namespace schedule
                 auto value = [&](const sat::IntVar &x) { return sat::SolutionIntegerValue(r, x); };
                 const auto &task = unit.task;
                 for (const auto &p : process.precedes)
-                    if (p.second == path && value(end_.at({task, p.first})) + p.min_delay == start)
+                    if (p.relation == Relation::EndToStart && p.second == path && value(end_.at({task, p.first})) + p.min_delay == start)
                         return "after " + p.first + (p.min_delay ? " +" + std::to_string(p.min_delay) : "");
                 for (const auto &span : process.spans)
                 {
@@ -648,6 +729,9 @@ namespace schedule
                     if (start > 0 && start == instances_.at(instance)->available)
                         return instance + " available";
                 }
+                for (const auto &p : process.precedes)
+                    if (p.relation == Relation::StartToStart && p.second == path && value(turnOr(task, p.first)) == start)
+                        return "with " + p.first;
                 if (start == std::max(problem_.now, unit.release))
                     return unit.release > problem_.now ? "release" : "now";
                 for (const auto &p : process.precedes)
@@ -756,6 +840,8 @@ namespace schedule
             {
                 nlohmann::json edge{{"first", x.first}, {"second", x.second}, {"min_delay", x.min_delay}};
                 optional_to(edge, "max_delay", x.max_delay);
+                if (x.relation != Relation::EndToStart)
+                    edge["relation"] = x.relation == Relation::StartToStart ? "StartToStart" : "EndToEnd";
                 precedes.push_back(edge);
             }
             auto &spans = process["spans"] = nlohmann::json::array();
@@ -815,8 +901,14 @@ namespace schedule
                 process.leaves.push_back(leaf);
             }
             for (const auto &x : p.value("precedes", nlohmann::json::array()))
+            {
+                const auto relation = x.value("relation", std::string());
                 process.precedes.push_back({x.at("first"), x.at("second"), valueOr<Time>(x, "min_delay", 0),
-                                            optional_from<Time>(x, "max_delay")});
+                                            optional_from<Time>(x, "max_delay"),
+                                            relation == "StartToStart" ? Relation::StartToStart
+                                            : relation == "EndToEnd"   ? Relation::EndToEnd
+                                                                       : Relation::EndToStart});
+            }
             for (const auto &s : p.value("spans", nlohmann::json::array()))
                 process.spans.push_back({s.at("role"), s.at("first"), s.at("last")});
             process.assumed = pairsFrom(p, "assumed");

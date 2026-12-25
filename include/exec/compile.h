@@ -19,8 +19,10 @@
 /// The tree: the graph's maximal chains (a leaf whose one successor has it as its one predecessor, by an unguarded
 /// edge) each a Sequence, all in one Parallel; a chain starts once the chains before it have ended (`After`, on their
 /// done flags), and is skipped where no edge into it is true, or, where its Join is All, not every one (section 17.2 (3)): an
-/// edge is true where the leaf before it ran and its guard holds (the outcome that leaf answered, `outcome_NN`). Several
-/// units run one tree each.
+/// edge is true where the leaf before it ran and its guard holds (the outcome that leaf answered, `outcome_NN`). An edge
+/// with a Relation (17.1, D82) joins no chain: a leaf that starts with another waits for that one's begun flag, which for
+/// a claim is its turn (17.4), and one that ends no earlier than another waits for it at its own end (`EndsAfter`).
+/// Several units run one tree each.
 namespace exec::compile
 {
     struct Refused : std::runtime_error

@@ -28,6 +28,8 @@ namespace bt_nodes
       <input_port name="call" default="">the SkillInvocation's hash the plan was made with</input_port>
       <input_port name="parameters" default="">the inputs the plan gives, [{name, value}]</input_port>
       <input_port name="results" default="">the blackboard prefix of the answer's outputs and invocation</input_port>
+      <input_port name="ends_after" default="">the done flags of the leaves it ends no earlier than, ';'-separated</input_port>
+      <input_port name="ahead_of" default="">the held flags of those, ';'-separated</input_port>
       <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>
       <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>)";
 
@@ -38,6 +40,10 @@ namespace bt_nodes
 
         const char *INVARIANT = R"(
           <Predicate name="Invariant" query="{invariant}" bindings="{bindings}" check="Invariant"/>)";
+
+        // Under the Invariant, which is checked while the leaf waits for another's end too (17.2 (4)).
+        const char *ENDS_AFTER = R"(
+          <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}">)";
 
         const char *SKILL = R"(
           <Skill name="Call" capability="{capability}" subjects="{subjects}" call="{call}" parameters="{parameters}"
@@ -55,7 +61,9 @@ namespace bt_nodes
         // (WaitTurn, step 7 (b)): a task waiting for its turn checks nothing, writes nothing and asks the store nothing,
         // so every task of a batch can be spawned at once. The call is made once the store shows the resource free
         // of other tasks, and made again while the resource refuses it (NotPermitted: another task took it first and
-        // the store does not show it yet); any other failure fails the leaf (open question 24).
+        // the store does not show it yet); any other failure fails the leaf (open question 24). What waits only for the turn
+        // (a StartToStart edge from it: the task's way there, D82) begins as soon as it has come, where nobody is on the
+        // resource but a task that leaves by its own graph (`approach`, asked once); else once the resource is occupied.
         const std::string claim = R"(
           <Sequence name="Claim">
             <Script name="Claim begins" code="_claim_failed:=false"/>
@@ -86,7 +94,8 @@ namespace bt_nodes
   <BehaviorTree ID="Leaf">
     <Step node="{node}" resource="{resource}" role="{role}">
       <Sequence>)") + CONDITIONS_BEFORE + R"(
-        <ReactiveSequence name="While the call runs">)" + INVARIANT + SKILL + R"(
+        <ReactiveSequence name="While the call runs">)" + INVARIANT + ENDS_AFTER + SKILL + R"(
+          </EndsAfter>
         </ReactiveSequence>)" + CONDITIONS_AFTER + R"(
       </Sequence>
     </Step>
@@ -95,7 +104,15 @@ namespace bt_nodes
     <Step node="{node}" resource="{resource}" role="{role}">
       <WaitTurn name="Turn" resource="{occupies}">
       <Sequence>)" + CONDITIONS_BEFORE + R"(
-        <ReactiveSequence name="While the call runs">)" + INVARIANT + claim + R"(
+        <ForceSuccess name="What waits for the turn">
+          <Sequence name="The turn has come">
+            <ScriptCondition name="Something waits" code="approach != ''"/>
+            <Bind name="Free, or with a unit" query="{approach}" bindings="occupied={occupies};task={task}"/>
+            <Script name="May begin" code="begun:='ran'"/>
+          </Sequence>
+        </ForceSuccess>
+        <ReactiveSequence name="While the call runs">)" + INVARIANT + ENDS_AFTER + claim + R"(
+          </EndsAfter>
         </ReactiveSequence>)" + CONDITIONS_AFTER + R"(
       </Sequence>
       </WaitTurn>
@@ -106,6 +123,9 @@ namespace bt_nodes
     </SubTree>
     <SubTree ID="OccupyLeaf">)" + PORTS + R"(
       <input_port name="occupies">the resource the task occupies: its IRI, or {key}</input_port>
+      <input_port name="approach" default="">a SELECT on $occupied and $task: a row where what waits for its turn may begin once it has come, its ?held whether another task is on the resource still</input_port>
+      <inout_port name="begun">the flag those wait for: "ran"</inout_port>
+      <inout_port name="held">that ?held: "true" or "false"</inout_port>
       <input_port name="wait_ms" default="900000">how long to wait for another task to release it (a skill's longest run)</input_port>
       <input_port name="retry_ms" default="200">the pause before a refused claim is made again</input_port>
     </SubTree>

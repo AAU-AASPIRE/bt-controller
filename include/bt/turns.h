@@ -43,11 +43,15 @@ namespace bt_nodes
         /// Whether the task may occupy the resource now: it is first in the resource's order among the tasks admitted,
         /// or the order does not name it there (a leaf the schedule did not assume, an unplanned branch: the resource's
         /// own queue decides). A task not yet admitted holds no turn: the run drifts from the schedule, and a unit
-        /// waiting for one that is not spawned would wait for ever (18 Dec, Order0017).
+        /// waiting for one that is not spawned would wait for ever (18 Dec, Order0017). One at a time: while another task has
+        /// passed there and is not on it yet, no turn comes, not even one the order does not name. That one may be on its way
+        /// there already (a StartToStart edge from its Occupying, D82), and whoever took the resource before it would stand in
+        /// each other's way.
         bool mayOccupy(const std::string &resource, const std::string &task) const;
         /// The task is spawned: its turns count from now.
         void admit(const std::string &task) { admitted_.insert(task); }
-        /// The task first in the resource's order among the admitted, "" when none.
+        /// The task the others wait for there: the one next on it, else the first in the resource's order among the admitted; ""
+        /// when none.
         std::string next(const std::string &resource) const;
         /// The task occupied the resource: its turn there is over.
         void taken(const std::string &resource, const std::string &task);
@@ -56,6 +60,8 @@ namespace bt_nodes
 
     private:
         const std::string *first(const std::string &resource) const;
+        /// Another task than this one that has passed there and is not on it yet; "" when none.
+        std::string other(const std::string &resource, const std::string &task) const;
 
         Order order_;
         std::map<std::string, std::set<std::string>> passing_;     // resource -> tasks next on it

@@ -30,11 +30,21 @@ namespace exec::compile
         const std::string XSD = "http://www.w3.org/2001/XMLSchema#";
         const std::string LOCATION = LAB + "Location", ABSOLUTE_X = LAB + "AbsoluteX", ABSOLUTE_Y = LAB + "AbsoluteY",
                           PLACE_TOLERANCE = LAB + "placeTolerance";
-        const std::string OCCUPIED_BY = LAB + "OccupiedBy", SERVES = LAB + "Serves", TASK = LAB + "Task";
+        const std::string OCCUPIED_BY = LAB + "OccupiedBy", SERVES = LAB + "Serves", TASK = LAB + "Task",
+                          UNIT_MODE = LAB + "UnitMode", PRODUCTION = LAB + "ProductionMode";
         const std::map<std::string, std::string> COMPARISONS = {{"eq", "="}, {"neq", "!="}, {"lt", "<"},
                                                                 {"leq", "<="}, {"gt", ">"}, {"geq", ">="}};
         const std::string CLAIM_WAIT_MS = "900000"; // a unit waits this long for a resource another holds (PT15M)
         const std::string CLAIM_RETRY_MS = "200";   // the pause before a refused claim is made again
+        // Whether what comes with a claim's turn may begin (execution model 17.4), a row where it may: nobody else is on the
+        // resource, or (?held) a task that serves a unit is, on a resource still in Production, which goes by its own graph;
+        // not an operator's or a maintenance session, nor a failed task's, which took the resource out of Production.
+        const std::string APPROACH =
+            "SELECT ?held WHERE { BIND(EXISTS { GRAPH <" + STATE + "> { $occupied <" + OCCUPIED_BY +
+            "> ?on } FILTER(?on != $task) } AS ?held) FILTER NOT EXISTS { GRAPH <" + STATE + "> { $occupied <" + OCCUPIED_BY +
+            "> ?other } FILTER(?other != $task) FILTER(NOT EXISTS { GRAPH <" + STATE + "> { ?other <" + SERVES +
+            "> ?unit } } || EXISTS { GRAPH <" + STATE + "> { $occupied <" + UNIT_MODE + "> ?mode } FILTER(?mode != <" + PRODUCTION +
+            ">) }) } }";
         const std::string BASE = "https://smartproductionlab.aau.dk/";
         const std::string CATALOG = BASE + "aas/types/";
         const std::string RESOURCE_TYPE = BASE + "Resource";
@@ -153,6 +163,7 @@ namespace exec::compile
 
             std::string fresh(const std::string &stem = "v") { return "?" + stem + std::to_string(++n_); }
             std::string var(int index);
+            std::string holder(int index);
             const std::string &bound(int index) const
             {
                 auto it = step_.bound.find(index);
@@ -424,7 +435,8 @@ namespace exec::compile
                     throw Refused(scope.capability().path + ": a term that is no condition in a condition (" + term.path + ")");
                 if (term.op == "unchanged")
                     return "";
-                const auto s = scope.var(term.subject);
+                // what a place is occupied by is what its resource is (execution model 17.4)
+                const auto s = term.property == OCCUPIED_BY ? scope.holder(term.subject) : scope.var(term.subject);
                 if (term.property == LOCATION && scope.kind(term.subject, LOCATION) == "derived")
                 {
                     if (term.op != "eq")
@@ -766,6 +778,22 @@ namespace exec::compile
                 throw Refused(capability.path + ": a requirement as a state subject");
             const auto name = nameOf(subject.name);
             used[name] = bound(index);
+            return "$" + name;
+        }
+
+        /// The variable of the AAS subject `index` is: itself, or for an element the one it is part of.
+        std::string Scope::holder(int index)
+        {
+            const auto variable = var(index);
+            const auto &iri = bound(index);
+            const auto hash = iri.find('#');
+            if (hash == std::string::npos)
+                return variable;
+            const auto owner = c_.line().owner(iri.substr(0, hash));
+            if (owner.empty()) // a subject's own IRI may have a fragment and be no element
+                return variable;
+            const auto name = variable.substr(1) + "_holder";
+            used[name] = owner;
             return "$" + name;
         }
 
@@ -1544,10 +1572,26 @@ namespace exec::compile
                     return true;
             return false;
         };
+        // An edge with a Relation orders its two leaves' starts or ends: neither is the other's next in a Sequence, and a
+        // leaf another one starts with is the first of its own.
+        std::set<std::pair<std::string, std::string>> timed;
+        std::set<std::string> begun;                              // the leaves another one starts with
+        std::map<std::string, std::vector<std::string>> ends_after; // a leaf -> those it ends no earlier than
+        for (const auto &e : graph.edges)
+        {
+            if (e.relation == graph::Relation::EndToStart)
+                continue;
+            timed.insert({e.first, e.second});
+            if (e.relation == graph::Relation::StartToStart)
+                begun.insert(e.first);
+            else
+                ends_after[e.second].push_back(e.first);
+        }
         std::map<std::string, std::string> linked; // a leaf -> the next in its chain
         std::set<std::string> continued;
         for (const auto &path : compiled.order)
-            if (auto next = only(after, path); next && only(before, *next) == path && !guarded(path, *next))
+            if (auto next = only(after, path); next && only(before, *next) == path && !guarded(path, *next) &&
+                                               !timed.count({path, *next}) && !begun.count(*next))
             {
                 linked[path] = *next;
                 continued.insert(*next);
@@ -1574,27 +1618,48 @@ namespace exec::compile
                 auto attrib = compiled.leaves.at(path);
                 attrib["outcome"] = "{" + key("outcome_", path) + "}";
                 attrib["error"] = "{" + key("error_", path) + "}";
+                std::vector<std::string> ends, held;
+                if (auto it = ends_after.find(path); it != ends_after.end())
+                    for (const auto &first : it->second)
+                    {
+                        ends.push_back(key("done_", first));
+                        if (begun.count(first) && compiled.leaves.at(first).at("ID") == "OccupyLeaf")
+                            held.push_back(key("held_", first));
+                    }
+                attrib["ends_after"] = join(ends, ";");
+                attrib["ahead_of"] = join(held, ";");
+                if (attrib.at("ID") == "OccupyLeaf")
+                {
+                    attrib["begun"] = "{" + key("begun_", path) + "}";
+                    attrib["held"] = "{" + key("held_", path) + "}";
+                    attrib["approach"] = begun.count(path) ? APPROACH : "";
+                }
                 inner += element("SubTree", attrib, members.size() > 1 ? "          " : "        ");
             }
             if (members.size() > 1)
                 inner = element("Sequence", {{"name", graph.processes.at(head).name + " to " + graph.processes.at(tail).name}},
                                 "        ", inner);
+            // What it waits for: that each leaf before it has ended, or has started where the edge says so. An edge that
+            // orders their ends says nothing of whether it runs, nor when it starts (17.2).
             std::vector<std::string> waits, guards;
-            if (auto it = before.find(head); it != before.end())
-                for (const auto &p : it->second)
-                    waits.push_back(key("done_", p));
+            std::set<std::pair<std::string, std::string>> flags; // the leaf before it, its flag
+            for (const auto &e : graph.edges)
+                if (e.second == head && e.decides())
+                    flags.insert({e.first, key(e.relation == graph::Relation::StartToStart ? "begun_" : "done_", e.first)});
+            for (const auto &[_, flag] : flags)
+                waits.push_back(flag);
             // An edge alone, or every one needed: what is not true skips it. Of several, any: each edge is a guard, an
             // unguarded one that the leaf before it ran.
-            const auto into = std::count_if(graph.edges.begin(), graph.edges.end(), [&](const auto &e) { return e.second == head; });
+            const auto into = std::count_if(graph.edges.begin(), graph.edges.end(), [&](const auto &e) { return e.second == head && e.decides(); });
             const bool any = into > 1 && !graph.processes.at(head).needsAll();
             for (const auto &e : graph.edges)
             {
-                if (e.second != head)
+                if (e.second != head || !e.decides())
                     continue;
                 if (!e.guarded())
                 {
                     if (any)
-                        guards.push_back(key("done_", e.first) + "=ran");
+                        guards.push_back(key(e.relation == graph::Relation::StartToStart ? "begun_" : "done_", e.first) + "=ran");
                     continue;
                 }
                 if (e.condition)
@@ -1614,6 +1679,12 @@ namespace exec::compile
                                                         {"when", join(guards, ";")}, {"done", key("done_", tail)}};
             if (any)
                 after["join"] = graph::ANY;
+            if (begun.count(head))
+            {
+                after["begun"] = key("begun_", head);
+                if (compiled.leaves.at(head).at("ID") == "OccupyLeaf")
+                    after["turn"] = "true";
+            }
             chains += element("After", after, "      ", inner);
         }
         const auto sequence = (compiled.admit.empty() ? std::string() : element("Update", compiled.admit, "      ")) +

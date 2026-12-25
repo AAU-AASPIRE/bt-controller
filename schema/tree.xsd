@@ -111,6 +111,7 @@
             <xs:element name="AwaitQuery" type="AwaitQueryType"/>
             <xs:element name="Bind" type="BindType"/>
             <xs:element name="Delay" type="DelayType"/>
+            <xs:element name="EndsAfter" type="EndsAfterType"/>
             <xs:element name="Fallback" type="FallbackType"/>
             <xs:element name="Finally" type="FinallyType"/>
             <xs:element name="ForceFailure" type="ForceFailureType"/>
@@ -179,8 +180,10 @@
         <xs:group ref="oneNodeGroup" minOccurs="1" maxOccurs="1"/>
         <xs:attributeGroup ref="commonAttributeGroup"/>
         <xs:attribute name="after" type="stringOrBlackboardType" default=""/>
+        <xs:attribute name="begun" type="stringOrBlackboardType" default=""/>
         <xs:attribute name="done" type="stringOrBlackboardType" use="required"/>
         <xs:attribute name="join" type="stringOrBlackboardType" default="All"/>
+        <xs:attribute name="turn" type="stringOrBlackboardType" default="false"/>
         <xs:attribute name="when" type="stringOrBlackboardType" default=""/>
     </xs:complexType>
     <xs:complexType name="AlwaysFailureType">
@@ -216,6 +219,12 @@
         <xs:group ref="oneNodeGroup" minOccurs="1" maxOccurs="1"/>
         <xs:attributeGroup ref="commonAttributeGroup"/>
         <xs:attribute name="delay_msec" type="integerOrBlackboardType" use="required"/>
+    </xs:complexType>
+    <xs:complexType name="EndsAfterType">
+        <xs:group ref="oneNodeGroup" minOccurs="1" maxOccurs="1"/>
+        <xs:attributeGroup ref="commonAttributeGroup"/>
+        <xs:attribute name="firsts" type="stringOrBlackboardType" default=""/>
+        <xs:attribute name="held" type="stringOrBlackboardType" default=""/>
     </xs:complexType>
     <xs:complexType name="FallbackType">
         <xs:group ref="oneNodeGroup" minOccurs="0" maxOccurs="unbounded"/>

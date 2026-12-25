@@ -174,6 +174,80 @@ TEST(Compile, WhatTwoBranchesShareRunsAfterEitherAndAfterBothWhereItsJoinIsAll)
     EXPECT_EQ(both.find("=ran"), std::string::npos) << both;
 }
 
+TEST(Compile, ALeafMayStartWithTheClaimBeforeItAndEndsNoEarlier)
+{
+    // the filling place claimed before the way there, which overlaps the wait for it (execution model 17.1, D82)
+    const auto &f = fixture();
+    auto graph = f.graph;
+    const auto path = [](const std::string &name) { return "ProcessStructures/Main/Processes/" + name; };
+    const auto claim = path("Occupying_FillingModule"), move = path("MoveToPosition_2"), step = path("Filling");
+    for (auto &e : graph.edges)
+        if (e.first == move && e.second == claim)
+            e = {"ProcessStructures/Main/Precedes/ss", claim, move, std::nullopt, std::nullopt, exec::graph::Relation::StartToStart};
+        else if (e.second == move)
+            e.second = claim;
+        else if (e.first == claim && e.second == step)
+            e.first = move;
+    graph.edges.push_back({"ProcessStructures/Main/Precedes/ee", claim, move, std::nullopt, std::nullopt, exec::graph::Relation::EndToEnd});
+    const auto compiled = exec::compile::compile(graph, f.line, f.reading, f.info.product);
+    const auto two = [&](const std::string &of)
+    {
+        char buffer[16];
+        std::snprintf(buffer, sizeof buffer, "%02zu", static_cast<size_t>(
+                          std::find(compiled.order.begin(), compiled.order.end(), of) - compiled.order.begin()));
+        return std::string(buffer);
+    };
+    const auto &xml = compiled.xml;
+    const auto tag = [&](const std::string &start, const std::string &holding)
+    {
+        for (auto at = xml.find(start); at != std::string::npos; at = xml.find(start, at + 1))
+            if (const auto text = xml.substr(at, xml.find('>', at) - at); text.find(holding) != std::string::npos)
+                return text;
+        return std::string();
+    };
+    const auto claims = tag("<After", "name=\"After Occupying_FillingModule\""), goes = tag("<After", "name=\"After MoveToPosition_2\"");
+    EXPECT_NE(claims.find("begun=\"begun_" + two(claim) + "\""), std::string::npos) << claims;
+    EXPECT_NE(claims.find("turn=\"true\""), std::string::npos) << claims;
+    EXPECT_NE(goes.find("after=\"begun_" + two(claim) + "\""), std::string::npos) << goes << ": not its done flag, which only its end waits for";
+    const auto leaf = tag("<SubTree", "node=\"" + compiled.leaves.at(move).at("node") + "\"");
+    EXPECT_NE(leaf.find("ends_after=\"done_" + two(claim) + "\""), std::string::npos) << leaf;
+    const auto occupy = tag("<SubTree", "node=\"" + compiled.leaves.at(claim).at("node") + "\"");
+    EXPECT_NE(occupy.find("begun=\"{begun_" + two(claim) + "}\""), std::string::npos) << occupy;
+    EXPECT_NE(occupy.find("held=\"{held_" + two(claim) + "}\""), std::string::npos) << occupy;
+    EXPECT_NE(leaf.find("ahead_of=\"held_" + two(claim) + "\""), std::string::npos) << leaf;
+    EXPECT_NE(occupy.find("approach=\"SELECT "), std::string::npos) << occupy;
+    const auto other = tag("<SubTree", "node=\"" + compiled.leaves.at(path("Occupying_CappingModule")).at("node") + "\"");
+    EXPECT_NE(other.find("approach=\"\""), std::string::npos) << other << ": nothing waits for its turn, nothing is asked";
+}
+
+TEST(Compile, APlaceIsOccupiedByWhatItsResourceIs)
+{
+    const auto &f = fixture();
+    auto reading = f.reading;
+    for (auto &capability : reading.capabilities) // the move's place must be occupied for the task when it ends
+        if (capability.meaning == LAB + "Transporting" && capability.path.find("MoveToPosition") != std::string::npos)
+        {
+            exec::reading::Subject task;
+            task.name = "Task";
+            task.kind = exec::reading::Subject::Kind::Runtime;
+            task.target = LAB + "Task";
+            capability.subjects.push_back(task);
+            exec::reading::Term held;
+            held.kind = exec::reading::Term::Kind::Condition;
+            held.property = LAB + "OccupiedBy";
+            held.op = "eq";
+            held.subject = 1;
+            held.operand.kind = exec::reading::Operand::Kind::Subject;
+            held.operand.index = static_cast<int>(capability.subjects.size()) - 1;
+            capability.post.push_back(held);
+        }
+    const auto compiled = exec::compile::compile(f.graph, f.line, reading, f.info.product);
+    const auto &leaf = compiled.leaves.at("ProcessStructures/Main/Processes/MoveToPosition_2");
+    const auto holder = leaf.at("bindings").find("_holder=https://smartproductionlab.aau.dk/aas/FillingModule");
+    EXPECT_NE(holder, std::string::npos) << leaf.at("bindings");
+    EXPECT_NE(leaf.at("post").find("_holder <" + LAB + "OccupiedBy> $task"), std::string::npos) << leaf.at("post");
+}
+
 TEST(Compile, RefusesAGraphThatBreaksItsRules)
 {
     auto graph = fixture().graph;

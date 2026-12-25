@@ -12,7 +12,8 @@ namespace exec::graph
         const std::string STRUCTURE = "https://smartproductionlab.aau.dk/ProcessStructure";
         const std::string PROCESSES = STRUCTURE + "/Processes/1/0", PROCESS = STRUCTURE + "/Process/1/0";
         const std::string PRECEDES_SET = STRUCTURE + "/PrecedesSet/1/0", PRECEDES = STRUCTURE + "/Precedes/1/0";
-        const std::string OUTCOME = STRUCTURE + "/Precedes/Outcome/1/0", CONDITION = STRUCTURE + "/Precedes/Condition/1/0";
+        const std::string OUTCOME = STRUCTURE + "/Precedes/Outcome/1/0", CONDITION = STRUCTURE + "/Precedes/Condition/1/0",
+                          RELATION = STRUCTURE + "/Precedes/Relation/1/0";
         const std::string GUARDS = STRUCTURE + "/Guards/1/0", GUARD = STRUCTURE + "/Guard/1/0";
         const std::string REFINES = STRUCTURE + "/Refines/1/0", JOIN = STRUCTURE + "/Process/Join/1/0";
         constexpr std::size_t JOIN_RUNS = 4096; // combinations of outcomes a Join is judged by (section 17.8)
@@ -161,7 +162,8 @@ namespace exec::graph
         {
             std::map<std::string, std::vector<const Edge *>> into;
             for (const auto &edge : graph.edges)
-                into[edge.second].push_back(&edge);
+                if (edge.decides())
+                    into[edge.second].push_back(&edge);
             if (graph.processes.at(path).join || into[path].size() < 2)
                 return false;
             Graph part; // the processes before it, and it
@@ -250,7 +252,8 @@ namespace exec::graph
     {
         std::map<std::string, std::vector<const Edge *>> into;
         for (const auto &e : edges)
-            into[e.second].push_back(&e);
+            if (e.decides())
+                into[e.second].push_back(&e);
         std::map<std::string, bool> found;
         const std::function<bool(const std::string &)> run = [&](const std::string &path) -> bool
         {
@@ -269,6 +272,31 @@ namespace exec::graph
         for (const auto &[path, _] : processes)
             run(path);
         return found;
+    }
+
+    bool Graph::startsBefore(const std::string &first, const std::string &second) const
+    {
+        using Event = std::pair<std::string, bool>; // a process, and whether it is its end
+        std::map<Event, std::set<Event>> next;
+        for (const auto &[path, _] : processes)
+            next[{path, false}].insert({path, true});
+        for (const auto &e : edges)
+            next[{e.first, e.relation != Relation::StartToStart}].insert({e.second, e.relation == Relation::EndToEnd});
+        std::set<Event> seen;
+        std::vector<Event> open{{first, false}};
+        while (!open.empty())
+        {
+            const auto at = open.back();
+            open.pop_back();
+            for (const auto &event : next[at])
+            {
+                if (event == Event{second, false})
+                    return true;
+                if (seen.insert(event).second)
+                    open.push_back(event);
+            }
+        }
+        return false;
     }
 
     bool holdsGraphs(const nlohmann::json &submodel)
@@ -397,6 +425,7 @@ namespace exec::graph
 
         std::vector<const nlohmann::json *> edges = precedes ? all(*precedes, PRECEDES) : std::vector<const nlohmann::json *>{};
         std::sort(edges.begin(), edges.end(), [](const auto *a, const auto *b) { return idShort(*a) < idShort(*b); });
+        std::set<std::string> unknown; // the edges whose Relation is neither
         for (const auto *element : edges)
         {
             Edge edge;
@@ -411,6 +440,16 @@ namespace exec::graph
             {
                 const auto guard = inCollection(valueOf(condition), id, "Guards");
                 edge.condition = guard ? name + "/Guards/" + *guard : "";
+            }
+            if (const auto *relation = one(*element, RELATION))
+            {
+                const auto kind = text(relation);
+                if (kind == "StartToStart")
+                    edge.relation = Relation::StartToStart;
+                else if (kind == "EndToEnd")
+                    edge.relation = Relation::EndToEnd;
+                else
+                    unknown.insert(edge.path);
             }
             graph.edges.push_back(std::move(edge));
         }
@@ -442,7 +481,13 @@ namespace exec::graph
             }
             order[edge.first].insert(edge.second);
             const bool annotated = edges[i]->value("modelType", "") == "AnnotatedRelationshipElement";
-            if (annotated && edge.outcome.has_value() == edge.condition.has_value())
+            const bool timed = edge.relation != Relation::EndToStart || unknown.count(edge.path);
+            if (timed && (unknown.count(edge.path) || edge.guarded())) // one of the two, and without a guard
+            {
+                report("graph.relation", edge.path);
+                sound = false;
+            }
+            else if (!timed && annotated && edge.outcome.has_value() == edge.condition.has_value())
             {
                 report("graph.guard", edge.path);
                 sound = false;
@@ -458,6 +503,9 @@ namespace exec::graph
             report("graph.cycle", name);
             sound = false;
         }
+        for (const auto &edge : graph.edges) // second waits at its end only for what is on its way by then
+            if (sound && edge.relation == Relation::EndToEnd && !graph.startsBefore(edge.first, edge.second))
+                report("graph.relation", edge.path);
         for (const auto &[path, process] : graph.processes)
             if ((process.join && process.join != ANY && process.join != ALL) || (sound && joinMissing(graph, path)))
                 report("graph.join", path);

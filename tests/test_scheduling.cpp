@@ -630,6 +630,8 @@ namespace
         std::function<void(Line &)> shuffle;               // what stands where before a unit starts; set: it takes the soonest
         std::size_t exchanged = 0;                         // those that started on another instance than scheduled (D78)
         schedule::Time waited = 0;                         // the longest a unit held one opening claim without the next
+        std::size_t ahead = 0;                             // the leaves begun while their place still served another unit (D82)
+        std::size_t most_ahead = 0;                        // the most of them at once for one place
         std::map<std::string, std::map<std::string, std::string>> instances; // task -> role -> instance, as admitted
         std::map<std::string, schedule::Time> admitted_at;
         std::map<std::string, schedule::Time> begun;       // "<task> <node>" -> how long it takes
@@ -802,7 +804,6 @@ namespace
         {
             const auto outcomes = exec::scheduling::outcomesOf(f.graph, f.reading, unit);
             const auto leaves = exec::scheduling::assumedLeaves(f.graph, outcomes);
-            const auto before = f.graph.before();
             for (auto &r : unit.ran)
                 if (!r.end)
                 {
@@ -825,6 +826,10 @@ namespace
                     }
                     else
                     {
+                        if (std::any_of(f.graph.edges.begin(), f.graph.edges.end(), [&](const auto &e)
+                                        { return e.second == path && !e.decides() && leaves.count(e.first) &&
+                                                 !(ran(unit, e.first) && ran(unit, e.first)->end); }))
+                            continue; // it ends no earlier than its place is its own
                         const auto *planned = schedule.at(unit.task, path);
                         // as planned when it began: a schedule made meanwhile plans it as long as it already runs
                         const auto usual = begun.try_emplace(key, planned ? planned->duration : 1000).first->second;
@@ -850,17 +855,36 @@ namespace
                 }
                 all = false;
                 bool ready = true;
-                if (const auto it = before.find(path); it != before.end())
-                    for (const auto &first : it->second)
-                        if (leaves.count(first))
-                        {
-                            const auto *r = ran(unit, first);
-                            ready = ready && r && r->end;
-                        }
-                if (ready)
-                    unit.ran.push_back({steps.at(path), now, std::nullopt, "", ""});
+                for (const auto &edge : f.graph.edges)
+                {
+                    if (edge.second != path || !edge.decides() || !leaves.count(edge.first))
+                        continue;
+                    const auto *r = ran(unit, edge.first);
+                    ready = ready && r && (r->end || (edge.relation == exec::graph::Relation::StartToStart && begins(unit, edge.first)));
+                }
+                if (!ready)
+                    continue;
+                for (const auto &edge : f.graph.edges)
+                    if (edge.second == path && !edge.decides() && !ran(unit, edge.first)->end)
+                    {
+                        ++ahead;
+                        const auto &place = unit.assigned.at(f.graph.processes.at(edge.first).binding->role);
+                        std::size_t there = 0;
+                        for (const auto &other : running)
+                            there += begins(other, edge.first) && turns.passing(other.task).count(place);
+                        most_ahead = std::max(most_ahead, there);
+                    }
+                unit.ran.push_back({steps.at(path), now, std::nullopt, "", ""});
             }
             return all ? "ended" : "";
+        }
+
+        /// Whether what waits for the claim's turn may begin: it has come.
+        bool begins(const Running &unit, const std::string &claim) const
+        {
+            const auto &p = f.graph.processes.at(claim);
+            return ran(unit, claim) && (p.capability != exec::scheduling::OCCUPYING ||
+                                        turns.passing(unit.task).count(unit.assigned.at(p.binding->role)));
         }
 
         /// What the call answers for an outcome's meaning.
@@ -915,6 +939,53 @@ namespace
         return found;
     }
 
+    /// sixCarriers' line where each place is claimed before the way there: the carrier sets off once its unit is the next
+    /// there and arrives no earlier than the place is its own (`ahead`, D82), or sets off once it is.
+    Fixture placesFirst(bool ahead)
+    {
+        using exec::graph::Relation;
+        Fixture f = sixCarriers();
+        for (auto &c : f.reading.capabilities)
+            if (c.meaning == LAB + "Stoppering") // the units wait for a place on their way, not for the first
+                c.duration = 13.0;
+        const auto graph = fixture().graph;
+        const auto name = [&](const std::string &path) { return graph.processes.at(path).name; };
+        const auto moves = [&](const std::string &path) { return name(path).rfind("MoveToPosition", 0) == 0; };
+        std::map<std::string, std::string> way; // the claim of a place -> the move there
+        for (const auto &e : graph.edges)
+            if (moves(e.first) && graph.processes.at(e.second).capability == exec::scheduling::OCCUPYING)
+                way[e.second] = e.first;
+        std::map<std::string, std::string> claim;
+        for (const auto &[claimed, move] : way)
+            claim[move] = claimed;
+        f.graph.edges.clear();
+        for (auto e : graph.edges)
+        {
+            if (way.count(e.second) && way.at(e.second) == e.first)
+            {
+                std::swap(e.first, e.second);
+                if (ahead)
+                {
+                    auto end = e;
+                    end.path += "_EndToEnd";
+                    end.relation = Relation::EndToEnd;
+                    f.graph.edges.push_back(end);
+                    e.path += "_StartToStart";
+                    e.relation = Relation::StartToStart;
+                }
+            }
+            else
+            {
+                if (claim.count(e.second))
+                    e.second = claim.at(e.second);
+                if (way.count(e.first))
+                    e.first = way.at(e.first);
+            }
+            f.graph.edges.push_back(e);
+        }
+        return f;
+    }
+
     const std::vector<std::string> FIVE{"urn:t:1", "urn:t:2", "urn:t:3", "urn:t:4", "urn:t:5"};
 }
 
@@ -928,6 +999,34 @@ TEST(Rescheduling, AUnitIsAdmittedOnceWhatItStartsOnIsFreeAndTheBatchRunsThrough
     for (const auto &[_, at] : line.admitted_at)
         at_once += at == 0;
     EXPECT_EQ(at_once, line.eligible.at(line.sharedRole()).size()) << "one per instance, the others once one is free";
+}
+
+TEST(Rescheduling, AUnitSetsOffForAPlaceThatServesAnotherWhereItsWayMayOverlapTheWait)
+{
+    const std::vector<std::string> tasks{"urn:t:1", "urn:t:2", "urn:t:3", "urn:t:4", "urn:t:5", "urn:t:6", "urn:t:7", "urn:t:8"};
+    static const Fixture ahead = placesFirst(true), after = placesFirst(false);
+    Line early(ahead), late(after);
+    early.run(tasks);
+    ASSERT_FALSE(HasFatalFailure());
+    late.run(tasks);
+    ASSERT_FALSE(HasFatalFailure());
+    EXPECT_EQ(early.finished.size(), tasks.size());
+    EXPECT_EQ(late.finished.size(), tasks.size());
+    EXPECT_GT(early.ahead, 0u);
+    EXPECT_EQ(early.most_ahead, 1u) << "one at a time to each place";
+    EXPECT_EQ(late.ahead, 0u);
+    EXPECT_LT(early.now, late.now);
+}
+
+TEST(Scheduling, TheProblemKeepsWhichEndsAnEdgeOrders)
+{
+    static const Fixture f = placesFirst(true);
+    const auto problem = exec::scheduling::problem(f.graph, f.line, f.reading, exec::compile::eligibleInstances(f.graph, f.line, f.reading), {"urn:t:1"});
+    std::map<schedule::Relation, int> found;
+    for (const auto &p : problem.processes[0].precedes)
+        ++found[p.relation];
+    EXPECT_GT(found[schedule::Relation::StartToStart], 0);
+    EXPECT_EQ(found[schedule::Relation::StartToStart], found[schedule::Relation::EndToEnd]);
 }
 
 TEST(Rescheduling, AUnitTakesAllItStartsWithOrWaitsWithNone)

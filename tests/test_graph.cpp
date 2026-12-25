@@ -122,6 +122,76 @@ TEST(Graph, SaysWhatBreaksTheGraphsOwnRules)
 
 namespace
 {
+    /// The graph of process_structure.json with its first plain edge given the relations `kinds`, each an edge of its own.
+    exec::graph::Graph related(const std::vector<std::string> &kinds, bool guarded = false)
+    {
+        const std::string S = "https://smartproductionlab.aau.dk/ProcessStructure/Precedes";
+        const auto sid = [](const std::string &id) { return nlohmann::json{{"keys", {{{"type", "GlobalReference"}, {"value", id}}}}}; };
+        auto sm = load("process_structure.json");
+        for (auto &top : sm["submodelElements"][0]["value"])
+            if (top["idShort"] == "Precedes")
+                for (auto &edge : top["value"])
+                    if (edge["modelType"] == "RelationshipElement")
+                    {
+                        const auto plain = edge;
+                        const std::string name = plain["idShort"];
+                        edge["idShort"] = "Removed";
+                        for (const auto &kind : kinds)
+                        {
+                            auto timed = plain;
+                            timed["idShort"] = name + "_" + kind;
+                            timed["modelType"] = "AnnotatedRelationshipElement";
+                            timed["annotations"] = nlohmann::json::array();
+                            timed["annotations"].push_back({{"idShort", "Relation"}, {"modelType", "Property"}, {"valueType", "xs:string"},
+                                                            {"semanticId", sid(S + "/Relation/1/0")}, {"value", kind}});
+                            if (guarded)
+                                timed["annotations"].push_back({{"idShort", "Outcome"}, {"modelType", "ReferenceElement"},
+                                                                {"semanticId", sid(S + "/Outcome/1/0")}, {"value", sid("urn:o")}});
+                            top["value"].push_back(timed);
+                        }
+                        auto &all = top["value"];
+                        all.erase(std::find_if(all.begin(), all.end(), [](const auto &e) { return e["idShort"] == "Removed"; }));
+                        return exec::graph::readGraph(sm, "p");
+                    }
+        throw std::runtime_error("no plain edge");
+    }
+
+    std::vector<std::string> relationFindings(const exec::graph::Graph &graph)
+    {
+        std::vector<std::string> found;
+        for (const auto &finding : graph.findings)
+            if (finding.rfind("graph.", 0) == 0)
+                found.push_back(finding.substr(0, finding.find(' ')));
+        return found;
+    }
+}
+
+TEST(Graph, AnEdgesRelationSaysWhichEndsItOrders)
+{
+    using exec::graph::Relation;
+    using V = std::vector<std::string>;
+    const auto graph = related({"StartToStart", "EndToEnd"});
+    EXPECT_EQ(relationFindings(graph), V{});
+    std::vector<exec::graph::Edge> timed;
+    for (const auto &edge : graph.edges)
+        if (edge.relation != Relation::EndToStart)
+            timed.push_back(edge);
+    ASSERT_EQ(timed.size(), 2u);
+    EXPECT_EQ(timed[0].relation, Relation::EndToEnd);
+    EXPECT_FALSE(timed[0].decides()) << "it says nothing of whether its second runs";
+    EXPECT_EQ(timed[1].relation, Relation::StartToStart);
+    EXPECT_TRUE(timed[1].decides());
+    EXPECT_TRUE(graph.startsBefore(timed[1].first, timed[1].second));
+    EXPECT_FALSE(graph.startsBefore(timed[1].second, timed[1].first));
+
+    EXPECT_EQ(relationFindings(related({"StartToEnd"})), V{"graph.relation"}) << "neither of the two";
+    EXPECT_EQ(relationFindings(related({"StartToStart"}, true)), V{"graph.relation"}) << "a relation has no guard";
+    const auto alone = relationFindings(related({"EndToEnd"}));
+    EXPECT_TRUE(std::count(alone.begin(), alone.end(), "graph.relation")) << "nothing has its first start before its second";
+}
+
+namespace
+{
     /// Two inspections in parallel, then Unload where both passed and Reject where one failed, each stating `joins` of it.
     nlohmann::json inspected(const std::map<std::string, std::string> &joins)
     {

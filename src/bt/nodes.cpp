@@ -4,6 +4,7 @@
 #include "timing.h"
 #include "utils.h"
 
+#include <algorithm>
 #include <cctype>
 #include <ctime>
 #include <iomanip>
@@ -846,6 +847,30 @@ namespace bt_nodes
         BT::DecoratorNode::halt();
     }
 
+    namespace
+    {
+        /// A flag of the task's blackboard, none where it is not set yet.
+        std::optional<std::string> flagOf(const BT::TreeNode &node, const std::string &key)
+        {
+            auto entry = node.config().blackboard->getAnyLocked(key);
+            if (!entry || entry->empty())
+                return std::nullopt;
+            return entry->cast<std::string>();
+        }
+
+        /// The parts of a ';'-separated list.
+        std::vector<std::string> partsOf(const std::string &list)
+        {
+            std::vector<std::string> found;
+            std::string part;
+            std::istringstream in(list);
+            while (std::getline(in, part, ';'))
+                if (!part.empty())
+                    found.push_back(part);
+            return found;
+        }
+    }
+
     // ── After ────────────────────────────────────────────────────────
 
     After::After(const std::string &name, const BT::NodeConfig &config) : BT::DecoratorNode(name, config) {}
@@ -855,47 +880,33 @@ namespace bt_nodes
         return {BT::InputPort<std::string>("after", "", "the done flags of the leaves before it, ';'-separated"),
                 BT::InputPort<std::string>("when", "", "the guards: key=value, ';'-separated"),
                 BT::InputPort<std::string>("join", "All", "All: it runs if no leaf before it was skipped and every guard holds; Any: if one guard holds"),
-                BT::InputPort<std::string>("done", "its own done flag")};
+                BT::InputPort<std::string>("done", "its own done flag"),
+                BT::InputPort<std::string>("begun", "", "its own begun flag, where another chain starts with it"),
+                BT::InputPort<std::string>("turn", "false", "true: its leaf sets the begun flag, once its turn has come")};
     }
 
     BT::NodeStatus After::tick()
     {
         const auto &bb = config().blackboard;
-        const auto text = [&](const std::string &key) -> std::optional<std::string>
-        {
-            auto entry = bb->getAnyLocked(key);
-            if (!entry || entry->empty())
-                return std::nullopt;
-            return entry->cast<std::string>();
-        };
-        const auto parts = [](const std::string &list)
-        {
-            std::vector<std::string> found;
-            std::string part;
-            std::istringstream in(list);
-            while (std::getline(in, part, ';'))
-                if (!part.empty())
-                    found.push_back(part);
-            return found;
-        };
         const std::string done = required(*this, "done");
+        const auto begun = getInput<std::string>("begun").value_or("");
         if (!started_)
         {
             const auto join = getInput<std::string>("join").value_or("All");
             if (join != "All" && join != "Any")
                 throw BT::RuntimeError(name() + ": its join is All or Any, not " + join);
             bool skip = false, one = false;
-            for (const auto &key : parts(getInput<std::string>("after").value_or("")))
+            for (const auto &key : partsOf(getInput<std::string>("after").value_or("")))
             {
-                const auto flag = text(key);
+                const auto flag = flagOf(*this, key);
                 if (!flag)
                     return BT::NodeStatus::RUNNING;
                 skip = skip || *flag == "skipped";
             }
-            for (const auto &guard : parts(getInput<std::string>("when").value_or("")))
+            for (const auto &guard : partsOf(getInput<std::string>("when").value_or("")))
             {
                 const auto eq = guard.find('=');
-                const auto value = text(guard.substr(0, eq));
+                const auto value = flagOf(*this, guard.substr(0, eq));
                 const bool holds = value && *value == guard.substr(eq + 1);
                 one = one || holds;
                 skip = skip || !holds;
@@ -903,9 +914,13 @@ namespace bt_nodes
             if (join == "Any" ? !one : skip)
             {
                 bb->set(done, std::string("skipped"));
+                if (!begun.empty())
+                    bb->set(begun, std::string("skipped"));
                 return BT::NodeStatus::SUCCESS;
             }
             started_ = true;
+            if (!begun.empty() && getInput<std::string>("turn").value_or("false") != "true")
+                bb->set(begun, std::string("ran"));
         }
         const auto status = child()->executeTick();
         if (BT::isStatusCompleted(status))
@@ -913,12 +928,76 @@ namespace bt_nodes
             started_ = false;
             resetChild();
             if (status == BT::NodeStatus::SUCCESS)
+            {
                 bb->set(done, std::string("ran"));
+                if (!begun.empty())
+                    bb->set(begun, std::string("ran"));
+            }
         }
         return status;
     }
 
     void After::halt()
+    {
+        started_ = false;
+        BT::DecoratorNode::halt();
+    }
+
+    // ── EndsAfter ────────────────────────────────────────────────────
+
+    EndsAfter::EndsAfter(const std::string &name, const BT::NodeConfig &config) : BT::DecoratorNode(name, config) {}
+
+    BT::PortsList EndsAfter::providedPorts()
+    {
+        return {BT::InputPort<std::string>("firsts", "", "the done flags of the leaves it ends no earlier than, ';'-separated"),
+                BT::InputPort<std::string>("held", "", "the flags of those saying \"true\" where their resource still served another task, ';'-separated")};
+    }
+
+    BT::NodeStatus EndsAfter::tick()
+    {
+        const auto met = [this]
+        {
+            const auto firsts = partsOf(getInput<std::string>("firsts").value_or(""));
+            return std::all_of(firsts.begin(), firsts.end(), [this](const auto &key) { return flagOf(*this, key).has_value(); });
+        };
+        if (!started_)
+        {
+            started_ = true;
+            ran_ = false;
+            met_ = met();
+            const auto held = partsOf(getInput<std::string>("held").value_or(""));
+            ahead_ = std::any_of(held.begin(), held.end(), [this](const auto &key) { return flagOf(*this, key).value_or("") == "true"; });
+            since_ = trace::Clock::now();
+        }
+        else if (!met_ && met())
+        {
+            met_ = true;
+            if (auto trace = ahead_ ? taskTrace(*this) : nullptr)
+                trace->nodeField(traceSpan(*this), "ahead_ms",
+                                 static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                                            trace::Clock::now() - since_)
+                                                            .count()));
+        }
+        if (!ran_)
+        {
+            const auto status = child()->executeTick();
+            if (!BT::isStatusCompleted(status))
+                return status;
+            resetChild();
+            if (status != BT::NodeStatus::SUCCESS)
+            {
+                started_ = false;
+                return status;
+            }
+            ran_ = true;
+        }
+        if (!met_)
+            return BT::NodeStatus::RUNNING;
+        started_ = false;
+        return BT::NodeStatus::SUCCESS;
+    }
+
+    void EndsAfter::halt()
     {
         started_ = false;
         BT::DecoratorNode::halt();
@@ -983,6 +1062,7 @@ namespace bt_nodes
     {
         factory.registerNodeType<Step>("Step");
         factory.registerNodeType<WaitTurn>("WaitTurn");
+        factory.registerNodeType<EndsAfter>("EndsAfter");
         factory.registerNodeType<After>("After");
         factory.registerNodeType<MintUnit>("MintUnit");
         factory.registerNodeType<Pause>("Pause");

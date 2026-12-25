@@ -9,6 +9,7 @@
 
 #include <atomic>
 #include <functional>
+#include <mutex>
 #include <set>
 #include <thread>
 
@@ -33,9 +34,17 @@ namespace
         std::function<bool(const std::string &)> answer = [](const std::string &) { return true; };
         std::function<std::vector<Row>(const std::string &)> rows = [](const std::string &)
         { return std::vector<Row>{{{"station", Term::iri(MODULE)}, {"volume", Term::literal(2.0)}}}; };
-        bool ask(const std::string &q) override { log.push_back("ask " + q); return answer(q); }
-        std::vector<Row> select(const std::string &q) override { log.push_back("select " + q); return rows(q); }
-        void update(const std::string &u) override { log.push_back("update " + u); }
+        bool ask(const std::string &q) override { keep("ask " + q); return answer(q); }
+        std::vector<Row> select(const std::string &q) override { keep("select " + q); return rows(q); }
+        void update(const std::string &u) override { keep("update " + u); }
+
+    private:
+        std::mutex both_; // the tree's thread and a call's both ask it, as they do the real one
+        void keep(std::string line)
+        {
+            const std::lock_guard lock(both_);
+            log.push_back(std::move(line));
+        }
     };
 
     struct FakeInvoker : exec::Invoker
@@ -403,7 +412,10 @@ namespace
             pre="ASK { $unit &lt;urn:p#empty&gt; true }" start="INSERT DATA { $station &lt;urn:p#filling&gt; $unit }"
             invariant="ASK { $station &lt;urn:p#powered&gt; true }" post="ASK { $unit &lt;urn:p#filled&gt; true }"
             )" + SKILL + " " + FILL_ENDINGS + R"( parameters='[{"name":"Volume","value":3.0}]' results="fill_"
-            start_awaits="" call="" resource="" role="" planned=")" + planned + "\" " + more + "/>";
+            start_awaits="" call="" resource="" role="" planned=")" + planned + "\" " + more +
+               (more.find("ends_after=") == std::string::npos ? " ends_after=\"\"" : "") +
+               (more.find("ahead_of=") == std::string::npos ? " ahead_of=\"\"" : "") +
+               (tag == "OccupyLeaf" && more.find("approach=") == std::string::npos ? " approach=\"\"" : "") + "/>";
     }
 
     std::vector<std::string> asked(const FakeStore &store, const std::string &prefix)
@@ -438,7 +450,7 @@ TEST_F(Fixture, ALeafLeavesOutWhatItDoesNotNeed)
 {
     auto t = factory.createTreeFromText(leafTree(R"(<SubTree ID="Leaf" _autoremap="true" )" + SKILL + R"( node="Fill_1"
         resource="" role="" bindings="" pre="" start="" start_awaits="" invariant="" post="" call="" parameters=""
-        results="" outcomes="" planned="InTolerance"/>)"));
+        results="" outcomes="" ends_after="" ahead_of="" planned="InTolerance"/>)"));
     ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
     EXPECT_EQ(asked(store, "ask ").size(), 0u) << "no condition to check";
     EXPECT_EQ(asked(store, "update ").size(), 0u) << "no effect to write";
@@ -529,6 +541,26 @@ TEST(TurnLedger, ATaskNotYetAdmittedHoldsNoTurn)
     EXPECT_EQ(ledger.next("urn:loading"), "urn:task:6");
 }
 
+TEST(TurnLedger, OneTaskAtATimeIsAResourcesNext)
+{
+    TurnLedger ledger;
+    ledger.set({{"urn:module", {"urn:task:A", "urn:task:B"}}});
+    ledger.admit("urn:task:A");
+    ledger.admit("urn:task:B");
+    EXPECT_TRUE(ledger.mayOccupy("urn:module", "urn:task:C")) << "not in the order: the resource's own queue decides";
+    ledger.passes("urn:module", "urn:task:A");
+    EXPECT_TRUE(ledger.mayOccupy("urn:module", "urn:task:A"));
+    EXPECT_FALSE(ledger.mayOccupy("urn:module", "urn:task:C")) << "A may be on its way there";
+    EXPECT_EQ(ledger.next("urn:module"), "urn:task:A");
+    EXPECT_TRUE(ledger.mayOccupy("urn:other", "urn:task:C"));
+    ledger.taken("urn:module", "urn:task:A");
+    EXPECT_TRUE(ledger.mayOccupy("urn:module", "urn:task:C"));
+    ledger.passes("urn:module", "urn:task:C");
+    EXPECT_FALSE(ledger.mayOccupy("urn:module", "urn:task:B")) << "nor does one the order names pass C";
+    ledger.drop("urn:task:C");
+    EXPECT_TRUE(ledger.mayOccupy("urn:module", "urn:task:B")) << "a task that ended goes nowhere";
+}
+
 TEST_F(Fixture, EachTasksTreeOccupiesInTheOrderOfTheSharedLedger)
 {
     auto shared = BT::Blackboard::create();
@@ -586,6 +618,145 @@ TEST_F(Fixture, WithoutALedgerWaitTurnIsItsChild)
     auto t = factory.createTreeFromText(R"(<root BTCPP_format="4"><BehaviorTree ID="Unit">
         <WaitTurn resource="urn:shuttle"><AlwaysSuccess/></WaitTurn></BehaviorTree></root>)", blackboard);
     EXPECT_EQ(t.tickOnce(), BT::NodeStatus::SUCCESS);
+}
+
+// ── Edges with a Relation (execution model 17.1, D82) ──────────────
+
+TEST_F(Fixture, AChainStartsWithTheLeafItsEdgeSaysAndIsSkippedWithIt)
+{
+    auto t = factory.createTreeFromText(leafTree(R"(<Parallel success_count="-1" failure_count="1">
+        <After name="first" after="" done="done_00" begun="begun_00"><Pause msec="50"/></After>
+        <After name="with it" after="begun_00" done="done_01"><AlwaysSuccess/></After>
+        <After name="never" after="" when="outcome=NoSuch" done="done_02" begun="begun_02"><AlwaysFailure/></After>
+        <After name="nor this" after="begun_02" done="done_03"><AlwaysFailure/></After>
+        </Parallel>)"));
+    const auto bb = t.rootBlackboard();
+    bb->set("outcome", std::string("Another"));
+    EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
+    EXPECT_EQ(bb->get<std::string>("begun_00"), "ran") << "at its child's start";
+    EXPECT_FALSE(bb->getAnyLocked("done_00") && !bb->getAnyLocked("done_00")->empty());
+    EXPECT_EQ(bb->get<std::string>("done_01"), "ran") << "while the first runs";
+    EXPECT_EQ(bb->get<std::string>("begun_02"), "skipped");
+    EXPECT_EQ(bb->get<std::string>("done_03"), "skipped");
+    EXPECT_EQ(run(t), BT::NodeStatus::SUCCESS);
+}
+
+TEST_F(Fixture, ALeafEndsNoEarlierThanThoseItsEdgesSayAndTheTraceSaysHowLongItWasAhead)
+{
+    auto sink = std::make_shared<trace::MemorySink>();
+    trace::Tracer tracer(sink);
+    context.tracer = &tracer;
+    auto blackboard = BT::Blackboard::create();
+    auto task = std::make_shared<trace::TaskTrace>(tracer, "urn:task:1");
+    blackboard->set(TRACE_KEY, task);
+    task->begin();
+    auto t = factory.createTreeFromText(leafTree(fillLeaf("InTolerance", "Leaf", R"(ends_after="done_07;done_08" ahead_of="held_07;held_08")")), blackboard);
+    const auto bb = t.rootBlackboard();
+    bb->set("done_07", std::string("ran"));
+    bb->set("held_08", std::string("true"));
+    for (int i = 0; i < 50; ++i)
+    {
+        EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    EXPECT_EQ(calls.size(), 1u) << "the call is made once, and not again while the leaf waits";
+    EXPECT_FALSE(logged(store, "urn:p#filled")) << "Post holds only once the other leaf has ended";
+    bb->set("done_08", std::string("skipped"));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    EXPECT_TRUE(logged(store, "urn:p#filled"));
+    long long ahead = -1;
+    for (const auto &point : sink->points())
+        if (point.measurement == "exec_node")
+            if (const auto it = point.fields.find("ahead_ms"); it != point.fields.end())
+                ahead = std::get<long long>(it->second);
+    EXPECT_GE(ahead, 50);
+}
+
+TEST_F(Fixture, ALeafThatSetOffForAFreePlaceWasNotAhead)
+{
+    for (const bool ended : {true, false}) // the leaf it ends after: before it, or a moment later, on a resource nobody was on
+    {
+    auto sink = std::make_shared<trace::MemorySink>();
+    trace::Tracer tracer(sink);
+    context.tracer = &tracer;
+    auto blackboard = BT::Blackboard::create();
+    auto task = std::make_shared<trace::TaskTrace>(tracer, "urn:task:1");
+    blackboard->set(TRACE_KEY, task);
+    task->begin();
+    auto t = factory.createTreeFromText(leafTree(fillLeaf("InTolerance", "Leaf", R"(ends_after="done_07" ahead_of="held_07")")), blackboard);
+    t.rootBlackboard()->set("held_07", std::string("false"));
+    if (!ended)
+        for (int i = 0; i < 5; ++i)
+            EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
+    t.rootBlackboard()->set("done_07", std::string("ran"));
+    ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    for (const auto &point : sink->points())
+        EXPECT_FALSE(point.fields.count("ahead_ms")) << point.measurement;
+    }
+}
+
+TEST_F(Fixture, WhatWaitsForATurnBeginsOnceItHasComeWithAUnitStillOnTheResource)
+{
+    // task 1 is next on the module; another is on it still
+    struct Case
+    {
+        bool leaves; // whether that one leaves by its own graph
+        bool passed; // whether another has passed there already and is not on it
+    };
+    for (const auto &c : {Case{true, false}, Case{false, false}, Case{true, true}})
+    {
+        bool left = false;
+        store.log.clear();
+        store.answer = [&](const std::string &q)
+        {
+            return left || q.find("?other") == std::string::npos;
+        };
+        const auto usual = store.rows;
+        store.rows = [&](const std::string &q)
+        {
+            if (q.find("urn:approach") == std::string::npos)
+                return usual(q);
+            return c.leaves ? std::vector<Row>{{{"held", Term::literal(true)}}} : std::vector<Row>{};
+        };
+        auto shared = BT::Blackboard::create();
+        auto ledger = std::make_shared<TurnLedger>();
+        shared->set(TURNS_KEY, ledger);
+        ledger->set({{MODULE, {"urn:task:1"}}});
+        ledger->admit("urn:task:1");
+        if (c.passed)
+            ledger->passes(MODULE, "urn:task:unplanned");
+        auto t = factory.createTreeFromText(
+            leafTree(R"(<Parallel success_count="-1" failure_count="1"><After name="claim" after="" done="done_00" begun="begun_00" turn="true">)" +
+                     fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{station}" retry_ms="1" begun="{begun_00}" held="{held_00}"
+                         approach="SELECT ?held WHERE { $occupied &lt;urn:approach&gt; $task }")") +
+                     R"(</After><After name="way" after="begun_00" done="done_01"><Script code="on_its_way:=true"/></After></Parallel>)"),
+            BT::Blackboard::create(shared));
+        const auto bb = t.rootBlackboard();
+        const auto flag = [&](const std::string &key)
+        {
+            auto entry = bb->getAnyLocked(key);
+            return entry && !entry->empty();
+        };
+        for (int i = 0; i < 5; ++i)
+            EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
+        EXPECT_EQ(flag("done_01"), c.leaves && !c.passed) << c.leaves << c.passed;
+        EXPECT_EQ(flag("held_00"), c.leaves && !c.passed);
+        EXPECT_FALSE(flag("done_00"));
+        EXPECT_TRUE(calls.empty()) << "the module is not asked before the other has left";
+        left = true;
+        if (c.passed)
+        {
+            for (int i = 0; i < 5; ++i)
+                EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING) << "free, but the turn of the one that passed first";
+            EXPECT_TRUE(calls.empty());
+            ledger->taken(MODULE, "urn:task:unplanned");
+        }
+        ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+        EXPECT_TRUE(flag("done_01")) << "at the latest once the task is on it";
+        EXPECT_EQ(calls.size(), 1u);
+        calls.clear();
+        store.rows = usual;
+    }
 }
 
 // ── The schema of the trees (what the compilers write against) ──────

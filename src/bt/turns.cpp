@@ -15,8 +15,19 @@ namespace bt_nodes
         return nullptr;
     }
 
+    std::string TurnLedger::other(const std::string &resource, const std::string &task) const
+    {
+        if (const auto found = passing_.find(resource); found != passing_.end())
+            for (const auto &passing : found->second)
+                if (passing != task)
+                    return passing;
+        return "";
+    }
+
     bool TurnLedger::mayOccupy(const std::string &resource, const std::string &task) const
     {
+        if (!other(resource, task).empty())
+            return false;
         const auto found = order_.find(resource);
         if (found == order_.end())
             return true;
@@ -29,6 +40,8 @@ namespace bt_nodes
 
     std::string TurnLedger::next(const std::string &resource) const
     {
+        if (const auto passing = other(resource, ""); !passing.empty())
+            return passing;
         const auto *head = first(resource);
         return head ? *head : "";
     }
