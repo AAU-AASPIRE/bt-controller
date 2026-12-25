@@ -120,7 +120,7 @@ TEST(Compile, ChainsTheGraphWithItsGuards)
         std::snprintf(buffer, sizeof buffer, "%02zu", static_cast<size_t>(at - compiled.order.begin()));
         return std::string(buffer);
     };
-    // the good branch after Filling waits for it and its outcome InTolerance; the scrap branch for OutOfTolerance
+    // the good branch after Filling waits for it and its outcome InTolerance; the reject branch for OutOfTolerance
     EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Filling") + "=InTolerance\""), std::string::npos);
     EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Filling") + "=OutOfTolerance\""), std::string::npos);
     EXPECT_NE(compiled.xml.find("when=\"outcome_" + index("Inspection") + "=Passed\""), std::string::npos);

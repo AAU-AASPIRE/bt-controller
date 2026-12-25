@@ -834,7 +834,7 @@ TEST_F(Fixture, AChainStartsOnceThoseBeforeItEndedAndIsSkippedWhereItsGuardDoesN
     };
     auto t = factory.createTreeFromText(leafTree(R"(<Parallel success_count="-1" failure_count="1">
         <After name="good" after="done_00" when="outcome_00=InTolerance" done="done_01"><Script code="good:=true"/></After>
-        <After name="scrap" after="done_00" when="outcome_00=OutOfTolerance" done="done_02"><Script code="scrap:=true"/></After>
+        <After name="reject" after="done_00" when="outcome_00=OutOfTolerance" done="done_02"><Script code="reject:=true"/></After>
         <After name="after good" after="done_01;done_02" done="done_03"><Script code="later:=true"/></After>
         <After name="fill" after="" when="" done="done_00">)" + fillLeaf("", "Leaf", R"(outcome="{outcome_00}")") + R"(</After>
         </Parallel>)"));
@@ -844,7 +844,7 @@ TEST_F(Fixture, AChainStartsOnceThoseBeforeItEndedAndIsSkippedWhereItsGuardDoesN
     EXPECT_EQ(bb->get<std::string>("done_01"), "skipped") << "its guard did not hold";
     EXPECT_EQ(bb->get<std::string>("done_02"), "ran");
     EXPECT_EQ(bb->get<std::string>("done_03"), "skipped") << "a chain after a skipped one is skipped";
-    EXPECT_TRUE(bb->get<bool>("scrap"));
+    EXPECT_TRUE(bb->get<bool>("reject"));
     EXPECT_FALSE(bb->getAnyLocked("good") && !bb->getAnyLocked("good")->empty());
     EXPECT_FALSE(bb->getAnyLocked("later") && !bb->getAnyLocked("later")->empty());
 }
