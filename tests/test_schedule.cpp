@@ -417,6 +417,29 @@ TEST(Schedule, TheSolverStartsFromTheUnitsOneAfterTheOther)
         }
 }
 
+TEST(Schedule, WhereTheTimeEndsBeforeTheSearchBeganItIsTheScheduleItWasToStartFrom)
+{
+    auto large = problem(line(6, 2, 2), driving_ahead(), units(100)); // half a second does not do to simplify it
+    large.time_limit = 0.5;
+    const auto found = solve(large);
+    ASSERT_TRUE(found.solved()) << found.status;
+    EXPECT_GE(*found.n, 6) << "every shuttle has a vial";
+    EXPECT_LE(*found.makespan, spanOf(*construct(large)));
+
+    for (const auto &process : {driving_ahead(), one_after_the_other(), vial()})
+    {
+        auto p = problem(line(), process, units(6));
+        p.time_limit = 0.0;
+        const auto s = solve(p);
+        ASSERT_EQ(s.status, "feasible");
+        EXPECT_EQ(*s.makespan, spanOf(*construct(p)));
+        EXPECT_GT(*s.n, 1);
+    }
+    auto late = problem(line(), vial(), units(1, ONE_UNIT - 1)); // not one that breaks what is asked for
+    late.time_limit = 0.0;
+    EXPECT_EQ(solve(late).status, "timeout");
+}
+
 TEST(Schedule, TheScheduleItStartsFromGoesOnFromWhereTheUnitsAre)
 {
     auto all = units(4);

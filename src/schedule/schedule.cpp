@@ -34,8 +34,9 @@
 /// literal, true outright; when no schedule exists, the model is built again with those literals assumed, and CP-SAT's
 /// sufficient assumptions name the ones that together cannot hold (assumptions slow the search, so only then).
 ///
-/// The search starts from a schedule made without one, the units one after the other (construct.h): a large problem's few
-/// seconds improve on that, where they would end before it is found.
+/// The search starts from a schedule made without one, unit by unit, each as early as those before leave it room
+/// (construct.h): a large problem's few seconds improve on that. Where they end before the search has begun, that schedule
+/// is the answer, as it is without any time to search (a time limit of 0).
 ///
 /// Not yet: setup and changeover times between product types (D51: changeovers as tasks of their own), travel outside
 /// leaves, the counting of stock (D51 (5)).
@@ -182,15 +183,25 @@ namespace schedule
             Schedule solve()
             {
                 build();
-                if (auto constructed = explain_ ? std::nullopt : construct(problem_))
+                const auto constructed = explain_ ? std::nullopt : construct(problem_);
+                if (constructed)
                     hint(*constructed);
                 std::map<std::string, std::vector<std::pair<std::string, std::string>>> assumed;
                 for (const auto &process : problem_.processes)
                     assumed[process.name] = process.assumed;
 
                 const double budget = problem_.time_limit;
-                auto first = run(explain_ ? budget : budget * 0.6);
+                const bool search = budget > 0 || !constructed;
+                auto first = search ? run(explain_ ? budget : budget * 0.6) : sat::CpSolverResponse{};
                 std::string name = statusName(first.status());
+                double wall = first.wall_time();
+                if (name == "timeout" && constructed)
+                    if (const auto given = asHinted())
+                    {
+                        first = *given;
+                        wall += given->wall_time();
+                        name = "feasible"; // the best of those that are as it is
+                    }
                 if (name == "infeasible")
                 {
                     auto found = only(name, first.wall_time());
@@ -206,8 +217,9 @@ namespace schedule
                     return found;
                 }
                 const Time objective = static_cast<Time>(first.objective_value());
-                double wall = first.wall_time();
-                auto second = compact(first, std::min(budget - first.wall_time(), budget * 0.4));
+                if (!search)
+                    return answer(first, name, objective, wall, assumed);
+                auto second = compact(first, std::min(budget - wall, budget * 0.4));
                 const sat::CpSolverResponse &final = second ? *second : first;
                 if (second)
                     wall += second->wall_time();
@@ -539,6 +551,20 @@ namespace schedule
                 if (problem_.workers > 0)
                     parameters.set_num_workers(problem_.workers);
                 return sat::SolveWithParameters(cp_.Build(), parameters);
+            }
+
+            /// The schedule the search was to start from, where a large problem's time ended before the search began (it
+            /// was still being simplified: 25 Dec, two fillers, two stopperers and six shuttles on a busy computer);
+            /// none where the model does not allow it: a deadline, say. Nothing is left to search, so it takes little.
+            std::optional<sat::CpSolverResponse> asHinted()
+            {
+                sat::SatParameters parameters;
+                parameters.set_fix_variables_to_their_hinted_value(true);
+                parameters.set_max_time_in_seconds(2.0);
+                auto found = sat::SolveWithParameters(cp_.Build(), parameters);
+                if (found.status() != sat::CpSolverStatus::OPTIMAL && found.status() != sat::CpSolverStatus::FEASIBLE)
+                    return std::nullopt;
+                return found;
             }
 
             static std::string statusName(sat::CpSolverStatus status)
