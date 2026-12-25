@@ -1272,8 +1272,11 @@ TEST(Rescheduling, WhereNoneRunsAndNoneCanBeMadeTheBatchIsClosedNotHeldForEver)
     agenda.take(0);
     EXPECT_FALSE(agenda.answered(Answer::NoInstance, "ended", true, 0)) << "one runs: asked again";
     EXPECT_FALSE(agenda.open());
-    agenda.take(Agenda::RETRY);
-    EXPECT_TRUE(agenda.answered(Answer::NoInstance, "failure", false, Agenda::RETRY));
+    for (int i = 1; i <= Agenda::TRIES; ++i) // held for a moment, it is there again at the next try
+    {
+        ASSERT_TRUE(agenda.take(i * Agenda::RETRY));
+        EXPECT_EQ(agenda.answered(Answer::NoInstance, "failure", false, i * Agenda::RETRY), i == Agenda::TRIES);
+    }
     Agenda silent;
     silent.want("failure");
     for (int i = 1; i <= Agenda::TRIES; ++i)

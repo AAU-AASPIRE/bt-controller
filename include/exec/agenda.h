@@ -22,7 +22,7 @@ namespace exec::scheduling
             Applied,
             Superseded,   // a unit failed while it was solved: read before that
             Contradicted, // the line had gone on otherwise
-            NoInstance,   // a role of the units to come has none in production
+            NoInstance,   // a role of the units to come has none that can be claimed
             Infeasible,
             None,         // no answer in time, or an error
         };
@@ -63,7 +63,7 @@ namespace exec::scheduling
             switch (answer)
             {
             case Answer::Applied:
-                contradicted_ = unanswered_ = 0;
+                contradicted_ = unanswered_ = missing_ = 0;
                 blocked_ = false;
                 retry_at_ = now;
                 return false;
@@ -77,7 +77,7 @@ namespace exec::scheduling
                 return false;
             case Answer::NoInstance:
                 blocked_ = true;
-                return !running;
+                return !running && ++missing_ >= TRIES; // it may be held for a moment only
             case Answer::Infeasible:
                 return (blocked_ || !planned) && !running;
             case Answer::None:
@@ -91,6 +91,6 @@ namespace exec::scheduling
         bool solving_ = false;
         bool blocked_ = false;
         schedule::Time retry_at_ = 0;
-        int contradicted_ = 0, unanswered_ = 0;
+        int contradicted_ = 0, unanswered_ = 0, missing_ = 0;
     };
 }
