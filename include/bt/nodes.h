@@ -155,6 +155,7 @@ namespace bt_nodes
         trace::CheckRecord record_;
         BT::NodeStatus poll();
         void traced(bool result, bool halted = false);
+        void waiting(); // the node's step waits for the query from now on (TaskTrace::waits); over when it is traced
     };
 
     /// <Skill capability='[ModelReference keys]' subjects='[...]' call="<sha256>" outcome="{outcome}"

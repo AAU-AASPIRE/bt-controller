@@ -369,6 +369,7 @@ namespace bt_nodes
         auto trace = taskTrace(*this);
         if (!trace)
             return;
+        trace->waitsNoMore(traceSpan(*this));
         record_.end = trace::Clock::now();
         record_.result = result;
         record_.kind = checkKind(*this, "Await");
@@ -383,6 +384,21 @@ namespace bt_nodes
         const auto span = traceSpan(*this);
         trace->phase(span, {phase, record_.start, record_.end}, std::move(fields));
         trace->check(span, record_);
+    }
+
+    void AwaitQuery::waiting()
+    {
+        auto trace = context_.tracer ? taskTrace(*this) : nullptr;
+        if (!trace)
+            return;
+        trace::TaskTrace::Waiting now;
+        now.since = record_.start;
+        now.check = checkKind(*this, "Await");
+        now.query = query_;
+        for (const auto &[_, term] : bindings_)
+            if (term.kind == state::Term::Kind::Iri)
+                now.subjects.push_back(term.value);
+        trace->waits(traceSpan(*this), std::move(now));
     }
 
     void AwaitQuery::onHalted() { traced(false, true); }
@@ -451,6 +467,8 @@ namespace bt_nodes
                 BT_LOG_WARN(name() << ": " << e.what()); // the store may come back before the deadline
                 record_.error = e.what();
             }
+            if (record_.polls == 1)
+                waiting();
         }
         if (now >= deadline_)
         {
@@ -820,6 +838,15 @@ namespace bt_nodes
                     since_ = trace::Clock::now();
                 }
                 waited_for_ = ledger->next(resource);
+                if (auto trace = taskTrace(*this))
+                {
+                    trace::TaskTrace::Waiting now;
+                    now.what = trace::TaskTrace::Waiting::For::Turn;
+                    now.since = since_;
+                    now.resource = resource;
+                    now.task = waited_for_;
+                    trace->waits(traceSpan(*this), std::move(now));
+                }
                 return BT::NodeStatus::RUNNING;
             }
             passed_ = true;
@@ -827,7 +854,10 @@ namespace bt_nodes
                 ledger->passes(resource, task);
             if (waited_)
                 if (auto trace = taskTrace(*this))
+                {
+                    trace->waitsNoMore(traceSpan(*this));
                     trace->phase(traceSpan(*this), {"ready-wait", since_, trace::Clock::now()}, {{"waited_for", waited_for_}});
+                }
         }
         const auto status = child()->executeTick();
         if (BT::isStatusCompleted(status))

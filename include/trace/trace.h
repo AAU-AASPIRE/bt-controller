@@ -219,6 +219,22 @@ namespace trace
             std::string check;
         };
         const std::optional<Failure> &failure() const { return failure_; }
+        /// What an open node waits for, for as long as it does: the trace has a wait once it is over, this while it lasts.
+        struct Waiting
+        {
+            enum class For
+            {
+                Turn,     // the task's turn at `resource` by the schedule
+                Condition // the store to show what `query` asks
+            };
+            For what = For::Condition;
+            Clock::time_point since;
+            std::string resource, task;        // a turn's: where, and the task whose turn it is there ("": none)
+            std::string check, query;          // a condition's: its kind, and as evaluated, its subjects bound
+            std::vector<std::string> subjects; // their IRIs: what the store holds of them is the evidence
+        };
+        void waits(const std::string &span, Waiting waiting);
+        void waitsNoMore(const std::string &span);
         /// The task's nodes so far, ended and open, in the order they began: what a rescheduling keeps of it (D67).
         struct NodeRun
         {
@@ -226,6 +242,7 @@ namespace trace
             Clock::time_point start;
             std::optional<Clock::time_point> end;
             std::string status, outcome; // "" while it runs; what its call answered
+            std::optional<Waiting> waiting;
         };
         std::vector<NodeRun> runs() const;
         /// A field of the node's span, written at its end (outcome, error, invocation, capability).
@@ -269,6 +286,7 @@ namespace trace
             Clock::time_point start;
             std::map<std::string, Field> fields;
             std::string failed_check; // the kind of the last check in it that did not hold
+            std::optional<Waiting> waiting;
         };
         std::map<std::string, OpenNode> nodes_; // by span id
         std::optional<Failure> failure_;

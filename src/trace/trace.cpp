@@ -462,7 +462,7 @@ namespace trace
     std::string TaskTrace::beginNode(NodeInfo info, Clock::time_point when)
     {
         const auto span = newId();
-        nodes_[span] = OpenNode{std::move(info), span, when, {}, {}};
+        nodes_[span] = OpenNode{std::move(info), span, when, {}, {}, {}};
         tracer_.write({"exec_node", nodeTags(span),
                        {{"span_id", span}, {"parent_id", span_id_}, {"status", std::string("running")}}, when});
         return span;
@@ -485,7 +485,7 @@ namespace trace
         if (auto it = node->fields.find("outcome"); it != node->fields.end())
             if (const auto *text = std::get_if<std::string>(&it->second))
                 outcome = *text;
-        ended_.push_back({node->info, node->start, when, status, outcome});
+        ended_.push_back({node->info, node->start, when, status, outcome, std::nullopt});
         auto fields = node->fields;
         fields["span_id"] = span;
         fields["parent_id"] = span_id_;
@@ -496,11 +496,23 @@ namespace trace
         nodes_.erase(span);
     }
 
+    void TaskTrace::waits(const std::string &span, Waiting waiting)
+    {
+        if (auto it = nodes_.find(span); it != nodes_.end())
+            it->second.waiting = std::move(waiting);
+    }
+
+    void TaskTrace::waitsNoMore(const std::string &span)
+    {
+        if (auto it = nodes_.find(span); it != nodes_.end())
+            it->second.waiting.reset();
+    }
+
     std::vector<TaskTrace::NodeRun> TaskTrace::runs() const
     {
         auto found = ended_;
         for (const auto &[_, node] : nodes_)
-            found.push_back({node.info, node.start, std::nullopt, "", ""});
+            found.push_back({node.info, node.start, std::nullopt, "", "", node.waiting});
         std::stable_sort(found.begin(), found.end(), [](const NodeRun &a, const NodeRun &b) { return a.start < b.start; });
         return found;
     }

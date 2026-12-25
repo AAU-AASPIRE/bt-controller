@@ -611,6 +611,52 @@ TEST_F(Fixture, AnOccupyLeafWaitingForItsTurnAsksAndWritesNothing)
     EXPECT_EQ(calls.size(), 1u);
 }
 
+TEST_F(Fixture, AnOpenStepSaysWhatItWaitsForWhileItWaits)
+{
+    using Waiting = trace::TaskTrace::Waiting;
+    trace::Tracer tracer(std::make_shared<trace::MemorySink>());
+    context.tracer = &tracer;
+    auto task = std::make_shared<trace::TaskTrace>(tracer, "urn:task:1");
+    auto shared = BT::Blackboard::create();
+    auto ledger = std::make_shared<TurnLedger>();
+    shared->set(TURNS_KEY, ledger);
+    auto own = BT::Blackboard::create(shared);
+    own->set(TRACE_KEY, task);
+    ledger->set({{MODULE, {"urn:task:other", "urn:task:1"}}});
+    ledger->admit("urn:task:other");
+    ledger->admit("urn:task:1");
+    bool free = false;
+    store.answer = [&free](const std::string &q) { return free || q.find("OccupiedBy") == std::string::npos; };
+    auto t = factory.createTreeFromText(leafTree(fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{module}" retry_ms="1")")), own);
+
+    EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
+    ASSERT_EQ(task->runs().size(), 1u);
+    auto waiting = task->runs()[0].waiting;
+    ASSERT_TRUE(waiting) << "the turn is another's";
+    EXPECT_EQ(waiting->what, Waiting::For::Turn);
+    EXPECT_EQ(waiting->resource, MODULE);
+    EXPECT_EQ(waiting->task, "urn:task:other");
+    const auto since = waiting->since;
+    t.tickOnce();
+    EXPECT_EQ(task->runs()[0].waiting->since, since) << "since the first time";
+
+    ledger->drop("urn:task:other"); // its turn: the other is on the resource still
+    for (int i = 0; i < 5; ++i)
+        EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
+    waiting = task->runs()[0].waiting;
+    ASSERT_TRUE(waiting) << "the resource is not free";
+    EXPECT_EQ(waiting->what, Waiting::For::Condition);
+    EXPECT_EQ(waiting->check, "Pre");
+    EXPECT_NE(waiting->query.find("<" + MODULE + ">"), std::string::npos) << waiting->query;
+    EXPECT_NE(std::find(waiting->subjects.begin(), waiting->subjects.end(), MODULE), waiting->subjects.end());
+
+    free = true;
+    EXPECT_EQ(run(t), BT::NodeStatus::SUCCESS);
+    ASSERT_EQ(task->runs().size(), 1u);
+    EXPECT_TRUE(task->runs()[0].end);
+    EXPECT_FALSE(task->runs()[0].waiting);
+}
+
 TEST_F(Fixture, WithoutALedgerWaitTurnIsItsChild)
 {
     auto blackboard = BT::Blackboard::create();
