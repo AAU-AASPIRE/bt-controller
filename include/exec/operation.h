@@ -71,7 +71,7 @@ namespace exec
     /// booleans and strings. An unsuccessful result is an InvokeError carrying its messages.
     nlohmann::json readResult(const nlohmann::json &result);
 
-    /// Invokes through an AAS repository (BaSyx): reads each Operation's declaration once, then
+    /// Invokes through an AAS repository (BaSyx): reads each Operation's declaration once a run (`forget`), then
     /// POST /submodels/<b64 id>/submodel-elements/<dot.path>/invoke. Safe to call from several threads.
     class AasInvoker : public Invoker
     {
@@ -84,6 +84,9 @@ namespace exec
                             std::chrono::seconds call_timeout = std::chrono::seconds(16 * 60), Post post = {});
 
         nlohmann::json invoke(const OperationRef &operation, const nlohmann::json &inputs) override;
+
+        /// Reads every declaration again at its next call: an AAS may have been replaced since.
+        void forget();
 
     private:
         std::string base_url_;

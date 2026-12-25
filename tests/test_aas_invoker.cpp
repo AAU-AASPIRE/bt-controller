@@ -5,6 +5,7 @@
 
 #include <atomic>
 #include <map>
+#include <mutex>
 #include <thread>
 
 #include "exec/operation.h"
@@ -106,6 +107,42 @@ TEST(AasInvoker, CallsTheRepositoryAndReadsTheDeclarationOnce)
     EXPECT_EQ(declarations.load(), 1);
 
     EXPECT_THROW(invoker.invoke({submodel, "Missing/Start/Start"}, {}), InvokeError);
+    server.stop();
+    serving.join();
+}
+
+TEST(AasInvoker, AnOperationDeclaredAnewIsCalledAsItIsNowOnceTheOldIsForgotten)
+{
+    const std::string submodel = "https://smartproductionlab.aau.dk/aas/StopperingModule/submodels/Skills";
+    const std::string path = "/submodels/" + bt_utils::base64urlEncode(submodel) + "/submodel-elements/Occupy.Start";
+    const auto takes = [](const std::string &input)
+    {
+        return json{{"idShort", "Start"}, {"modelType", "Operation"},
+                    {"inputVariables", {{{"value", {{"idShort", input}, {"modelType", "Property"}, {"valueType", "xs:string"}}}}}}};
+    };
+    httplib::Server server;
+    std::mutex mutex;
+    json declared = takes("Uuid");
+    server.Get(path, [&](const httplib::Request &, httplib::Response &res)
+               {
+        std::lock_guard<std::mutex> lock(mutex);
+        res.set_content(declared.dump(), "application/json"); });
+    server.Post(path + "/invoke", [](const httplib::Request &, httplib::Response &res)
+                { res.set_content(R"({"success":true,"outputArguments":[]})", "application/json"); });
+    const int port = server.bind_to_any_port("127.0.0.1");
+    std::thread serving([&] { server.listen_after_bind(); });
+    server.wait_until_ready();
+
+    exec::AasInvoker invoker("http://127.0.0.1:" + std::to_string(port), std::chrono::seconds(5));
+    const exec::OperationRef operation{submodel, "Occupy/Start"};
+    EXPECT_NO_THROW(invoker.invoke(operation, {{"Uuid", "urn:task:1"}}));
+    {
+        std::lock_guard<std::mutex> lock(mutex);
+        declared = takes("Session"); // the module's AAS replaced while the controller runs
+    }
+    EXPECT_THROW(invoker.invoke(operation, {{"Session", "urn:task:2"}}), InvokeError);
+    invoker.forget();
+    EXPECT_NO_THROW(invoker.invoke(operation, {{"Session", "urn:task:2"}}));
     server.stop();
     serving.join();
 }

@@ -214,6 +214,12 @@ namespace exec
                idShortPath(operation.id_short_path);
     }
 
+    void AasInvoker::forget()
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        declarations_.clear();
+    }
+
     nlohmann::json AasInvoker::declaration(const OperationRef &operation)
     {
         const std::string url = elementUrl(operation);

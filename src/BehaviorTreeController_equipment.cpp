@@ -329,8 +329,9 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid, const st
 {
     try
     {
-        // A new run reads the resources' capabilities again: they may have changed since the last.
+        // A new run reads the resources' capabilities and Operations again: they may have changed since the last.
         capabilities_->clear();
+        invoker_->forget();
         compiled_process_.reset();
         schedule_.reset();
         pending_solve_.reset();
