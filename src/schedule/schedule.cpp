@@ -1,11 +1,14 @@
 #include "schedule/schedule.h"
 
+#include "schedule/construct.h"
+
 #include <ortools/sat/cp_model.h>
 #include <ortools/sat/cp_model.pb.h>
 #include <ortools/sat/sat_parameters.pb.h>
 #include <ortools/util/sorted_interval_list.h>
 
 #include <algorithm>
+#include <array>
 #include <functional>
 #include <set>
 
@@ -31,8 +34,11 @@
 /// literal, true outright; when no schedule exists, the model is built again with those literals assumed, and CP-SAT's
 /// sufficient assumptions name the ones that together cannot hold (assumptions slow the search, so only then).
 ///
+/// The search starts from a schedule made without one, the units one after the other (construct.h): a large problem's few
+/// seconds improve on that, where they would end before it is found.
+///
 /// Not yet: setup and changeover times between product types (D51: changeovers as tasks of their own), travel outside
-/// leaves, the counting of stock (D51 (5)), a warm start from the last schedule.
+/// leaves, the counting of stock (D51 (5)).
 namespace schedule
 {
     namespace sat = operations_research::sat;
@@ -176,6 +182,8 @@ namespace schedule
             Schedule solve()
             {
                 build();
+                if (auto constructed = explain_ ? std::nullopt : construct(problem_))
+                    hint(*constructed);
                 std::map<std::string, std::vector<std::pair<std::string, std::string>>> assumed;
                 for (const auto &process : problem_.processes)
                     assumed[process.name] = process.assumed;
@@ -226,6 +234,7 @@ namespace schedule
             std::map<Key, sat::LinearExpr> own_;                         // how long a leaf takes that may wait for another's end
             std::map<std::string, std::vector<OnInstance>> on_;
             std::set<int> turns_;                                        // those of turn_, by the variable's index
+            std::vector<std::array<sat::IntVar, 3>> sizes_;              // an interval's size, start and end
             std::map<std::string, sat::IntVar> unit_start_, unit_end_;
             std::vector<sat::IntVar> tardiness_;
             sat::IntVar makespan_;
@@ -256,6 +265,14 @@ namespace schedule
             }
 
             sat::IntVar newTime(const std::string &name) { return cp_.NewIntVar(Domain(0, horizon_)).WithName(name); }
+
+            sat::IntVar sizeOf(const std::string &name, sat::IntVar from, sat::IntVar to)
+            {
+                auto size = newTime(name);
+                cp_.AddEquality(size, to - from);
+                sizes_.push_back({size, from, to});
+                return size;
+            }
 
             /// A literal that guards a constraint that may be given up: true outright, or (explain) assumed true.
             sat::BoolVar assume(const std::string &name)
@@ -295,8 +312,7 @@ namespace schedule
                         for (const auto &span : spans)
                             if (!span.started && !span.committed)
                             {
-                                auto size = newTime(span.task + " " + span.role + " approached");
-                                cp_.AddEquality(size, span.taken - span.turn);
+                                auto size = sizeOf(span.task + " " + span.role + " approached", span.turn, span.taken);
                                 approaches.push_back(cp_.NewOptionalIntervalVar(span.turn, size, span.taken, span.present));
                             }
                         cp_.AddNoOverlap(approaches);
@@ -328,8 +344,7 @@ namespace schedule
                     for (const auto &unit : problem_.units)
                     {
                         auto s = unit_start_.at(unit.task), e = unit_end_.at(unit.task);
-                        auto size = newTime("unit " + unit.task + " size");
-                        cp_.AddEquality(size, e - s);
+                        auto size = sizeOf("unit " + unit.task + " size", s, e);
                         cumulative.AddDemand(cp_.NewIntervalVar(s, size, e), 1);
                     }
                 }
@@ -490,8 +505,7 @@ namespace schedule
                     const bool started = progress.count(span.first) > 0, leaving = progress.count(span.last) > 0;
                     const bool committed = !started && std::find(unit.committed.begin(), unit.committed.end(),
                                                                  span.first) != unit.committed.end();
-                    auto size = newTime(task + " " + span.role + " held");
-                    cp_.AddEquality(size, e - s);
+                    auto size = sizeOf(task + " " + span.role + " held", s, e);
                     for (const auto &[instance, present] : choice_.at({task, span.role}))
                     {
                         auto interval = cp_.NewOptionalIntervalVar(s, size, e, present);
@@ -599,21 +613,55 @@ namespace schedule
             /// Where the next solve starts looking: `found`.
             void hint(const sat::CpSolverResponse &found)
             {
-                auto value = [&](const sat::IntVar &x) { return sat::SolutionIntegerValue(found, x); };
-                cp_.ClearHints();
-                std::vector<sat::IntVar> all{makespan_};
-                for (const auto *vars : {&start_, &end_, &turn_})
-                    for (const auto &[_, v] : *vars)
-                        all.push_back(v);
-                for (const auto *vars : {&unit_start_, &unit_end_})
-                    for (const auto &[_, v] : *vars)
-                        all.push_back(v);
-                all.insert(all.end(), tardiness_.begin(), tardiness_.end());
-                for (const auto &v : all)
-                    cp_.AddHint(v, value(v));
-                for (const auto &[_, literals] : choice_)
-                    for (const auto &[__, literal] : literals)
-                        cp_.AddHint(literal, sat::SolutionBooleanValue(found, literal));
+                auto &hints = *cp_.MutableProto()->mutable_solution_hint();
+                hints.Clear();
+                for (int i = 0; i < found.solution_size(); ++i)
+                {
+                    hints.add_vars(i);
+                    hints.add_values(found.solution(i));
+                }
+            }
+
+            /// Where the first solve starts looking: the units one after the other (construct.h).
+            void hint(const Constructed &found)
+            {
+                std::map<int, Time> values;
+                const auto set = [&](const sat::IntVar &v, Time value)
+                {
+                    values[v.index()] = value;
+                    cp_.AddHint(v, value);
+                };
+                for (const auto &[key, v] : start_)
+                    set(v, found.start.at(key));
+                for (const auto &[key, v] : end_)
+                    set(v, found.end.at(key));
+                for (const auto &[key, v] : turn_)
+                    set(v, found.turn.at(key));
+                Time last = 0;
+                std::size_t late = 0;
+                for (const auto &unit : problem_.units)
+                {
+                    Time from = horizon_, to = 0;
+                    for (const auto &leaf : processes_.at(unit.process)->leaves)
+                    {
+                        from = std::min(from, found.start.at({unit.task, leaf.path}));
+                        to = std::max(to, found.end.at({unit.task, leaf.path}));
+                    }
+                    set(unit_start_.at(unit.task), from);
+                    set(unit_end_.at(unit.task), to);
+                    if (unit.due)
+                        set(tardiness_.at(late++), std::max<Time>(0, to - *unit.due));
+                    last = std::max(last, to);
+                }
+                set(makespan_, last);
+                for (const auto &[size, from, to] : sizes_)
+                    cp_.AddHint(size, values.at(to.index()) - values.at(from.index()));
+                for (const auto &[key, literals] : choice_)
+                    for (const auto &[instance, literal] : literals)
+                        cp_.AddHint(literal, found.choice.at(key) == instance);
+                for (const auto &[instance, tasks] : first_)
+                    for (const auto &[task, literal] : tasks)
+                        cp_.AddHint(literal, found.first.count(instance) && found.first.at(instance) == task);
             }
 
             std::vector<std::string> conflicts(const sat::CpSolverResponse &response) const

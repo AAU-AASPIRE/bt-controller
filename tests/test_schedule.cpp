@@ -1,11 +1,14 @@
 // The scheduler (execution plan 4.14 step 8) on the slice: a shuttle carries the vial to the filling module and on to
 // the unloading station, occupying and releasing as leaves (D46), the shuttle released once the station has taken the
 // vial.
+#include "schedule/construct.h"
 #include "schedule/schedule.h"
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <set>
+#include <tuple>
 
 using namespace schedule;
 
@@ -344,6 +347,106 @@ TEST(Schedule, AUnitSetsOffWhileTheOneBeforeItIsStillThere)
     // the one behind waits at the filler, not the filler for the move
     EXPECT_EQ(s.at(order[1], "Fill")->start, s.at(order[0], "ReleaseFiller")->end + 100);
     EXPECT_LT(*s.makespan, *solve(problem(line(), one_after_the_other(), units(3))).makespan);
+}
+
+namespace
+{
+    /// What of the model a schedule breaks: the graph's edges, one unit at a time on an instance and on its way to it.
+    std::vector<std::string> broken(const Problem &p, const Constructed &s)
+    {
+        std::vector<std::string> found;
+        std::map<std::string, std::vector<std::tuple<Time, Time, std::string>>> held, way;
+        for (const auto &unit : p.units)
+        {
+            const auto ran = [&](const std::string &leaf)
+            { return std::any_of(unit.progress.begin(), unit.progress.end(), [&](const auto &r) { return r.leaf == leaf; }); };
+            const auto turn = [&](const std::string &leaf)
+            { return s.turn.count({unit.task, leaf}) ? s.turn.at({unit.task, leaf}) : s.start.at({unit.task, leaf}); };
+            for (const auto &e : p.processes[0].precedes)
+            {
+                const auto start = s.start.at({unit.task, e.second}), end = s.end.at({unit.task, e.second});
+                const auto after = s.end.at({unit.task, e.first});
+                if (e.relation == Relation::EndToEnd ? end < after
+                                                     : !ran(e.second) && (e.relation == Relation::StartToStart ? turn(e.second) < turn(e.first)
+                                                                                                              : turn(e.second) < after))
+                    found.push_back(unit.task + " " + e.first + " " + e.second);
+                if (start > end)
+                    found.push_back(unit.task + " " + e.second);
+            }
+            for (const auto &span : p.processes[0].spans)
+            {
+                const auto &on = s.choice.at({unit.task, span.role});
+                if (!ran(span.last))
+                    held[on].emplace_back(s.start.at({unit.task, span.first}), s.end.at({unit.task, span.last}), unit.task);
+                if (!ran(span.first))
+                    way[on].emplace_back(turn(span.first), s.end.at({unit.task, span.first}), unit.task);
+            }
+        }
+        for (auto *all : {&held, &way})
+            for (auto &[instance, spans] : *all)
+            {
+                std::sort(spans.begin(), spans.end());
+                for (std::size_t i = 1; i < spans.size(); ++i)
+                    if (std::get<0>(spans[i]) < std::get<1>(spans[i - 1]))
+                        found.push_back(std::get<2>(spans[i]) + " on " + instance + (all == &way ? " (on its way)" : ""));
+            }
+        return found;
+    }
+
+    Time spanOf(const Constructed &s)
+    {
+        Time last = 0;
+        for (const auto &[_, end] : s.end)
+            last = std::max(last, end);
+        return last;
+    }
+}
+
+TEST(Schedule, TheSolverStartsFromTheUnitsOneAfterTheOther)
+{
+    for (const auto &process : {driving_ahead(), one_after_the_other(), vial()})
+        for (int count : {1, 3, 6})
+        {
+            const auto p = problem(line(), process, units(count));
+            const auto s = construct(p);
+            ASSERT_TRUE(s);
+            EXPECT_EQ(broken(p, *s), std::vector<std::string>{});
+            const auto best = solve(p);
+            EXPECT_GE(spanOf(*s), *best.makespan);
+            EXPECT_LE(spanOf(*s), *best.makespan * 5 / 4) << count;
+        }
+}
+
+TEST(Schedule, TheScheduleItStartsFromGoesOnFromWhereTheUnitsAre)
+{
+    auto all = units(4);
+    all[0].assigned = {{"shuttle", "shuttle1"}, {"filler", "filler1"}};
+    all[0].progress = {{"OccupyShuttle", 0, 100}, {"OccupyFiller", 100, 200}, {"MoveToFiller", 100, 4100}, {"Fill", 4100, std::nullopt}};
+    all[1].assigned = {{"shuttle", "shuttle2"}, {"filler", "filler1"}};
+    all[1].progress = {{"OccupyShuttle", 0, 100}, {"MoveToFiller", 3000, std::nullopt}};
+    all[1].committed = {"OccupyFiller"};
+    all[2].assigned = {{"shuttle", "shuttle3"}, {"filler", "filler1"}};
+    all[2].progress = {{"OccupyShuttle", 0, 100}};
+    std::swap(all[0], all[2]); // whatever the order they are listed in
+    auto p = problem(line(), driving_ahead(), all);
+    p.now = 10000;
+    const auto s = construct(p);
+    ASSERT_TRUE(s);
+    EXPECT_EQ(broken(p, *s), std::vector<std::string>{});
+    EXPECT_EQ(s->start.at({task(1), "Fill"}), 4100);
+    EXPECT_GE(s->start.at({task(3), "OccupyFiller"}), s->end.at({task(2), "ReleaseFiller"}));
+    EXPECT_GE(s->start.at({task(4), "OccupyShuttle"}), 10000);
+}
+
+TEST(Schedule, NoneIsBuiltWhereRunningUnitsWaitForEachOther)
+{
+    auto all = units(2);
+    all[0].assigned = {{"shuttle", "shuttle1"}, {"filler", "filler1"}};
+    all[0].progress = {{"OccupyShuttle", 0, 100}};
+    all[0].committed = {"OccupyFiller"};
+    all[1].assigned = {{"shuttle", "shuttle1"}, {"filler", "filler1"}};
+    all[1].progress = {{"OccupyFiller", 0, 100}};
+    EXPECT_FALSE(construct(problem(line(), driving_ahead(), all)));
 }
 
 TEST(Schedule, WhatStartsWithAnotherSaysSo)

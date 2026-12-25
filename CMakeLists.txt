@@ -46,6 +46,7 @@ add_library(bt_controller_common STATIC
     src/bt/batch.cpp
     src/bt/run_metrics.cpp
     src/trace/trace.cpp
+    src/schedule/construct.cpp
     src/schedule/schedule.cpp
 )
 
