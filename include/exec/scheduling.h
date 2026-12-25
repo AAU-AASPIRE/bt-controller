@@ -33,6 +33,9 @@ namespace exec::scheduling
     /// meaning (lab:AbsoluteX, lab:AbsoluteY) -> value (mm, the line's frame).
     using Positions = std::map<std::string, std::map<std::string, double>>;
 
+    /// The meanings the Durations of the graph's capabilities read of their subjects: what of the Positions is needed.
+    std::set<std::string> positionVariables(const graph::Graph &graph, const reading::Reading &reading);
+
     /// (leaf path -> outcome meaning)
     using Outcomes = std::map<std::string, std::string>;
 

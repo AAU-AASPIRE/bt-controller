@@ -45,6 +45,7 @@ namespace exec::reading
         const std::string VARIABLE_INITIAL = BASE + "state/StateVariable/Initial/1/0";
         const std::string VARIABLE_SUBJECT = BASE + "state/StateVariable/Subject/1/0";
         const std::string VARIABLE_VALUE_TYPE = BASE + "state/StateVariable/ValueType/1/0";
+        const std::string DERIVATION = BASE + "state/Derivation/1/0", DERIVATION_HOLDS = BASE + "state/Derivation/Holds/1/0";
         const std::set<std::string> SINKS = {
             "https://admin-shell.io/idta/AssetInterfacesMappingConfiguration/2/0/MappingConfiguration/Sink/Sink",
             BASE + "aimc/ResponseSink/Sink/1/0"};
@@ -376,31 +377,34 @@ namespace exec::reading
             {
                 std::vector<Subject> found;
                 for (const auto &held : capabilitySubjects(container))
-                {
-                    const auto &item = *held.reference;
-                    Subject subject;
-                    subject.name = english(*held.labelled).value_or("");
-                    const auto *reference = item.contains("value") && item["value"].is_object() ? &item["value"] : nullptr;
-                    const auto &keys = reference ? reference->value("keys", EMPTY) : EMPTY;
-                    if (keys.empty())
-                        subject.kind = Subject::Kind::Runtime;
-                    else if (reference->value("type", "") == "ModelReference")
-                    {
-                        subject.kind = Subject::Kind::Fixed;
-                        auto target = resolve(reference);
-                        subject.target = target ? identity(*target) : identityOfKeys(keys);
-                    }
-                    else
-                    {
-                        const auto s = supplemental(item);
-                        subject.kind = std::find(s.begin(), s.end(), SUBJECT_REQUIREMENT) != s.end()
-                                           ? Subject::Kind::Requirement
-                                           : Subject::Kind::Runtime;
-                        subject.target = keys[0].value("value", "");
-                    }
-                    found.push_back(std::move(subject));
-                }
+                    found.push_back(subject(*held.reference, *held.labelled));
                 return found;
+            }
+
+            /// What a subject's ReferenceElement says it is; its name is `labelled`'s display name.
+            Subject subject(const nlohmann::json &item, const nlohmann::json &labelled)
+            {
+                Subject subject;
+                subject.name = english(labelled).value_or("");
+                const auto *reference = item.contains("value") && item["value"].is_object() ? &item["value"] : nullptr;
+                const auto &keys = reference ? reference->value("keys", EMPTY) : EMPTY;
+                if (keys.empty())
+                    subject.kind = Subject::Kind::Runtime;
+                else if (reference->value("type", "") == "ModelReference")
+                {
+                    subject.kind = Subject::Kind::Fixed;
+                    auto target = resolve(reference);
+                    subject.target = target ? identity(*target) : identityOfKeys(keys);
+                }
+                else
+                {
+                    const auto s = supplemental(item);
+                    subject.kind = std::find(s.begin(), s.end(), SUBJECT_REQUIREMENT) != s.end()
+                                       ? Subject::Kind::Requirement
+                                       : Subject::Kind::Runtime;
+                    subject.target = keys[0].value("value", "");
+                }
+                return subject;
             }
 
             /// The resource's LearnedVariables entry (in its Variables) for the Duration at `relations_path` (from the
@@ -741,11 +745,7 @@ namespace exec::reading
                 if (sid == TERM_VALUE_REFERENCE)
                     return valueReference(child, context);
                 if (sid == TERM_FORMULA)
-                    {
-                    Operand formula;
-                    formula.kind = Operand::Kind::Formula;
-                    return formula;
-                }
+                    return formula(child, context);
                 if (sid == FLUENT)
                     return fluentOperand(child, context);
                 return {};
@@ -757,13 +757,42 @@ namespace exec::reading
                     return literal(*value);
                 if (const auto *reference = find(element, TERM_VALUE_REFERENCE))
                     return valueReference(*reference, context);
-                if (find(element, TERM_FORMULA))
-                    {
-                    Operand formula;
-                    formula.kind = Operand::Kind::Formula;
-                    return formula;
-                }
+                if (const auto *text = find(element, TERM_FORMULA))
+                    return formula(*text, context);
                 return {};
+            }
+
+            /// A Formula: its Text and what each of its Arguments reads, a subject's variable (its meaning is the
+            /// Argument's), an element's value or an Operation's variable.
+            Operand formula(const nlohmann::json &element, Context &context)
+            {
+                Operand found;
+                found.kind = Operand::Kind::Formula;
+                for (const auto &child : children(element))
+                    if (child.value("idShort", "") == "Text" && child.contains("value") && child["value"].is_string())
+                        found.text = child["value"].get<std::string>();
+                    else if (semanticId(child) == FORMULA_ARGUMENTS)
+                        for (const auto &argument : children(child))
+                            found.arguments.push_back(this->argument(argument, context));
+                return found;
+            }
+
+            Operand argument(const nlohmann::json &element, Context &context)
+            {
+                const auto part = [&](const char *side) { return nlohmann::json{{"value", element.value(side, nlohmann::json::object())}}; };
+                const auto first = part("first"), second = part("second");
+                const auto index = subjectOf(first, context);
+                if (index < 0)
+                    return valueReference(second, context);
+                Operand found;
+                const auto meanings = supplemental(element);
+                const auto keys = second["value"].value("keys", EMPTY);
+                if (meanings.empty() || keys.size() < 2 || keys[1].value("value", "") != "Knowledge")
+                    return found; // what the subject's AAS says of it, not its state: not read here
+                found.kind = Operand::Kind::Fluent;
+                found.property = meanings[0];
+                found.index = index;
+                return found;
             }
 
             Operand valueReference(const nlohmann::json &element, Context &context)
@@ -853,6 +882,25 @@ namespace exec::reading
                 return found;
             }
 
+            Derivation derivation(const nlohmann::json &element, const nlohmann::json &submodel, const std::string &aas,
+                                  const std::string &path)
+            {
+                Derivation found;
+                Context context{submodel["id"], aas, "", {}};
+                if (const auto *listed = find(element, SUBJECTS))
+                {
+                    context.subjects = path + "/" + listed->value("idShort", "");
+                    for (const auto &item : children(*listed))
+                    {
+                        context.subject_names.push_back(std::to_string(found.subjects.size()));
+                        found.subjects.push_back(subject(item, item));
+                    }
+                }
+                if (const auto *holds = find(element, DERIVATION_HOLDS))
+                    found.holds = terms(*holds, path + "/" + holds->value("idShort", ""), context);
+                return found;
+            }
+
             Knowledge knowledge(const nlohmann::json &submodel, const nlohmann::json &variable, const std::string &path)
             {
                 Knowledge k;
@@ -876,7 +924,9 @@ namespace exec::reading
                 }
                 const auto it = mappings_.find({k.aas, submodel["id"], path});
                 const int mappings = it == mappings_.end() ? 0 : it->second;
-                k.kind = mappings == 1 ? "observed" : (!k.property.empty() && derived_.count(k.property)) ? "derived" : "asserted";
+                if (const auto *said = find(variable, DERIVATION))
+                    k.derivation = derivation(*said, submodel, k.aas, path + "/" + said->value("idShort", "Derivation"));
+                k.kind = mappings == 1 ? "observed" : k.derivation || (!k.property.empty() && derived_.count(k.property)) ? "derived" : "asserted";
                 return k;
             }
         };

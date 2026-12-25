@@ -1,6 +1,7 @@
 #include "exec/compile.h"
 
 #include "exec/capability.h"
+#include "exec/claim.h"
 
 #include <algorithm>
 #include <cctype>
@@ -24,27 +25,14 @@ namespace exec::compile
         const nlohmann::json EMPTY = nlohmann::json::array();
         const std::string LAB = reading::LAB;
         const std::string STATE = "https://smartproductionlab.aau.dk/state";
-        const std::string VOCABULARY = STATE + "/vocabulary";
         const std::string PROVENANCE = STATE + "/provenance";
         const std::string RECORD = "https://smartproductionlab.aau.dk/dmp/state#";
         const std::string XSD = "http://www.w3.org/2001/XMLSchema#";
-        const std::string LOCATION = LAB + "Location", ABSOLUTE_X = LAB + "AbsoluteX", ABSOLUTE_Y = LAB + "AbsoluteY",
-                          PLACE_TOLERANCE = LAB + "placeTolerance";
-        const std::string OCCUPIED_BY = LAB + "OccupiedBy", SERVES = LAB + "Serves", TASK = LAB + "Task",
-                          UNIT_MODE = LAB + "UnitMode", PRODUCTION = LAB + "ProductionMode";
+        const std::string OCCUPIED_BY = LAB + "OccupiedBy", SERVES = LAB + "Serves", TASK = LAB + "Task";
         const std::map<std::string, std::string> COMPARISONS = {{"eq", "="}, {"neq", "!="}, {"lt", "<"},
                                                                 {"leq", "<="}, {"gt", ">"}, {"geq", ">="}};
         const std::string CLAIM_WAIT_MS = "900000"; // a unit waits this long for a resource another holds (PT15M)
         const std::string CLAIM_RETRY_MS = "200";   // the pause before a refused claim is made again
-        // Whether what comes with a claim's turn may begin (execution model 17.4), a row where it may: nobody else is on the
-        // resource, or (?held) a task that serves a unit is, on a resource still in Production, which goes by its own graph;
-        // not an operator's or a maintenance session, nor a failed task's, which took the resource out of Production.
-        const std::string APPROACH =
-            "SELECT ?held WHERE { BIND(EXISTS { GRAPH <" + STATE + "> { $occupied <" + OCCUPIED_BY +
-            "> ?on } FILTER(?on != $task) } AS ?held) FILTER NOT EXISTS { GRAPH <" + STATE + "> { $occupied <" + OCCUPIED_BY +
-            "> ?other } FILTER(?other != $task) FILTER(NOT EXISTS { GRAPH <" + STATE + "> { ?other <" + SERVES +
-            "> ?unit } } || EXISTS { GRAPH <" + STATE + "> { $occupied <" + UNIT_MODE + "> ?mode } FILTER(?mode != <" + PRODUCTION +
-            ">) }) } }";
         const std::string BASE = "https://smartproductionlab.aau.dk/";
         const std::string CATALOG = BASE + "aas/types/";
         const std::string RESOURCE_TYPE = BASE + "Resource";
@@ -153,6 +141,21 @@ namespace exec::compile
 
         class TreeCompiler;
 
+        /// What a state variable is of or refers to, in a query: its term there ($name or an IRI), and the identity.
+        struct Named
+        {
+            std::string term, identity;
+        };
+
+        /// The subjects of the terms being written where those are not the leaf's own: a Derivation's (`of`: the variable
+        /// it derives), each what the term it stands in for says.
+        struct Frame
+        {
+            std::string of;
+            const std::vector<Subject> *subjects;
+            std::vector<std::optional<Named>> named;
+        };
+
         class Scope
         {
         public:
@@ -164,8 +167,15 @@ namespace exec::compile
             std::string fresh(const std::string &stem = "v") { return "?" + stem + std::to_string(++n_); }
             std::string var(int index);
             std::string holder(int index);
+            /// What an operand refers to: a subject, an element, an IRI.
+            Named named(const Operand &operand);
+            /// The number a Formula gives, as an expression; `reads` gets the patterns that read its arguments.
+            std::string expression(const Operand &formula, std::string &reads);
+            const reading::Knowledge *variable(int index, const std::string &prop);
             const std::string &bound(int index) const
             {
+                if (!frames_.empty())
+                    return inFrame(index).identity;
                 auto it = step_.bound.find(index);
                 if (it == step_.bound.end())
                     throw Refused(step_.capability->path + ": subject " + std::to_string(index) + " is bound to nothing");
@@ -190,7 +200,34 @@ namespace exec::compile
             const Capability &capability() const { return *step_.capability; }
             const Step &step() const { return step_; }
 
+            /// Writes terms with other subjects than the leaf's, while it lives.
+            class Within
+            {
+            public:
+                Within(Scope &scope, Frame frame) : scope_(scope)
+                {
+                    for (const auto &outer : scope.frames_)
+                        if (!frame.of.empty() && outer.of == frame.of)
+                            throw Refused(frame.of + " is derived from itself");
+                    scope.frames_.push_back(std::move(frame));
+                }
+                ~Within() { scope_.frames_.pop_back(); }
+                Within(const Within &) = delete;
+                Within &operator=(const Within &) = delete;
+
+            private:
+                Scope &scope_;
+            };
+
         private:
+            const Named &inFrame(int index) const
+            {
+                const auto &frame = frames_.back();
+                if (index < 0 || index >= static_cast<int>(frame.named.size()) || !frame.named[index])
+                    throw Refused(step_.capability->path + ": a term on no subject of " + (frame.of.empty() ? "its claim" : frame.of));
+                return *frame.named[index];
+            }
+            std::vector<Frame> frames_;
             TreeCompiler &c_;
             const Step &step_;
             std::optional<std::string> results_;
@@ -282,24 +319,22 @@ namespace exec::compile
                 }
             }
 
-            std::string placeKind(const std::string &place) const
+            const reading::Knowledge *variable(const std::string &subject, const std::string &prop) const
             {
-                for (const auto &s : allSupplemental(element(place)))
-                    if (s.rfind(LAB, 0) == 0)
-                        return s;
-                throw Refused(place + ": no place kind");
+                for (const auto &k : reading_.knowledge)
+                    if (k.property == prop && k.subject && *k.subject == subject)
+                        return &k;
+                if (subject == UNIT_KEY)
+                    for (const auto &k : reading_.knowledge)
+                        if (k.property == prop && !k.subject)
+                            return &k;
+                return nullptr;
             }
 
             std::string kind(const std::string &subject, const std::string &prop) const
             {
-                for (const auto &k : reading_.knowledge)
-                    if (k.property == prop && k.subject && *k.subject == subject)
-                        return k.kind;
-                if (subject == UNIT_KEY)
-                    for (const auto &k : reading_.knowledge)
-                        if (k.property == prop && !k.subject)
-                            return k.kind;
-                return "asserted";
+                const auto *found = variable(subject, prop);
+                return found ? found->kind : "asserted";
             }
 
             std::string valueType(const std::string &prop) const
@@ -437,23 +472,21 @@ namespace exec::compile
                     return "";
                 // what a place is occupied by is what its resource is (execution model 17.4)
                 const auto s = term.property == OCCUPIED_BY ? scope.holder(term.subject) : scope.var(term.subject);
-                if (term.property == LOCATION && scope.kind(term.subject, LOCATION) == "derived")
-                {
-                    if (term.op != "eq")
-                        throw Refused(term.path + ": " + term.op + " on a derived Location");
-                    return location(s, term.operand, scope);
-                }
-                const bool numeric = (term.operand.kind == Operand::Kind::Literal && term.operand.type == "number") ||
+                if (const auto *variable = scope.variable(term.subject, term.property); variable && variable->kind == "derived")
+                    return derived(term, *variable, scope);
+                const bool formula = term.operand.kind == Operand::Kind::Formula;
+                const bool numeric = formula || (term.operand.kind == Operand::Kind::Literal && term.operand.type == "number") ||
                                      valueType(term.property) == "number";
-                const auto value = scope.value(term.operand, numeric);
+                std::string reads;
+                const auto value = formula ? "(" + scope.expression(term.operand, reads) + ")" : scope.value(term.operand, numeric);
                 const auto p = iri(term.property);
                 if (numeric)
                 {
                     if (!COMPARISONS.count(term.op))
                         throw Refused(term.path + ": " + term.op + " in a query");
                     const auto v = scope.fresh();
-                    return "GRAPH <" + STATE + "> { " + s + " " + p + " " + v + " } FILTER(" + v + " " + COMPARISONS.at(term.op) +
-                           " " + value + ")";
+                    return "GRAPH <" + STATE + "> { " + s + " " + p + " " + v + " }" + reads + " FILTER(" + v + " " +
+                           COMPARISONS.at(term.op) + " " + value + ")";
                 }
                 if (term.op == "eq")
                     return "GRAPH <" + STATE + "> { " + s + " " + p + " " + value + " }";
@@ -462,28 +495,90 @@ namespace exec::compile
                 throw Refused(term.path + ": " + term.op + " in a query");
             }
 
-            std::string location(const std::string &s, const Operand &operand, Scope &scope)
+            /// A term on a derived variable (7.2): what its Derivation holds instead, its subject 0 the term's subject and, of
+            /// one whose value is a reference, its subject 1 the term's value. The store has no value of it.
+            std::string derived(const Term &term, const reading::Knowledge &variable, Scope &scope)
             {
-                std::string place_iri, place;
-                if (operand.kind == Operand::Kind::Subject)
-                {
-                    place_iri = scope.bound(operand.index);
-                    place = scope.var(operand.index);
-                }
-                else if (operand.kind == Operand::Kind::Element)
-                {
-                    place_iri = operand.identity;
-                    place = iri(place_iri);
-                }
+                if (!variable.derivation || variable.derivation->subjects.empty())
+                    throw Refused(term.path + ": " + variable.property + " is derived, and " + variable.path + " of " +
+                                  variable.aas + " does not say how (no Derivation)");
+                if (term.op != "eq" && term.op != "neq")
+                    throw Refused(term.path + ": " + term.op + " on a derived variable");
+                const auto &derivation = *variable.derivation;
+                Frame frame{variable.property, &derivation.subjects, {}};
+                for (const auto &subject : derivation.subjects)
+                    frame.named.push_back(subject.kind == Subject::Kind::Fixed
+                                              ? std::optional<Named>(Named{iri(subject.target), subject.target})
+                                              : std::nullopt);
+                frame.named[0] = Named{scope.var(term.subject), scope.bound(term.subject)};
+                bool holds = term.op == "eq";
+                if (variable.value_type != "boolean" && derivation.ofReference())
+                    frame.named[1] = scope.named(term.operand);
+                else if (term.operand.kind == Operand::Kind::Literal && term.operand.value.is_boolean())
+                    holds = holds == term.operand.value.get<bool>();
                 else
-                    throw Refused(scope.capability().path + ": a Location that is no place");
-                const auto kind = placeKind(place_iri);
-                const auto x1 = scope.fresh("x"), y1 = scope.fresh("y"), x2 = scope.fresh("px"), y2 = scope.fresh("py"),
-                           t = scope.fresh("t");
-                return "GRAPH <" + STATE + "> { " + s + " <" + ABSOLUTE_X + "> " + x1 + " ; <" + ABSOLUTE_Y + "> " + y1 + " . " +
-                       place + " <" + ABSOLUTE_X + "> " + x2 + " ; <" + ABSOLUTE_Y + "> " + y2 + " } GRAPH <" + VOCABULARY +
-                       "> { <" + kind + "> <" + PLACE_TOLERANCE + "> " + t + " } FILTER((" + x1 + " - " + x2 + ") * (" + x1 +
-                       " - " + x2 + ") + (" + y1 + " - " + y2 + ") * (" + y1 + " - " + y2 + ") <= " + t + " * " + t + ")";
+                    throw Refused(term.path + ": a value " + variable.property + " cannot have");
+                std::vector<std::string> parts;
+                {
+                    const Scope::Within within(scope, std::move(frame));
+                    for (const auto &t : derivation.holds)
+                        if (auto p = pattern(t, scope); !p.empty())
+                            parts.push_back(p);
+                }
+                if (parts.empty())
+                    throw Refused(term.path + ": the Derivation of " + variable.property + " holds nothing");
+                const auto all = join(parts, " ");
+                return holds ? all : "FILTER NOT EXISTS { " + all + " }";
+            }
+
+            /// An expression that is true where the store contradicts the term: it has a value, and that does not fit; with
+            /// `fits`, where it has one that does. Empty where nothing can.
+            std::string contradicted(const Term &term, Scope &scope, bool fits = false)
+            {
+                if (term.kind == Term::Kind::And || term.kind == Term::Kind::Or)
+                {
+                    const bool all = (term.kind == Term::Kind::And) == fits; // it takes each of them, or one
+                    std::vector<std::string> parts;
+                    for (const auto &t : term.terms)
+                        if (auto one = contradicted(t, scope, fits); !one.empty())
+                            parts.push_back(one);
+                        else if (all)
+                            return "";
+                    return parts.empty() ? "" : "(" + join(parts, all ? " && " : " || ") + ")";
+                }
+                if (term.kind == Term::Kind::Not)
+                    return contradicted(term.terms.at(0), scope, !fits);
+                if (term.op == "unchanged")
+                    return "";
+                const auto known = scope.fresh("known");
+                const auto asked = pattern(term, scope);
+                return "(EXISTS { GRAPH <" + STATE + "> { " + scope.var(term.subject) + " " + iri(term.property) + " " + known +
+                       " } } && " + (fits ? "" : "NOT ") + "EXISTS { " + asked + " })";
+            }
+
+            /// Whether what comes with a claim's turn may begin (execution model 17.4), a row where it may: nobody else is on
+            /// the resource, or (?held) a task that serves a unit is, which goes by its own graph, and the resource could be
+            /// claimed but for that: the store contradicts no term of the claim's Pre about the resource itself (17.5),
+            /// those aside on what the graph changes (`changing`). So not one an operator's session is on, nor one that a
+            /// failed task took out of production. On $occupied and $task.
+            std::string approach(const Step &claim, const std::set<std::string> &changing)
+            {
+                Scope scope(*this, claim);
+                const auto &capability = *claim.capability;
+                Frame frame{"", &capability.subjects, {}};
+                for (const auto &subject : capability.subjects)
+                    frame.named.push_back(subject.kind == Subject::Kind::Fixed && subject.target == capability.aas
+                                              ? std::optional<Named>(Named{"$occupied", capability.aas})
+                                              : std::nullopt);
+                const Scope::Within within(scope, std::move(frame));
+                std::string unfit;
+                for (const auto *term : claim::ownTerms(capability, changing))
+                    if (const auto one = contradicted(*term, scope); !one.empty())
+                        unfit += " || " + one;
+                const auto on = "GRAPH <" + STATE + "> { $occupied <" + OCCUPIED_BY + "> ";
+                return "SELECT ?held WHERE { BIND(EXISTS { " + on + "?on } FILTER(?on != $task) } AS ?held) FILTER NOT EXISTS { " +
+                       on + "?other } FILTER(?other != $task) FILTER(NOT EXISTS { GRAPH <" + STATE + "> { ?other <" + SERVES +
+                       "> ?unit } }" + unfit + ") } }";
             }
 
             std::optional<std::string> ask(const std::vector<Term> &terms, Scope &scope)
@@ -770,6 +865,8 @@ namespace exec::compile
 
         std::string Scope::var(int index)
         {
+            if (!frames_.empty())
+                return inFrame(index).term;
             const auto &capability = *step_.capability;
             if (index < 0 || index >= static_cast<int>(capability.subjects.size()))
                 throw Refused(capability.path + ": a term on no subject");
@@ -785,13 +882,15 @@ namespace exec::compile
         std::string Scope::holder(int index)
         {
             const auto variable = var(index);
-            const auto &iri = bound(index);
-            const auto hash = iri.find('#');
+            const auto &identity = bound(index);
+            const auto hash = identity.find('#');
             if (hash == std::string::npos)
                 return variable;
-            const auto owner = c_.line().owner(iri.substr(0, hash));
+            const auto owner = c_.line().owner(identity.substr(0, hash));
             if (owner.empty()) // a subject's own IRI may have a fragment and be no element
                 return variable;
+            if (variable.front() != '$')
+                return iri(owner);
             const auto name = variable.substr(1) + "_holder";
             used[name] = owner;
             return "$" + name;
@@ -799,9 +898,73 @@ namespace exec::compile
 
         std::string Scope::kind(int index, const std::string &prop) { return c_.kind(bound(index), prop); }
 
+        const reading::Knowledge *Scope::variable(int index, const std::string &prop) { return c_.variable(bound(index), prop); }
+
+        Named Scope::named(const Operand &operand)
+        {
+            if (operand.kind == Operand::Kind::Subject)
+                return {var(operand.index), bound(operand.index)};
+            if (operand.kind == Operand::Kind::Element)
+                return {iri(operand.identity), operand.identity};
+            if (operand.kind == Operand::Kind::Literal && operand.type == "iri")
+                return {iri(operand.value.get<std::string>()), operand.value.get<std::string>()};
+            throw Refused(step_.capability->path + ": a value that refers to nothing");
+        }
+
+        std::string Scope::expression(const Operand &formula, std::string &reads)
+        {
+            const auto refuse = [&](const std::string &why) -> std::string
+            { throw Refused(step_.capability->path + ": the formula '" + formula.text + "' in a query: " + why); };
+            std::vector<std::string> values;
+            for (const auto &argument : formula.arguments)
+            {
+                if (argument.kind != Operand::Kind::Fluent)
+                {
+                    values.push_back(value(argument, true));
+                    continue;
+                }
+                if (const auto *of = variable(argument.index, argument.property); of && of->kind == "derived")
+                    refuse(argument.property + " is derived");
+                values.push_back(fresh());
+                reads += " GRAPH <" + STATE + "> { " + var(argument.index) + " " + iri(argument.property) + " " + values.back() + " }";
+            }
+            std::string out;
+            const auto &text = formula.text;
+            const auto digit = [&](std::size_t at) { return at < text.size() && std::isdigit(static_cast<unsigned char>(text[at])); };
+            for (std::size_t i = 0; i < text.size();)
+            {
+                if (std::isspace(static_cast<unsigned char>(text[i])))
+                {
+                    ++i;
+                    continue;
+                }
+                out += out.empty() ? "" : " ";
+                if (text[i] == '$' && digit(i + 1))
+                {
+                    std::size_t index = 0;
+                    for (++i; digit(i); ++i)
+                        index = index * 10 + static_cast<std::size_t>(text[i] - '0');
+                    out += index < values.size() ? values[index] : refuse("no argument " + std::to_string(index));
+                }
+                else if (digit(i) || (text[i] == '.' && digit(i + 1)))
+                {
+                    std::size_t used = 0;
+                    out += literal(std::stod(text.substr(i), &used));
+                    i += used;
+                }
+                else if (std::string("+-*/()").find(text[i]) != std::string::npos)
+                    out += text[i++];
+                else
+                    refuse(std::string("'") + text[i] + "' is not written as one");
+            }
+            return out.empty() ? refuse("nothing") : out;
+        }
+
         std::string Scope::value(const Operand &operand, bool numeric)
         {
             const auto &capability = *step_.capability;
+            if (!frames_.empty() && (operand.kind == Operand::Kind::Subject || operand.kind == Operand::Kind::Parameter))
+                return named(operand).term;
             switch (operand.kind)
             {
             case Operand::Kind::Literal:
@@ -1522,6 +1685,7 @@ namespace exec::compile
         };
 
         std::map<std::string, const Capability *> capability_of;
+        std::map<std::string, std::string> approach; // a claim -> whether what waits for its turn may begin
         for (size_t i = 0; i < compiled.order.size(); ++i)
         {
             const auto &process = graph.processes.at(compiled.order[i]);
@@ -1556,6 +1720,8 @@ namespace exec::compile
                     step.bound[s] = subject.target == TASK ? TASK_KEY : UNIT_KEY;
             }
             compiled.leaves[process.path] = compiler.action(step, i);
+            if (compiled.leaves[process.path].at("ID") == "OccupyLeaf")
+                approach[process.path] = compiler.approach(step, claim::changes(graph, reading, process.binding->role));
         }
         compiled.unwritten = compiler.unwritten;
 
@@ -1632,7 +1798,7 @@ namespace exec::compile
                 {
                     attrib["begun"] = "{" + key("begun_", path) + "}";
                     attrib["held"] = "{" + key("held_", path) + "}";
-                    attrib["approach"] = begun.count(path) ? APPROACH : "";
+                    attrib["approach"] = begun.count(path) ? approach.at(path) : "";
                 }
                 inner += element("SubTree", attrib, members.size() > 1 ? "          " : "        ");
             }

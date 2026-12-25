@@ -130,8 +130,9 @@ task waiting checks, writes and asks nothing), with the call made only once the 
 and made again while the resource answers `NotPermitted` (`retry_ms`); any other error fails it. What an edge with a
 Relation orders (execution model 17.1, D82) is in both: a leaf waits, once its call has ended and before Post, with its Invariant
 still checked, for the leaves it ends no earlier than (`ends_after`: their done flags; `EndsAfter`), and an `OccupyLeaf` sets its
-`begun` flag as soon as its turn has come, if `approach` then has a row (the resource is free, or in Production and held by a
-task that serves a unit), else once the resource is occupied. The turn comes to one task at a time and for good (`Turns`): nobody
+`begun` flag as soon as its turn has come, if `approach` then has a row (the resource is free, or held by a task that serves a
+unit and could be claimed but for that: the store contradicts no Pre term of the claim about the resource itself), else once the
+resource is occupied. The turn comes to one task at a time and for good (`Turns`): nobody
 else occupies the resource before that task is on it or has ended. So a carrier is on its way to a station that still serves
 another unit, one at a time to each. `approach`'s `?held`, whether another task was on the resource, is the claim's flag `held`; a leaf
 that ends after such a claim (`ahead_of`) writes `ahead_ms`, how long it had run when the last of `ends_after` was done, and its
@@ -240,6 +241,8 @@ or fails a node: what cannot be written is a gap in history.
 | `state/state_store` | The state store: SPARQL 1.1 Protocol (ASK, SELECT, UPDATE) against Oxigraph; `bindQuery` binds a compiled query's `$variables` |
 | `exec/journal` | The journal of units and calls (above) |
 | `trace/trace` | The trace (above): line protocol, the InfluxDB sink, a task's spans, a false check's evidence |
+| `exec/compile` | The process graph compiled into the unit's tree: its terms as SPARQL over the store. A term on a derived variable (a shuttle's `Location`) is written as what the variable's `Derivation` in its AAS holds (aas-model's spec 7.2): the controller has no rule of its own for any, and refuses one without |
+| `exec/claim` | Which instances may be used now (spec 17.5): those whose claim, the capability the role does first, has no Pre term about the resource itself that the store contradicts, and that no other task holds |
 | `exec/capability` | A capability resolved from its resource's AAS: SkillInvocation (with the End terms and the AAS elements its operands reference), Operation, outcomes, errors (code to idShort), Subjects |
 | `exec/operation` | Invoking an Operation as declared: typed input and in-out variables, references where `AcceptsReference` (D27), outputs read by type |
 | `exec/open_calls` | The calls on their way and those without an answer, by task: what a failed unit's release waits for, and `/health`'s `in_question` with what the journal held at Start |

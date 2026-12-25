@@ -176,7 +176,7 @@ void BehaviorTreeController::reschedule()
             const auto role = std::exchange(no_instance_, "");
             if (!agenda_.answered(exec::scheduling::Agenda::Answer::NoInstance, trigger, batch_->running() > 0, now))
                 return;
-            std::cerr << "No instance in production is left for the role " << role << ": " << all.size()
+            std::cerr << "No instance is left that can be claimed for the role " << role << ": " << all.size()
                       << " unit(s) not made" << std::endl;
             batch_->close();
             return;

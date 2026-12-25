@@ -9,6 +9,7 @@
 
 #include "bt/nodes.h"
 #include "exec/capability.h"
+#include "exec/claim.h"
 #include "exec/compile.h"
 #include "exec/line_reader.h"
 #include "exec/scheduling.h"
@@ -120,73 +121,49 @@ std::map<std::string, std::vector<std::string>> BehaviorTreeController::instance
     auto eligible = process.declared
                         ? exec::compile::eligibleInstances(process.graph, process.line, process.reading, *process.declared)
                         : exec::compile::eligibleInstances(process.graph, process.line, process.reading);
-    // Production only on what is in Production, serves no task and carries no unit (D64 (2), (7)): a resource the
-    // store shows in another mode (a failed task took it out to Maintenance), still occupied (by a task that ended)
-    // or with a unit on it (a restart forgot the claim, not the unit) is left out. Not for a task's graph (D64 (4)):
-    // a task is about resources out of production (the readiness task brings them up), and names its own.
+    // Only what the unit could claim now (17.5): as the store shows it, by the capability each role does first on it (D82
+    // (3)). Not for a task's graph (D64 (4)): a task is about resources that are not in production (the readiness task
+    // brings them up), and names its own.
     const auto *product = process.line.shell(process.product);
     const bool task = product && product->value("assetInformation", nlohmann::json::object()).value("assetType", "") ==
                                      "https://smartproductionlab.aau.dk/Task";
     if (!state_store_ || task)
         return eligible;
-    std::set<std::string> out, occupied, carrying;
-    for (const auto &row : state_store_->select(
-             "SELECT ?r ?p ?v WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { ?r ?p ?v "
-             "FILTER(?p IN (<https://smartproductionlab.aau.dk/semantics/UnitMode>, "
-             "<https://smartproductionlab.aau.dk/semantics/OccupiedBy>, "
-             "<https://smartproductionlab.aau.dk/semantics/Occupancy>)) } }"))
-    {
-        const auto &r = row.at("r").value, &p = row.at("p").value, &v = row.at("v").value;
-        if (p == "https://smartproductionlab.aau.dk/semantics/UnitMode")
-        {
-            if (v != "https://smartproductionlab.aau.dk/semantics/ProductionMode")
-                out.insert(r);
-        }
-        else if (p == "https://smartproductionlab.aau.dk/semantics/Occupancy")
-        {
-            if (std::atof(v.c_str()) > 0)
-                carrying.insert(r);
-        }
-        else if (running.count(v))
-            occupied.insert(r); // by a unit of this batch, which will leave it
-        else
-            out.insert(r);
-    }
-    for (const auto &r : carrying)
-        if (!occupied.count(r))
-            out.insert(r);
-    for (auto &[role, instances] : eligible)
-    {
-        std::vector<std::string> kept;
-        for (const auto &instance : instances)
-            if (out.count(instance))
-                std::cerr << "  " << role << ": " << instance.substr(instance.rfind('/') + 1)
-                          << " left out: not in Production, serving a task or carrying a unit" << std::endl;
-            else
-                kept.push_back(instance);
-        instances = std::move(kept);
+    exec::claim::State state;
+    for (const auto &row : shownNow(exec::claim::asked(process.graph, process.reading, eligible)))
+        state[row.at("s").value][row.at("p").value].push_back(row.at("v").value);
+    std::vector<exec::claim::LeftOut> left;
+    eligible = exec::claim::usable(process.graph, process.reading, std::move(eligible), state, running, &left);
+    for (const auto &[role, instance, why] : left)
+        std::cerr << "  " << role << ": " << instance.substr(instance.rfind('/') + 1) << " left out: " << why << std::endl;
+    for (const auto &[role, instances] : eligible)
         if (instances.empty())
             no_instance_ = role;
-    }
     return eligible;
+}
+
+std::vector<state::Row> BehaviorTreeController::shownNow(const std::set<std::string> &variables)
+{
+    if (!state_store_ || variables.empty())
+        return {};
+    std::string listed;
+    for (const auto &variable : variables)
+        listed += (listed.empty() ? "<" : ", <") + variable + ">";
+    return state_store_->select("SELECT ?s ?p ?v WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { ?s ?p ?v FILTER(?p IN (" +
+                                listed + ")) } }");
 }
 
 exec::scheduling::Positions BehaviorTreeController::positionsNow()
 {
     exec::scheduling::Positions positions;
-    if (state_store_)
-        for (const auto &row : state_store_->select(
-                 "SELECT ?s ?p ?v WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { ?s ?p ?v "
-                 "FILTER(?p IN (<https://smartproductionlab.aau.dk/semantics/AbsoluteX>, "
-                 "<https://smartproductionlab.aau.dk/semantics/AbsoluteY>, "
-                 "<https://smartproductionlab.aau.dk/semantics/AbsoluteYaw>)) } }"))
-            try
-            {
-                positions[row.at("s").value][row.at("p").value] = std::stod(row.at("v").value);
-            }
-            catch (const std::exception &)
-            {
-            }
+    for (const auto &row : shownNow(exec::scheduling::positionVariables(compiled_process_->graph, compiled_process_->reading)))
+        try
+        {
+            positions[row.at("s").value][row.at("p").value] = std::stod(row.at("v").value);
+        }
+        catch (const std::exception &)
+        {
+        }
     return positions;
 }
 
@@ -204,7 +181,7 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
         const auto eligible = instancesNow({});
         if (!no_instance_.empty())
         {
-            std::cerr << pid << ": no instance in production for the role " << no_instance_ << ": not started" << std::endl;
+            std::cerr << pid << ": no instance that can be claimed for the role " << no_instance_ << ": not started" << std::endl;
             return false;
         }
         const auto ahead = exec::scheduling::ahead(tasks, scheduleWindow()); // the others are planned as these start

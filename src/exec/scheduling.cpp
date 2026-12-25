@@ -35,8 +35,6 @@ namespace exec::scheduling
             return seen;
         }
 
-        const std::string LOCATION = std::string(reading::LAB) + "Location";
-
         /// The leaves in an order their Precedes allow (Kahn's, ties by path).
         std::vector<std::string> ordered(const std::set<std::string> &leaves, const std::vector<schedule::Precedes> &precedes)
         {
@@ -116,14 +114,27 @@ namespace exec::scheduling
                 throw std::runtime_error("no submodel " + path.substr(0, hash) + " in " + aas);
             }
 
-            /// Where the leaf leaves the instance: the place its End effect `Location := <subject>` names, on the instance.
+            /// Where the leaf leaves the instance: the place that a variable of the instance refers to after its End (a
+            /// shuttle's Location), an element of another; its position is then the instance's.
             std::optional<std::string> leaves() const
             {
                 for (const auto &term : capability.end)
-                    if (term.kind == reading::Term::Kind::Effect && term.property == LOCATION && term.op == "assign" &&
+                    if (term.kind == reading::Term::Kind::Effect && term.op == "assign" &&
                         term.operand.kind == reading::Operand::Kind::Subject && subject(term.subject) == instance)
-                        return subject(term.operand.index);
+                        if (const auto place = subject(term.operand.index); place && ofAnother(*place))
+                            return place;
                 return std::nullopt;
+            }
+
+            /// Whether it is an element, and not one of the instance's own (the tool a changer has in is no place).
+            bool ofAnother(const std::string &identity) const
+            {
+                const auto hash = identity.find('#');
+                if (hash == std::string::npos)
+                    return false;
+                const auto own = line.submodelsOf(instance);
+                return std::none_of(own.begin(), own.end(),
+                                    [&](const auto *sm) { return (*sm)["id"] == identity.substr(0, hash); });
             }
 
             /// The Duration's Formula, in ms, with the instance standing at `start` (meaning -> value) when it begins.
@@ -209,6 +220,27 @@ namespace exec::scheduling
         if (capability.duration_formula)
             return learned.residual != "Duration" && learned.fitted_to == capability.duration_signature ? &learned : nullptr;
         return learned.residual == "Duration" ? &learned : nullptr;
+    }
+
+    std::set<std::string> positionVariables(const graph::Graph &graph, const reading::Reading &reading)
+    {
+        std::set<std::string> found, meanings;
+        for (const auto &[_, process] : graph.processes)
+            meanings.insert(process.capability);
+        for (const auto &capability : reading.capabilities)
+        {
+            if (!capability.duration_formula || !meanings.count(capability.meaning))
+                continue;
+            if (const auto *arguments = childNamed(*capability.duration_formula, "Arguments"))
+                for (const auto &argument : reading::children(*arguments))
+                {
+                    const auto &keys = argument.value("first", nlohmann::json::object()).value("keys", nlohmann::json::array());
+                    const auto said = reading::supplemental(argument);
+                    if (keys.size() >= 2 && keys[keys.size() - 2].value("value", "") == "Subjects" && !said.empty())
+                        found.insert(said[0]);
+                }
+        }
+        return found;
     }
 
     Outcomes expectedOutcomes(const graph::Graph &graph, const reading::Reading &reading)

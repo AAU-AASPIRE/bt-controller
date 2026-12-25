@@ -338,6 +338,17 @@ namespace
     long long travel(double dx, double dy) { return std::llround((std::hypot(dx, dy) / 500.0 + 0.25 + 0.5) * 1000.0); }
 }
 
+TEST(Scheduling, AsksTheStoreForThePositionsTheDurationsRead)
+{
+    const auto &f = fixture();
+    const auto asked = exec::scheduling::positionVariables(f.graph, f.reading);
+    EXPECT_TRUE(asked.count(LAB + "AbsoluteX") && asked.count(LAB + "AbsoluteY")) << asked.size();
+    auto reading = f.reading;
+    for (auto &capability : reading.capabilities)
+        capability.duration_formula.reset();
+    EXPECT_TRUE(exec::scheduling::positionVariables(f.graph, reading).empty());
+}
+
 TEST(Scheduling, AMoveTakesItsDistanceFromWhereTheLeafBeforeLeftTheShuttle)
 {
     const auto &f = fixture();

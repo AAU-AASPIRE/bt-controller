@@ -11,8 +11,8 @@
 /// The capabilities and Knowledge of a line's AASs, as the controller compiles a graph's leaves from them (plan 4.14
 /// step 7): the part of aaspire-tools' `modplan.execution.read` the compilation needs, read the same way and named the
 /// same way (a capability by its idShort path from its submodel's idShort, a term by its own). What it does not need
-/// (findings, goals, dynamics, quantifiers, formulas) is not read: a quantifier or When is read as `Other`, a formula
-/// as `Formula`, which the compilation refuses as tree.py does.
+/// (findings, goals, dynamics, quantifiers) is not read: a quantifier or When is read as `Other`, which the compilation
+/// refuses.
 namespace exec::reading
 {
     /// AAS environments merged: the shells, the submodels in the order given, and who holds each submodel.
@@ -57,7 +57,7 @@ namespace exec::reading
             Element,   // identity: what the store calls it (an AAS's id, or <submodel id>#<path>)
             Parameter, // target: the Operation's variable as a SkillInvocation input names it; output: an output variable
             Fluent,    // property, index (-1: unresolved)
-            Formula,
+            Formula,   // text, with $0, $1, … for what `arguments` read (each a Fluent, an Element or a Parameter)
         };
         Kind kind = Kind::None;
         std::string type;
@@ -68,6 +68,8 @@ namespace exec::reading
         std::string variable;
         bool output = false;
         std::string property;
+        std::string text;
+        std::vector<Operand> arguments;
     };
 
     struct Term
@@ -152,6 +154,17 @@ namespace exec::reading
         std::optional<LearnedDuration> learned;          // what was learned of it, where anything was
     };
 
+    /// How a derived variable follows from others (spec 7.2): it is true, or its value is subject 1, exactly when `holds`
+    /// does. Subject 0 is the variable's own.
+    struct Derivation
+    {
+        std::vector<Subject> subjects;
+        std::vector<Term> holds;
+
+        /// Whether the variable's value is a reference: subject 1 stands for it (a carrier's Location, a kind of place).
+        bool ofReference() const { return subjects.size() > 1 && subjects[1].kind == Subject::Kind::Runtime; }
+    };
+
     struct Knowledge
     {
         std::string aas;
@@ -160,7 +173,8 @@ namespace exec::reading
         std::string property;
         std::string value_type;
         std::optional<nlohmann::json> initial; // a double, bool or string
-        std::string kind;                      // observed (one mapping), derived (the vocabulary says so), asserted
+        std::string kind;                      // observed (one mapping), derived (it or the vocabulary says so), asserted
+        std::optional<Derivation> derivation;
     };
 
     struct Reading

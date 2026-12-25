@@ -174,21 +174,33 @@ TEST(Compile, WhatTwoBranchesShareRunsAfterEitherAndAfterBothWhereItsJoinIsAll)
     EXPECT_EQ(both.find("=ran"), std::string::npos) << both;
 }
 
+namespace
+{
+    std::string path(const std::string &name) { return "ProcessStructures/Main/Processes/" + name; }
+
+    /// The graph with the filling place claimed before the way there, which overlaps the wait for it (execution model 17.1,
+    /// D82).
+    exec::graph::Graph overlapping()
+    {
+        auto graph = fixture().graph;
+        const auto claim = path("Occupying_FillingModule"), move = path("MoveToPosition_2"), step = path("Filling");
+        for (auto &e : graph.edges)
+            if (e.first == move && e.second == claim)
+                e = {"ProcessStructures/Main/Precedes/ss", claim, move, std::nullopt, std::nullopt, exec::graph::Relation::StartToStart};
+            else if (e.second == move)
+                e.second = claim;
+            else if (e.first == claim && e.second == step)
+                e.first = move;
+        graph.edges.push_back({"ProcessStructures/Main/Precedes/ee", claim, move, std::nullopt, std::nullopt, exec::graph::Relation::EndToEnd});
+        return graph;
+    }
+}
+
 TEST(Compile, ALeafMayStartWithTheClaimBeforeItAndEndsNoEarlier)
 {
-    // the filling place claimed before the way there, which overlaps the wait for it (execution model 17.1, D82)
     const auto &f = fixture();
-    auto graph = f.graph;
-    const auto path = [](const std::string &name) { return "ProcessStructures/Main/Processes/" + name; };
-    const auto claim = path("Occupying_FillingModule"), move = path("MoveToPosition_2"), step = path("Filling");
-    for (auto &e : graph.edges)
-        if (e.first == move && e.second == claim)
-            e = {"ProcessStructures/Main/Precedes/ss", claim, move, std::nullopt, std::nullopt, exec::graph::Relation::StartToStart};
-        else if (e.second == move)
-            e.second = claim;
-        else if (e.first == claim && e.second == step)
-            e.first = move;
-    graph.edges.push_back({"ProcessStructures/Main/Precedes/ee", claim, move, std::nullopt, std::nullopt, exec::graph::Relation::EndToEnd});
+    const auto graph = overlapping();
+    const auto claim = path("Occupying_FillingModule"), move = path("MoveToPosition_2");
     const auto compiled = exec::compile::compile(graph, f.line, f.reading, f.info.product);
     const auto two = [&](const std::string &of)
     {
@@ -246,6 +258,165 @@ TEST(Compile, APlaceIsOccupiedByWhatItsResourceIs)
     const auto holder = leaf.at("bindings").find("_holder=https://smartproductionlab.aau.dk/aas/FillingModule");
     EXPECT_NE(holder, std::string::npos) << leaf.at("bindings");
     EXPECT_NE(leaf.at("post").find("_holder <" + LAB + "OccupiedBy> $task"), std::string::npos) << leaf.at("post");
+}
+
+namespace
+{
+    exec::reading::Operand number(double value)
+    {
+        exec::reading::Operand found;
+        found.kind = exec::reading::Operand::Kind::Literal;
+        found.type = "number";
+        found.value = value;
+        return found;
+    }
+
+    exec::reading::Term asked(const std::string &property, const std::string &op, exec::reading::Operand operand, int subject = 0)
+    {
+        exec::reading::Term t;
+        t.kind = exec::reading::Term::Kind::Condition;
+        t.property = property;
+        t.subject = subject;
+        t.op = op;
+        t.operand = std::move(operand);
+        return t;
+    }
+
+    /// The fixture's reading with `terms` as the Post of the shuttles' move, and that leaf compiled.
+    std::map<std::string, std::string> moveWithPost(exec::reading::Reading reading, const std::vector<exec::reading::Term> &terms)
+    {
+        const auto &f = fixture();
+        for (auto &capability : reading.capabilities)
+            if (capability.meaning == LAB + "Transporting" && capability.path.find("MoveToPosition") != std::string::npos)
+                capability.post = terms;
+        return exec::compile::compile(f.graph, f.line, reading, f.info.product).leaves.at("ProcessStructures/Main/Processes/MoveToPosition_2");
+    }
+
+    /// A Derivation of `property` on every shuttle, which its AAS declares it of.
+    exec::reading::Reading deriving(const std::string &property, const std::vector<exec::reading::Term> &holds)
+    {
+        auto reading = fixture().reading;
+        std::vector<exec::reading::Knowledge> added;
+        for (const auto &k : reading.knowledge)
+            if (k.property == LAB + "Location")
+            {
+                auto variable = k;
+                variable.property = property;
+                variable.derivation = exec::reading::Derivation{{{exec::reading::Subject::Kind::Fixed, "It", k.aas}}, holds};
+                added.push_back(variable);
+            }
+        reading.knowledge.insert(reading.knowledge.end(), added.begin(), added.end());
+        return reading;
+    }
+}
+
+TEST(Compile, WhatMayBeginWithAClaimIsAskedAsTheClaimAsksItsResource)
+{
+    // 17.4: somebody serving a unit may be on the filling module still, but it is not in a state in which nobody could claim it
+    const auto &f = fixture();
+    const auto approach = [&](const std::vector<exec::reading::Term> &pre)
+    {
+        auto reading = f.reading;
+        for (auto &capability : reading.capabilities)
+            if (capability.aas == "https://smartproductionlab.aau.dk/aas/FillingModule" && capability.meaning == LAB + "Occupying")
+                capability.pre = pre;
+        const auto xml = exec::compile::compile(overlapping(), f.line, reading, f.info.product).xml;
+        const auto at = xml.find("approach=\"SELECT ") + 10;
+        return xml.substr(at, xml.find('"', at) - at);
+    };
+    const auto anything = approach({});
+    EXPECT_NE(anything.find("$occupied &lt;" + LAB + "OccupiedBy&gt; ?on"), std::string::npos) << anything;
+    EXPECT_NE(anything.find("?other &lt;" + LAB + "Serves&gt; ?unit } }) } }"), std::string::npos) << anything << ": nothing else asked";
+    auto of_the_unit = asked("urn:Clean", "geq", number(1), 1);
+    exec::reading::Term either;
+    either.kind = exec::reading::Term::Kind::Or;
+    either.terms = {asked("urn:Pressure", "geq", number(4)), asked("urn:Pressure", "lt", number(1))};
+    exec::reading::Term negated;
+    negated.kind = exec::reading::Term::Kind::Not;
+    exec::reading::Operand mode;
+    mode.kind = exec::reading::Operand::Kind::Literal;
+    mode.type = "iri";
+    mode.value = "urn:Repair";
+    negated.terms = {asked("urn:Mode", "neq", mode)};
+    const auto repair = std::string("GRAPH &lt;https://smartproductionlab.aau.dk/state&gt; { $occupied &lt;urn:Mode&gt; ");
+    const auto unknown = approach({negated}); // a mode nobody has said contradicts nothing, however the term is put
+    EXPECT_NE(unknown.find("|| (EXISTS { " + repair + "?known"), std::string::npos) << unknown;
+    EXPECT_NE(unknown.find(" } } &amp;&amp; EXISTS { FILTER NOT EXISTS { " + repair), std::string::npos) << unknown;
+    const auto two = approach({of_the_unit, either});
+    EXPECT_EQ(two.find("urn:Clean"), std::string::npos) << two << ": the unit's, not the module's";
+    // contradicted where the store has a value and neither of the two holds
+    const auto pressure = std::string("GRAPH &lt;https://smartproductionlab.aau.dk/state&gt; { $occupied &lt;urn:Pressure&gt; ");
+    EXPECT_NE(two.find("|| ((EXISTS { " + pressure), std::string::npos) << two;
+    EXPECT_NE(two.find(") }) &amp;&amp; (EXISTS { " + pressure), std::string::npos) << two;
+    EXPECT_NE(two.find("&amp;&amp; NOT EXISTS { " + pressure), std::string::npos) << two;
+}
+
+TEST(Compile, ALocationIsWhatItsDerivationHolds)
+{
+    // 7.2: the shuttle is at the place where its coordinates are within 5 mm of the place's, as its own AAS says
+    const auto &f = fixture();
+    const auto compiled = exec::compile::compile(f.graph, f.line, f.reading, f.info.product);
+    const auto endings = nlohmann::json::parse(compiled.leaves.at("ProcessStructures/Main/Processes/MoveToPosition_2").at("outcomes"));
+    const auto shown = endings[0]["awaits"][0].get<std::string>();
+    for (const std::string axis : {"AbsoluteX", "AbsoluteY"})
+    {
+        EXPECT_NE(shown.find("$target_place <" + LAB + axis + ">"), std::string::npos) << shown;
+        EXPECT_NE(shown.find("$this_shuttle <" + LAB + axis + ">"), std::string::npos) << shown;
+    }
+    EXPECT_NE(shown.find("- \"5.0\"^^"), std::string::npos) << shown;
+    EXPECT_NE(shown.find("+ \"5.0\"^^"), std::string::npos) << shown;
+    EXPECT_EQ(shown.find("vocabulary"), std::string::npos) << shown << ": nothing is read from the vocabulary";
+    EXPECT_EQ(shown.find(LAB + "Location"), std::string::npos) << shown << ": the store has no Location";
+
+    auto reading = f.reading;
+    for (auto &k : reading.knowledge)
+        k.derivation.reset();
+    try
+    {
+        exec::compile::compile(f.graph, f.line, reading, f.info.product);
+        FAIL() << "a Location that nothing derives";
+    }
+    catch (const exec::compile::Refused &refused)
+    {
+        EXPECT_NE(std::string(refused.what()).find("no Derivation"), std::string::npos) << refused.what();
+    }
+}
+
+TEST(Compile, ADerivedBooleanIsAskedByWhatItHolds)
+{
+    exec::reading::Operand formula;                            // half of the shuttle's own X, less 2
+    formula.kind = exec::reading::Operand::Kind::Formula;
+    formula.text = "($0 / 2) - 2e0";
+    exec::reading::Operand x;
+    x.kind = exec::reading::Operand::Kind::Fluent;
+    x.property = LAB + "AbsoluteX";
+    x.index = 0;
+    formula.arguments = {x};
+    const auto reading = deriving("urn:Charged", {asked("urn:Battery", "geq", number(20)), asked("urn:Range", "gt", formula)});
+    exec::reading::Operand yes;
+    yes.kind = exec::reading::Operand::Kind::Literal;
+    yes.type = "boolean";
+    yes.value = true;
+    auto no = yes;
+    no.value = false;
+    const auto post = [&](const std::string &op, const exec::reading::Operand &value)
+    { return moveWithPost(reading, {asked("urn:Charged", op, value)}).at("post"); };
+    const auto charged = post("eq", yes);
+    EXPECT_NE(charged.find("$this_shuttle <urn:Battery> ?v1 } FILTER(?v1 >= \"20.0\"^^"), std::string::npos) << charged;
+    EXPECT_NE(charged.find("<" + LAB + "AbsoluteX> ?v2 }"), std::string::npos) << charged;
+    EXPECT_NE(charged.find("(( ?v2 / \"2.0\"^^"), std::string::npos) << charged;
+    EXPECT_EQ(charged.find("urn:Charged"), std::string::npos) << charged;
+    EXPECT_EQ(charged.find("NOT EXISTS"), std::string::npos) << charged;
+    EXPECT_EQ(post("neq", no), charged);
+    EXPECT_NE(post("eq", no).find("ASK { FILTER NOT EXISTS { GRAPH"), std::string::npos) << post("eq", no);
+    EXPECT_EQ(post("neq", yes), post("eq", no));
+
+    formula.text = "max($0, 2)";
+    EXPECT_THROW(moveWithPost(deriving("urn:Charged", {asked("urn:Range", "gt", formula)}), {asked("urn:Charged", "eq", yes)}),
+                 exec::compile::Refused);
+    EXPECT_THROW(moveWithPost(deriving("urn:Charged", {asked("urn:Charged", "eq", yes)}), {asked("urn:Charged", "eq", yes)}),
+                 exec::compile::Refused) << "derived from itself";
+    EXPECT_THROW(moveWithPost(deriving("urn:Charged", {}), {asked("urn:Charged", "eq", yes)}), exec::compile::Refused);
 }
 
 TEST(Compile, RefusesAGraphThatBreaksItsRules)

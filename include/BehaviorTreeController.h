@@ -147,14 +147,16 @@ private:
     /// instances it assigns and `options` given the tasks and the schedule's N. False, and nothing changed, where there
     /// is no graph or no schedule: the batch then runs as compiled, every unit on the same instances.
     bool scheduleBatch(const std::string &process_id, bt_run::BatchOptions &options);
-    /// Set by scheduleBatch where a role has no instance in production (D64 (2)): the batch is not started at all, not
-    /// run on whatever instance unscheduled.
+    /// Set by scheduleBatch where a role has no instance that can be claimed (D64 (2)): the batch is not started at all,
+    /// not run on whatever instance unscheduled.
     std::string no_instance_;
-    /// The instances each role may get now: those able to, less what the store shows out of production, serving a task
-    /// that is not one of `running` or holding a unit no running task holds. no_instance_ names a role left with none.
+    /// The instances each role may get now: those able to, less what could not be claimed as the store shows it
+    /// (exec/claim.h; `running`: the tasks that leave what they hold). no_instance_ names a role left with none.
     std::map<std::string, std::vector<std::string>> instancesNow(const std::set<std::string> &running);
     /// Where the places and the instances are (D60).
     exec::scheduling::Positions positionsNow();
+    /// What the store has of these state variables, of every subject: rows of ?s, ?p and ?v.
+    std::vector<state::Row> shownNow(const std::set<std::string> &variables);
 
     // ── Rescheduling (D67, BehaviorTreeController_reschedule.cpp) ──
     /// A solve that runs beside the trees: the problem read at its start, its answer and the trees of the units it may
