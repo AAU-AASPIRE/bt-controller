@@ -29,13 +29,18 @@ void BehaviorTreeController::writeRunMetrics(BT::NodeStatus final_status)
 
 void BehaviorTreeController::endTaskTraces(const std::string &result)
 {
+    if (batch_)
+        for (const auto &unit : batch_->units()) // where they were, for who looks at them now
+            if (task_traces_.count(unit.task))
+                ended_units_[unit.task] = unitNow(unit, result);
     for (auto &[unit, task] : task_traces_)
         task->end(result);
     task_traces_.clear();
 }
 
-void BehaviorTreeController::updateStatus()
+void BehaviorTreeController::updateStatus(bool now)
 {
+    updateUnits(now);
     nlohmann::json status = nlohmann::json::object();
     if (batch_)
         status["batch"] = {{"quantity", batch_->options().quantity},

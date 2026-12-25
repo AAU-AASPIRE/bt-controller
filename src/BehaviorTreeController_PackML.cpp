@@ -312,6 +312,8 @@ void BehaviorTreeController::Starting()
     resolving_.reset();
     agenda_ = {};
     noticed_.clear();
+    ended_units_.clear();
+    solves_ = nlohmann::json::array();
     if (scheduled)
     {
         batch_->turns().set(exec::scheduling::turns(*schedule_));
@@ -470,6 +472,7 @@ void BehaviorTreeController::Starting()
             if (!unit.error_node.empty())
                 why["error_node"] = unit.error_node;
             found->second->end(unit.status == BT::NodeStatus::SUCCESS ? "succeeded" : "failed", std::move(why));
+            ended_units_[unit.task] = unitNow(unit, unit.status == BT::NodeStatus::SUCCESS ? "succeeded" : "failed");
             task_traces_.erase(found);
         }
         try
@@ -560,7 +563,7 @@ void BehaviorTreeController::Execute()
         Aborting();
         return;
     }
-    updateStatus();
+    updateStatus(BT::isStatusCompleted(r));
     current_bt_tick_status_ = r;
     if (BT::isStatusCompleted(r))
     {
@@ -606,6 +609,7 @@ void BehaviorTreeController::Stopping()
     open_calls_->noReleases();
     resolving_.reset(); // after the halt: it waits for a solve under way
     endTaskTraces("halted");
+    updateStatus();
     current_packml_state_ = PackML::State::STOPPED;
     std::cout << "State: " << PackML::stateToString(PackML::State::STOPPED) << std::endl;
 }
@@ -618,6 +622,7 @@ void BehaviorTreeController::Aborting()
     open_calls_->noReleases();
     resolving_.reset(); // after the halt: it waits for a solve under way
     endTaskTraces("halted");
+    updateStatus();
     current_packml_state_ = PackML::State::ABORTED;
     std::cout << "State: " << PackML::stateToString(PackML::State::ABORTED) << std::endl;
 }

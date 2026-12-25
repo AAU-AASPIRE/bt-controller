@@ -253,6 +253,7 @@ void BehaviorTreeController::recordSchedule()
         return;
     exec::scheduling::record(*tracer_, compiled_process_->graph, pending_solve_->problem, pending_solve_->schedule,
                              pending_solve_->solved, origin_, "start", pending_solve_->later);
+    noteSolve("start", pending_solve_->schedule, pending_solve_->solved, pending_solve_->problem.units.size(), "taken");
     pending_solve_.reset();
 }
 

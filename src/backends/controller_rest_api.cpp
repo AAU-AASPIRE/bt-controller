@@ -192,6 +192,9 @@ void ControllerRestApi::start()
             res.set_content(text(answer), "application/json");
         });
 
+        svr.Get("/units", [this](const Request &, Response &res)
+        { res.set_content(text(controller_->units()), "application/json"); });
+
         svr.Get("/health", [this](const Request &, Response &res)
         {
             auto status = controller_->status();

@@ -253,6 +253,7 @@ void BehaviorTreeController::applyResolve()
     auto resolve = std::move(*resolving_);
     resolving_.reset();
     auto result = Answer::None;
+    auto changed = nlohmann::json::array(); // the instances a unit to come gets in place of others
     try
     {
         auto answer = resolve.answer.get();
@@ -266,11 +267,17 @@ void BehaviorTreeController::applyResolve()
         if (found.makespan)
             std::cerr << (resolve.later > 0 ? ", they end at " : ", the batch ends at ") << *found.makespan / 1000.0 << " s";
         std::cerr << std::endl;
+        const auto note = [&](const std::string &what)
+        { noteSolve(resolve.trigger, found, answer.solved, resolve.pending.size(), what, changed); };
         if (agenda_.failed() || (batch_->closed() && !resolve.pending.empty()))
+        {
             // read before that unit failed, or before the batch was closed (Complete), for units that do not come: the next one answers
+            note("superseded");
             return answered(Answer::Superseded, resolve.trigger);
+        }
         if (!found.solved())
         {
+            note("none");
             for (const auto &conflict : found.conflicts)
                 std::cerr << "  conflict: " << conflict << std::endl;
             exec::scheduling::record(*tracer_, compiled_process_->graph, resolve.problem, found, answer.solved, origin_, resolve.trigger, resolve.later);
@@ -279,6 +286,7 @@ void BehaviorTreeController::applyResolve()
         if (!batch_->turns().replace(exec::scheduling::turns(found, resolve.problem)))
         {
             std::cerr << "  the line went on otherwise meanwhile: not taken" << std::endl;
+            note("contradicted");
             return answered(Answer::Contradicted, resolve.trigger);
         }
         const auto working = batch_->working();
@@ -300,10 +308,14 @@ void BehaviorTreeController::applyResolve()
             const auto &before = old->second;
             for (const auto &[role, instance] : assigned->second)
                 if (const auto it = before.find(role); it != before.end() && it->second != instance)
+                {
+                    changed.push_back({{"task", task}, {"role", role}, {"from", it->second}, {"to", instance}});
                     std::cerr << "  " << task.substr(task.rfind('/') + 1) << ": " << role << " "
                               << it->second.substr(it->second.rfind('/') + 1) << " -> " << instance.substr(instance.rfind('/') + 1)
                               << std::endl;
+                }
         }
+        note("taken");
         found.assignments.merge(schedule_->assignments); // of the units not scheduled again: one being released needs its own
         schedule_ = std::move(found);
         result = Answer::Applied;

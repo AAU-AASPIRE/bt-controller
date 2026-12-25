@@ -78,6 +78,9 @@ if MODE == "unanswered":
     time.sleep(1)
     health = call("GET", f"{CONTROLLER}/health")
     check(health.get("state") == "EXECUTE" and health["batch"]["running"] == 1, "its unit is not released")
+    units = call("GET", f"{CONTROLLER}/units")["units"]
+    check(len(units) == 1 and units[0]["state"] == "releasing" and "confirm" in units[0].get("release_waits", ""),
+          f"/units says that it failed and what its release waits for ({units})")
     raised = sparql(f"SELECT ?d WHERE {{ GRAPH <{JOURNAL}> {{ ?d <{J}process> <{PROCESS}> ; <{J}raisedAt> ?at }} }}")
     check(len(raised) == 1, "its deviation is raised already")
     try:
@@ -121,18 +124,22 @@ if MODE == "in-question":
     sys.exit(0)
 
 start(QUANTITY, INSTANCES)
-most_running = 0
+most_running = most_listed = 0
 health = {}
 deadline = time.time() + 60
 while time.time() < deadline:
     health = call("GET", f"{CONTROLLER}/health")
     most_running = max(most_running, (health.get("batch") or {}).get("running", 0))
+    most_listed = max(most_listed, sum(u["state"] == "running" for u in call("GET", f"{CONTROLLER}/units").get("units", [])))
     if health.get("state") in ("COMPLETE", "ABORTED", "STOPPED"):
         break
     time.sleep(0.05)
 print(json.dumps(health))
 
 check(health.get("state") == "COMPLETE", "the batch completed")
+units = call("GET", f"{CONTROLLER}/units")
+check(most_listed == INSTANCES and [u["state"] for u in units["units"]] == ["succeeded"] * QUANTITY and units["to_come"] == 0,
+      f"/units listed those running ({most_listed} at once) and how each ended")
 batch = health["batch"]
 check(batch["admitted"] == QUANTITY and batch["succeeded"] == QUANTITY, f"{QUANTITY} units admitted and made")
 check(most_running == INSTANCES, f"{INSTANCES} instances ran at once (the WIP limit), seen {most_running}")

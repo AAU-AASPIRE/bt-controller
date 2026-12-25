@@ -21,6 +21,7 @@
 #include "schedule/schedule.h"
 #include "bt/run_metrics.h"
 #include "controller_config.h"
+#include "timing.h"
 #include "trace/trace.h"
 
 #include <nlohmann/json.hpp>
@@ -98,6 +99,8 @@ public:
     bool isRunning() const;
     /// The state and the batch's units, for /health.
     nlohmann::json status() const;
+    /// Where each unit is, what it waits for with what the store has of it, whose turn comes next, the last schedules, for /units.
+    nlohmann::json units() const;
 
 private:
     BtControllerParameters app_params_;
@@ -207,6 +210,17 @@ private:
     std::unique_ptr<BT::Groot2Publisher> bt_publisher_; // follows the unit in slot 0
     mutable std::mutex status_mutex_;
     nlohmann::json status_ = nlohmann::json::object();
+    nlohmann::json units_ = nlohmann::json::object(); // for /units (BehaviorTreeController_units.cpp); status_mutex_'s too
+    std::chrono::steady_clock::time_point units_taken_;
+    std::map<std::string, nlohmann::json> ended_units_; // task -> the unit as its tree ended
+    nlohmann::json solves_ = nlohmann::json::array();   // the last schedules, the newest last
+    nlohmann::json unitNow(const bt_run::UnitRecord &record, const std::string &state) const;
+    /// The picture /units tells, taken anew: `now`, or where the last one is old enough.
+    void updateUnits(bool now);
+    /// A schedule asked for at `when` of so many units to come: what became of it (taken, contradicted, superseded, none) and
+    /// the instances it changed, [{"task", "role", "from", "to"}].
+    void noteSolve(const std::string &trigger, const schedule::Schedule &schedule, timing::Clock::time_point when, std::size_t units,
+                   const std::string &result, nlohmann::json changed = nlohmann::json::array());
 
     std::atomic<bool> nodes_registered_;
 
@@ -259,5 +273,5 @@ private:
 
     // Run metrics and status
     void writeRunMetrics(BT::NodeStatus final_status);
-    void updateStatus();
+    void updateStatus(bool now = true); // `now`: what /units tells too, however old it is
 };
