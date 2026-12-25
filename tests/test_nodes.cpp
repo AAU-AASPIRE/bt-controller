@@ -653,7 +653,7 @@ TEST_F(Fixture, ALeafEndsNoEarlierThanThoseItsEdgesSayAndTheTraceSaysHowLongItWa
     auto t = factory.createTreeFromText(leafTree(fillLeaf("InTolerance", "Leaf", R"(ends_after="done_07;done_08" ahead_of="held_07;held_08")")), blackboard);
     const auto bb = t.rootBlackboard();
     bb->set("done_07", std::string("ran"));
-    bb->set("held_08", std::string("true"));
+    bb->set("held_08", true);
     for (int i = 0; i < 50; ++i)
     {
         EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
@@ -684,7 +684,7 @@ TEST_F(Fixture, ALeafThatSetOffForAFreePlaceWasNotAhead)
     blackboard->set(TRACE_KEY, task);
     task->begin();
     auto t = factory.createTreeFromText(leafTree(fillLeaf("InTolerance", "Leaf", R"(ends_after="done_07" ahead_of="held_07")")), blackboard);
-    t.rootBlackboard()->set("held_07", std::string("false"));
+    t.rootBlackboard()->set("held_07", false);
     if (!ended)
         for (int i = 0; i < 5; ++i)
             EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
@@ -692,6 +692,45 @@ TEST_F(Fixture, ALeafThatSetOffForAFreePlaceWasNotAhead)
     ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
     for (const auto &point : sink->points())
         EXPECT_FALSE(point.fields.count("ahead_ms")) << point.measurement;
+    }
+}
+
+TEST_F(Fixture, AMoveBegunWhileItsStationServesAnotherIsMarkedAheadInTheTrace)
+{
+    for (const bool held : {true, false}) // what the store answers when the turn comes: another is on the station still, or it is free
+    {
+        auto sink = std::make_shared<trace::MemorySink>();
+        trace::Tracer tracer(sink);
+        context.tracer = &tracer;
+        bool left = false;
+        const auto usual = store.rows;
+        const auto answers = store.answer;
+        store.answer = [&](const std::string &q) { return left || q.find("?other") == std::string::npos; };
+        store.rows = [&](const std::string &q)
+        { return q.find("urn:approach") == std::string::npos ? usual(q) : std::vector<Row>{{{"held", Term::literal(held)}}}; };
+        auto blackboard = BT::Blackboard::create();
+        auto task = std::make_shared<trace::TaskTrace>(tracer, "urn:task:1");
+        blackboard->set(TRACE_KEY, task);
+        auto ledger = std::make_shared<TurnLedger>();
+        blackboard->set(TURNS_KEY, ledger);
+        ledger->set({{MODULE, {"urn:task:1"}}});
+        ledger->admit("urn:task:1");
+        task->begin();
+        auto t = factory.createTreeFromText(
+            leafTree(R"(<Parallel success_count="-1" failure_count="1"><After name="claim" after="" done="done_00" begun="begun_00" turn="true">)" +
+                     fillLeaf("InTolerance", "OccupyLeaf", R"(occupies="{station}" retry_ms="1" begun="{begun_00}" held="{held_00}"
+                         approach="SELECT ?held WHERE { $occupied &lt;urn:approach&gt; $task }")") +
+                     R"(</After><After name="way" after="begun_00" done="done_01">)" +
+                     fillLeaf("InTolerance", "Leaf", R"(ends_after="done_00" ahead_of="held_00")") + R"(</After></Parallel>)"),
+            blackboard);
+        for (int i = 0; i < 5; ++i)
+            EXPECT_EQ(t.tickOnce(), BT::NodeStatus::RUNNING);
+        left = true;
+        ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
+        const auto points = sink->points();
+        EXPECT_EQ(std::count_if(points.begin(), points.end(), [](const auto &point) { return point.fields.count("ahead_ms") > 0; }), held ? 1 : 0);
+        store.rows = usual;
+        store.answer = answers;
     }
 }
 

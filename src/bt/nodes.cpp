@@ -966,7 +966,11 @@ namespace bt_nodes
             ran_ = false;
             met_ = met();
             const auto held = partsOf(getInput<std::string>("held").value_or(""));
-            ahead_ = std::any_of(held.begin(), held.end(), [this](const auto &key) { return flagOf(*this, key).value_or("") == "true"; });
+            ahead_ = std::any_of(held.begin(), held.end(), [this](const auto &key)
+                                 {
+                                     const auto flag = flagOf(*this, key).value_or("");
+                                     return flag == "true" || flag == "1"; // a boolean of the store's is kept as a number
+                                 });
             since_ = trace::Clock::now();
         }
         else if (!met_ && met())
