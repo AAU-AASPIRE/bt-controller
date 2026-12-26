@@ -71,6 +71,8 @@ namespace exec::compile
         std::map<std::string, std::map<std::string, std::string>> leaves; // path -> the SubTree's attributes
         std::vector<std::string> unwritten;                       // effects not written before the call (paths)
         std::map<std::string, std::string> let_go;                // a Releasing's path -> its Pre once its unit has failed (17.4)
+        std::vector<std::vector<std::string>> branches;          // of the tree's Parallel, in its order: the leaves (paths) each runs in turn
+        std::map<std::string, std::set<std::string>> given;      // path -> the ports of its SubTree that are not empty
     };
 
     /// The supply nest a unit of `product` starts in (its HeldBy at admission): the one whose Material is a part of

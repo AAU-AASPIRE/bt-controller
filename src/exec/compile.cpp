@@ -1928,8 +1928,12 @@ namespace exec::compile
                     attrib["held"] = "{" + key("held_", path) + "}";
                     attrib["approach"] = begun.count(path) ? approach.at(path) : "";
                 }
+                for (const auto &[port, value] : attrib)
+                    if (!value.empty())
+                        compiled.given[path].insert(port);
                 inner += element("SubTree", attrib, members.size() > 1 ? "          " : "        ");
             }
+            compiled.branches.push_back(members);
             if (members.size() > 1)
                 inner = element("Sequence", {{"name", graph.processes.at(head).name + " to " + graph.processes.at(tail).name}},
                                 "        ", inner);

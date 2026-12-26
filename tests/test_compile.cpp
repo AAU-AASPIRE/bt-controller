@@ -130,6 +130,17 @@ TEST(Compile, ChainsTheGraphWithItsGuards)
     // each leaf's outcome is its own
     EXPECT_NE(compiled.xml.find("outcome=\"{outcome_" + index("Filling") + "}\""), std::string::npos);
     EXPECT_EQ(compiled.xml.find("<BehaviorTree ID=\"Unit\""), compiled.xml.find("<BehaviorTree"));
+    // the branches told are the tree's: each leaf in one, as many as it has Afters
+    std::multiset<std::string> told;
+    for (const auto &branch : compiled.branches)
+        told.insert(branch.begin(), branch.end());
+    EXPECT_EQ(told, std::multiset<std::string>(compiled.order.begin(), compiled.order.end()));
+    std::size_t afters = 0;
+    for (auto at = compiled.xml.find("<After "); at != std::string::npos; at = compiled.xml.find("<After ", at + 1))
+        ++afters;
+    EXPECT_EQ(compiled.branches.size(), afters);
+    const auto &filling = compiled.given.at("ProcessStructures/Main/Processes/Filling");
+    EXPECT_TRUE(filling.count("pre") && !filling.count("ends_after"));
 }
 
 TEST(Compile, WhatTwoBranchesShareRunsAfterEitherAndAfterBothWhereItsJoinIsAll)
