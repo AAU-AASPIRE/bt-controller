@@ -63,6 +63,14 @@ namespace bt_run
         return found;
     }
 
+    const BT::Tree *Batch::tree(const std::string &task) const
+    {
+        for (const auto &instance : slots_)
+            if (instance && units_[instance->unit].task == task)
+                return &instance->tree;
+        return nullptr;
+    }
+
     std::size_t Batch::target() const
     {
         if (closed_)

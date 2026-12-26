@@ -95,6 +95,8 @@ namespace bt_run
         /// waiting for it).
         std::vector<std::string> pending() const;
         std::vector<std::string> working() const;
+        /// The tree that runs for a task, for whoever looks at it (the ticking thread's); null once its unit has ended.
+        const BT::Tree *tree(const std::string &task) const;
 
         /// Admit units into free slots, then tick every running instance once; an instance that ends frees its slot.
         /// A node that throws fails its unit only (UnitRecord::error); a tree that cannot be built throws, since every
