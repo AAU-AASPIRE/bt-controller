@@ -734,6 +734,54 @@ TEST(Compile, ARecoveryRunsOnTheUnitItIsGivenAndAFailedShuttleIsStoppedFirst)
     EXPECT_EQ(exec::compile::frees(line, reading, {}, ""), "");
 }
 
+TEST(Compile, AChangeoverAsksForASidesStepsAtOnceAndPutsNoModuleWhereOneStands)
+{
+    // D85: a changeover as modorder plans it (tests/fixtures/changeover_envs.json: its Process and Task AAS, the vial, the modules, the
+    // line with its places, the operator, the lots and parts): two modules change places, one leaves, two are refilled.
+    auto process = nlohmann::json::array(), all = nlohmann::json::array();
+    for (const auto &env : load("changeover_envs.json"))
+        (process.empty() ? process : all).push_back(env);
+    const auto process_env = exec::reading::Environment::fromEnvironments(process);
+    const auto line = exec::reading::Environment::fromEnvironments(all);
+    const auto info = exec::compile::processInformation(process_env);
+    const auto reading = exec::reading::read(line, {LAB + "Free", LAB + "Location"});
+    exec::graph::Graph graph;
+    for (const auto &sm : process_env.submodels())
+        if (sm.value("idShort", "") == "ProcessStructures")
+            graph = exec::graph::readGraph(sm, process_env.shells()[0]["id"]);
+    const auto compiled = exec::compile::compile(graph, line, reading, info.product);
+    EXPECT_TRUE(compiled.admit.empty()) << "it makes no unit";
+    std::map<std::string, int> steps;
+    for (const auto &[path, leaf] : compiled.leaves)
+    {
+        const auto name = path.substr(path.find_last_of('/') + 1), text = nlohmann::json(leaf).dump();
+        const auto kind = name.substr(0, name.find('_'));
+        ++steps[kind];
+        if (kind == "MountModule")
+        {
+            // Nothing stands there: no thing the store knows is installed at the place.
+            EXPECT_NE(text.find("NOT EXISTS { "), std::string::npos) << nlohmann::json(leaf).dump(1);
+            EXPECT_NE(text.find("?any0"), std::string::npos) << nlohmann::json(leaf).dump(1);
+            EXPECT_NE(text.find("InstalledAt"), std::string::npos);
+        }
+        if (kind == "Replenish")
+        {
+            EXPECT_NE(text.find("AmountWanted"), std::string::npos) << nlohmann::json(leaf).dump(1);
+            EXPECT_NE(text.find("Loaded"), std::string::npos) << "what the person says is in it";
+            // Enough of it: the amount against the one wanted, both as the store has them.
+            const auto post = leaf.count("post") ? nlohmann::json(leaf).at("post").dump() : "";
+            EXPECT_NE(post.find("MaterialAmount"), std::string::npos) << post;
+            EXPECT_NE(post.find("AmountWanted"), std::string::npos) << post;
+            EXPECT_NE(post.find(">="), std::string::npos) << post;
+        }
+    }
+    EXPECT_EQ(steps["DismountModule"], 3);
+    EXPECT_EQ(steps["MountModule"], 2);
+    EXPECT_EQ(steps["Replenish"], 2);
+    // What does not wait for anything but the person is asked of them at once: the three to take off and the two to refill.
+    EXPECT_NE(compiled.xml.find("<Parallel"), std::string::npos) << compiled.xml;
+}
+
 TEST(Compile, AModuleIsLetGoWithoutTheGraphOfTheTaskThatHeldIt)
 {
     // The run whose task holds it is gone (an Abort): the module's own Releasing, the shuttle the vial is on as the one it names.

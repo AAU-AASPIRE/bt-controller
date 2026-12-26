@@ -384,6 +384,12 @@ namespace exec::compile
                 return found ? found->kind : "asserted";
             }
 
+            bool isDerived(const std::string &prop) const
+            {
+                return std::any_of(reading_.knowledge.begin(), reading_.knowledge.end(),
+                                   [&](const auto &k) { return k.property == prop && k.kind == "derived"; });
+            }
+
             std::string valueType(const std::string &prop) const
             {
                 for (const auto &k : reading_.knowledge)
@@ -512,7 +518,12 @@ namespace exec::compile
                     return join(parts, " UNION ");
                 }
                 if (term.kind == Term::Kind::Not)
-                    return "FILTER NOT EXISTS { " + pattern(term.terms.at(0), scope) + " }";
+                {
+                    const auto &inner = term.terms.at(0);
+                    return "FILTER NOT EXISTS { " + (inner.kind == Term::Kind::Exists ? there(inner, scope) : pattern(inner, scope)) + " }";
+                }
+                if (term.kind == Term::Kind::Exists)
+                    return "FILTER EXISTS { " + there(term, scope) + " }";
                 if (term.kind != Term::Kind::Condition)
                     throw Refused(scope.capability().path + ": a term that is no condition in a condition (" + term.path + ")");
                 if (term.op == "unchanged")
@@ -521,11 +532,16 @@ namespace exec::compile
                 const auto s = term.property == OCCUPIED_BY ? scope.holder(term.subject) : scope.var(term.subject);
                 if (const auto *variable = scope.variable(term.subject, term.property); variable && variable->kind == "derived")
                     return derived(term, *variable, scope);
-                const bool formula = term.operand.kind == Operand::Kind::Formula;
+                Operand counted; // against what another state variable holds (as much as is wanted): the formula of it alone
+                counted.kind = Operand::Kind::Formula;
+                counted.text = "$0";
+                counted.arguments = {term.operand};
+                const bool fluent = term.operand.kind == Operand::Kind::Fluent && valueType(term.property) == "number";
+                const bool formula = fluent || term.operand.kind == Operand::Kind::Formula;
                 const bool numeric = formula || (term.operand.kind == Operand::Kind::Literal && term.operand.type == "number") ||
                                      valueType(term.property) == "number";
                 std::string reads;
-                const auto value = formula ? "(" + scope.expression(term.operand, reads) + ")" : scope.value(term.operand, numeric);
+                const auto value = formula ? "(" + scope.expression(fluent ? counted : term.operand, reads) + ")" : scope.value(term.operand, numeric);
                 const auto p = iri(term.property);
                 if (numeric)
                 {
@@ -540,6 +556,26 @@ namespace exec::compile
                 if (term.op == "neq")
                     return "FILTER NOT EXISTS { GRAPH <" + STATE + "> { " + s + " " + p + " " + value + " } }";
                 throw Refused(term.path + ": " + term.op + " in a query");
+            }
+
+            /// What an Exists asks: something in the store its body holds of. What kind of thing it is the store does not say, as
+            /// of a run-time subject; so its body has to name it: a value it has, or whose value it is.
+            std::string there(const Term &term, Scope &scope)
+            {
+                std::vector<const Term *> body;
+                flatConditions(term.terms, body);
+                const auto names = [&](const Term *t)
+                {
+                    return t->kind == Term::Kind::Condition && t->op != "unchanged" && t->op != "neq" &&
+                           (t->subject == term.subject || (t->operand.kind == Operand::Kind::Subject && t->operand.index == term.subject));
+                };
+                if (std::none_of(body.begin(), body.end(), names))
+                    throw Refused(scope.capability().path + ": an Exists whose body names nothing it holds of (" + term.path + ")");
+                std::vector<std::string> parts;
+                for (const auto &t : term.terms)
+                    if (auto p = pattern(t, scope); !p.empty())
+                        parts.push_back(p);
+                return join(parts, " ");
             }
 
             /// A term on a derived variable (7.2): what its Derivation holds instead, its subject 0 the term's subject and, of
@@ -595,6 +631,8 @@ namespace exec::compile
                 }
                 if (term.kind == Term::Kind::Not)
                     return contradicted(term.terms.at(0), scope, !fits);
+                if (term.kind == Term::Kind::Exists)
+                    return fits ? "EXISTS { " + there(term, scope) + " }" : ""; // that there is none may only be unknown
                 if (term.op == "unchanged")
                     return "";
                 const auto known = scope.fresh("known");
@@ -929,6 +967,8 @@ namespace exec::compile
 
         std::string Scope::var(int index)
         {
+            if (reading::isVariable(index))
+                return "?any" + std::to_string(-2 - index);
             if (!frames_.empty())
                 return inFrame(index).term;
             const auto &capability = *step_.capability;
@@ -946,6 +986,8 @@ namespace exec::compile
         std::string Scope::holder(int index)
         {
             const auto variable = var(index);
+            if (reading::isVariable(index)) // it is whatever the store says it of
+                return variable;
             const auto &identity = bound(index);
             const auto hash = identity.find('#');
             if (hash == std::string::npos)
@@ -962,12 +1004,19 @@ namespace exec::compile
 
         std::string Scope::kind(int index, const std::string &prop) { return c_.kind(bound(index), prop); }
 
-        const reading::Knowledge *Scope::variable(int index, const std::string &prop) { return c_.variable(bound(index), prop); }
+        const reading::Knowledge *Scope::variable(int index, const std::string &prop)
+        {
+            if (!reading::isVariable(index))
+                return c_.variable(bound(index), prop);
+            if (c_.isDerived(prop))
+                throw Refused(step_.capability->path + ": " + prop + ", which is derived, of whatever an Exists finds");
+            return nullptr;
+        }
 
         Named Scope::named(const Operand &operand)
         {
             if (operand.kind == Operand::Kind::Subject)
-                return {var(operand.index), bound(operand.index)};
+                return {var(operand.index), reading::isVariable(operand.index) ? "" : bound(operand.index)};
             if (operand.kind == Operand::Kind::Element)
                 return {iri(operand.identity), operand.identity};
             if (operand.kind == Operand::Kind::Literal && operand.type == "iri")
@@ -1027,6 +1076,8 @@ namespace exec::compile
         std::string Scope::value(const Operand &operand, bool numeric)
         {
             const auto &capability = *step_.capability;
+            if (operand.kind == Operand::Kind::Subject && reading::isVariable(operand.index))
+                return var(operand.index);
             if (!frames_.empty() && (operand.kind == Operand::Kind::Subject || operand.kind == Operand::Kind::Parameter))
                 return named(operand).term;
             switch (operand.kind)
@@ -1540,8 +1591,8 @@ namespace exec::compile
             for (const auto &aas : shells)
             {
                 const auto &shell = *line.shell(aas);
-                if (shell.value("assetInformation", nlohmann::json::object()).value("assetKind", "") != "Instance")
-                    continue;
+                if (role.only.empty() && shell.value("assetInformation", nlohmann::json::object()).value("assetKind", "") != "Instance")
+                    continue; // one an Only names may be a type: the part a module is loaded with (D85)
                 const auto derived = shell.contains("derivedFrom") ? firstKey(shell["derivedFrom"]) : "";
                 if (!role.only.empty() ? std::find(role.only.begin(), role.only.end(), aas) == role.only.end()
                                        : (!role.type || derived != *role.type))
@@ -1688,8 +1739,8 @@ namespace exec::compile
             for (const auto &aas : shells)
             {
                 const auto &shell = *line.shell(aas);
-                if (shell.value("assetInformation", nlohmann::json::object()).value("assetKind", "") != "Instance")
-                    continue;
+                if (role.only.empty() && shell.value("assetInformation", nlohmann::json::object()).value("assetKind", "") != "Instance")
+                    continue; // one an Only names may be a type: the part a module is loaded with (D85)
                 const auto derived = shell.contains("derivedFrom") ? firstKey(shell["derivedFrom"]) : "";
                 if (!role.only.empty() ? std::find(role.only.begin(), role.only.end(), aas) == role.only.end()
                                        : (!role.type || derived != *role.type))

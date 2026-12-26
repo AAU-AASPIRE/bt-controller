@@ -32,6 +32,7 @@ namespace exec::reading
         const std::string TERM_FORMULA = EXECUTION + "Term/Formula/1/0";
         const std::string FORMULA_ARGUMENTS = EXECUTION + "Term/Arguments/1/0";
         const std::string RATE = EXECUTION + "Effect/Rate/1/0";
+        const std::string QUANTIFIED_VARIABLE = EXECUTION + "Variable/1/0", BODY = EXECUTION + "Body/1/0";
         const std::string OUTCOME = EXECUTION + "OneOf/Outcome/1/0";
         const std::string OUTCOME_CONDITION = EXECUTION + "OneOf/Outcome/Condition/1/0";
         const std::string EXPECTED_OUTCOME = EXECUTION + "ExpectedOutcome/1/0"; // an Outcome's qualifier
@@ -164,6 +165,7 @@ namespace exec::reading
             std::string aas;
             std::string subjects; // the Subjects' path
             std::vector<std::string> subject_names; // what a reference names each by: its index, or its name in a SubjectSet
+            std::map<std::string, int> variables = {}; // a quantifier's Variable, by its path -> its number (isVariable)
         };
 
         class Reader
@@ -647,7 +649,18 @@ namespace exec::reading
                     }
                     return t;
                 }
-                if (kind == "Exists/1/0" || kind == "ForAll/1/0" || kind == "When/1/0")
+                if (kind == "Exists/1/0")
+                {
+                    const auto *variable = find(element, QUANTIFIED_VARIABLE), *body = find(element, BODY);
+                    if (!variable || !body)
+                        return t; // none the compiler takes
+                    t.kind = Term::Kind::Exists;
+                    t.subject = -2 - static_cast<int>(context.variables.size());
+                    context.variables[path + "/" + variable->value("idShort", "")] = t.subject;
+                    t.terms = terms(*body, path + "/" + body->value("idShort", ""), context);
+                    return t;
+                }
+                if (kind == "ForAll/1/0" || kind == "When/1/0")
                 {
                     t.kind = Term::Kind::Other;
                     return t;
@@ -688,6 +701,8 @@ namespace exec::reading
                 if (!target || target->kind != Target::Kind::Element || (*target->submodel)["id"] != context.submodel)
                     return -1;
                 const auto text = target->text();
+                if (const auto variable = context.variables.find(text); variable != context.variables.end())
+                    return variable->second;
                 const auto slash = text.rfind('/');
                 if (slash == std::string::npos)
                     return -1;
@@ -782,7 +797,7 @@ namespace exec::reading
                 const auto part = [&](const char *side) { return nlohmann::json{{"value", element.value(side, nlohmann::json::object())}}; };
                 const auto first = part("first"), second = part("second");
                 const auto index = subjectOf(first, context);
-                if (index < 0)
+                if (index == -1)
                     return valueReference(second, context);
                 Operand found;
                 const auto meanings = supplemental(element);
@@ -816,7 +831,7 @@ namespace exec::reading
                 if (target->kind == Target::Kind::Element && (*target->submodel)["id"] == context.submodel)
                 {
                     const auto index = subjectOf(element, context);
-                    if (index >= 0)
+                    if (index != -1)
                     {
                         found.kind = Operand::Kind::Subject;
                         found.index = index;

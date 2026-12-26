@@ -53,7 +53,7 @@ namespace exec::reading
         {
             None,
             Literal,   // type: number, boolean, iri or string; value: a double, bool or string
-            Subject,   // index: the capability's subject
+            Subject,   // index: the capability's subject, or a quantifier's variable (isVariable)
             Element,   // identity: what the store calls it (an AAS's id, or <submodel id>#<path>)
             Parameter, // target: the Operation's variable as a SkillInvocation input names it; output: an output variable
             Fluent,    // property, index (-1: unresolved)
@@ -72,6 +72,9 @@ namespace exec::reading
         std::vector<Operand> arguments;
     };
 
+    /// The number of a quantifier's variable where a subject's would be: the n-th of its capability is -2 - n (-1: unresolved).
+    inline bool isVariable(int index) { return index <= -2; }
+
     struct Term
     {
         enum class Kind
@@ -82,7 +85,8 @@ namespace exec::reading
             Condition, // property and subject: its Fluent's; op; operand
             Effect,
             OneOf,
-            Other, // Exists, ForAll, When: not compiled
+            Exists, // subject: the variable its body is about; terms: the body
+            Other,  // ForAll, When: not compiled
         };
         struct Outcome
         {
