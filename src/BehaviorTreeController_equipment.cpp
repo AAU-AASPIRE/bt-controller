@@ -115,6 +115,13 @@ namespace
     }
 }
 
+bool BehaviorTreeController::ofTask() const
+{
+    const auto *product = compiled_process_ ? compiled_process_->line.shell(compiled_process_->product) : nullptr;
+    return product && product->value("assetInformation", nlohmann::json::object()).value("assetType", "") ==
+                          "https://smartproductionlab.aau.dk/Task";
+}
+
 std::map<std::string, std::vector<std::string>> BehaviorTreeController::instancesNow(const std::set<std::string> &running)
 {
     no_instance_.clear();
@@ -125,16 +132,20 @@ std::map<std::string, std::vector<std::string>> BehaviorTreeController::instance
     // Only what the unit could claim now (17.5): as the store shows it, by the capability each role does first on it (D82
     // (3)). Not for a task's graph (D64 (4)): a task is about resources that are not in production (the readiness task
     // brings them up), and names its own.
-    const auto *product = process.line.shell(process.product);
-    const bool task = product && product->value("assetInformation", nlohmann::json::object()).value("assetType", "") ==
-                                     "https://smartproductionlab.aau.dk/Task";
-    if (!state_store_ || task)
+    if (!state_store_ || ofTask())
         return eligible;
     exec::claim::State state;
     for (const auto &row : shownNow(exec::claim::asked(process.graph, process.reading, eligible)))
         state[row.at("s").value][row.at("p").value].push_back(row.at("v").value);
     std::vector<exec::claim::LeftOut> left;
     eligible = exec::claim::usable(process.graph, process.reading, std::move(eligible), state, running, &left);
+    for (auto &[role, instances] : eligible) // what failed again and again, whatever it says of itself (D87)
+        std::erase_if(instances, [&, &role = role](const auto &instance)
+                      {
+                          if (!strikes_.out(instance))
+                              return false;
+                          left.push_back({role, instance, std::to_string(exec::Strikes::RESOURCE) + " units in a row failed on it"});
+                          return true; });
     for (const auto &[role, instance, why] : left)
         std::cerr << "  " << role << ": " << instance.substr(instance.rfind('/') + 1) << " left out: " << why << std::endl;
     for (const auto &[role, instances] : eligible)

@@ -328,6 +328,8 @@ void BehaviorTreeController::Starting()
     resolving_.reset();
     agenda_ = {};
     noticed_.clear();
+    strikes_ = {};
+    why_closed_.clear();
     ended_units_.clear();
     solves_ = nlohmann::json::array();
     if (scheduled)
@@ -387,6 +389,7 @@ void BehaviorTreeController::Starting()
             std::cerr << "Where unit " << unit.ordinal << " is cannot be read: " << e.what() << std::endl;
         }
         raiseDeviation(unit, holder);
+        noteFailure(unit);
     };
     batch_->may_release = [this](const bt_run::UnitRecord &unit) { return mayRelease(unit); };
     batch_->make_release = [this](const bt_run::UnitRecord &unit, BT::Blackboard::Ptr blackboard) -> std::optional<BT::Tree>
@@ -468,6 +471,7 @@ void BehaviorTreeController::Starting()
                 why["error_node"] = unit.error_node;
             found->second->end(unit.status == BT::NodeStatus::SUCCESS ? "succeeded" : "failed", std::move(why));
             ended_units_[unit.task] = unitNow(unit, unit.status == BT::NodeStatus::SUCCESS ? "succeeded" : "failed");
+            noteEnd(unit);
             task_traces_.erase(found);
         }
         try
@@ -597,6 +601,45 @@ void BehaviorTreeController::raiseDeviation(const bt_run::UnitRecord &unit, cons
     }
     std::erase_if(deviation.cause, [](const auto &item) { return item.second.empty(); });
     raise(deviation);
+}
+
+void BehaviorTreeController::noteWork(const bt_run::UnitRecord &unit)
+{
+    const auto &processes = compiled_process_->graph.processes;
+    for (const auto &run : task_traces_.at(unit.task)->runs())
+        // that it could be claimed or let go says nothing of its work
+        if (const auto process = processes.find(exec::compile::leafName(run.node.node));
+            process != processes.end() && run.end && run.status == "succeeded" && !exec::reading::ofModule(process->second.capability))
+            strikes_.worked(run.node.resource, *run.end);
+}
+
+void BehaviorTreeController::noteFailure(const bt_run::UnitRecord &unit)
+{
+    const auto found = task_traces_.find(unit.task);
+    if (!compiled_process_ || ofTask() || found == task_traces_.end() || !found->second->failure())
+        return;
+    noteWork(unit); // before it failed there
+    const auto &resource = found->second->failure()->node.resource;
+    strikes_.failed(resource, timing::Clock::now());
+    if (strikes_.out(resource))
+        std::cerr << resource.substr(resource.rfind('/') + 1) << ": " << exec::Strikes::RESOURCE
+                  << " units in a row failed on it: no unit of the batch gets it any more" << std::endl;
+}
+
+void BehaviorTreeController::noteEnd(const bt_run::UnitRecord &unit)
+{
+    if (!compiled_process_ || ofTask())
+        return;
+    noteWork(unit);
+    if (strikes_.ended(unit.status == BT::NodeStatus::SUCCESS) && batch_ && !batch_->pending().empty())
+        closeBatch(std::to_string(exec::Strikes::BATCH) + " units in a row failed");
+}
+
+void BehaviorTreeController::closeBatch(const std::string &why)
+{
+    why_closed_ = why + ": " + std::to_string(batch_->pending().size()) + " unit(s) not made";
+    std::cerr << why_closed_ << std::endl;
+    batch_->close();
 }
 
 void BehaviorTreeController::Execute()

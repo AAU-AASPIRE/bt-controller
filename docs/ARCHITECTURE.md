@@ -18,7 +18,7 @@ compiled (D16), and reads its tree from the Process AAS (D28).
 | `Complete` | EXECUTE, HELD, SUSPENDED → COMPLETE, once the units running have ended: no more are admitted (`/health`: `batch.closed`), and a new schedule being solved for those is not taken. Held or suspended, the units go on only after `Unhold` or `Unsuspend` (the answer's `waits_for`). 409 where no batch runs |
 | `POST /operations/Confirm {"Call": "<urn:uuid>"}` | none: a person has looked at the resource of a call that got no answer, so the release of its unit goes on (below) |
 | `GET /units` | the batch as it is now, for whoever looks at it: the `product` where it makes one (its AAS, display name and asset type), the process (`steps`, `edges`) with the tree compiled from it (the steps' `number` in it, what each `has` of what a leaf may have, the `branches` of its Parallel, and once what is inside a leaf, `leaves`), each unit with the steps it has done and when, those it will not take (`skipped`) and those open, since when and what each waits for (its turn at a resource and whose it is, or a condition with what the store has of its subjects), who is on each resource (`held`) and whose turn comes next (`turns`), the units to come, the last schedules (`solves`) |
-| `GET /health` | the state and the batch: quantity, instances, admitted, running, succeeded, failed; the calls in question (`in_question`); with a trace, what its sink wrote, dropped and has queued |
+| `GET /health` | the state and the batch: quantity, instances, admitted, running, succeeded, failed, whether it is closed and why (`why_closed`, where the controller ended it early); the calls in question (`in_question`); with a trace, what its sink wrote, dropped and has queued |
 
 Starting registers the nodes, compiles the Process AAS's process graph into the tree (without one: reads its Policy submodel's
 `BehaviourTree`, a Blob or a File's attachment), builds one instance to check it (every `Skill`'s capability resolved, below), and runs the batch.
@@ -215,6 +215,10 @@ The answer's `release` says whether the release follows. It does not after a Sto
 was started anew: what the unit holds then stays held, as after any Stop, until a run is started that frees it. An
 unanswered call of a release itself does not keep the unit; it stays listed until somebody confirms it, by the controller
 while it runs and by the journal at each Start.
+
+**What fails again and again** (plan D87; `exec/strikes`). A resource that two units in a row failed on, with nothing done well in
+between, gets no unit of the batch any more, whatever its state says. Three units in a row that failed, on whatever, end
+the batch: the units to come are not made (`/health`: `batch.why_closed`). Neither counts in a task (a recovery, a changeover).
 
 **What a task of a run that is gone still holds** (`src/BehaviorTreeController_freeing.cpp`). A device takes commands only
 from its occupant, so it refuses a recovery's while the failed task holds it. Started with `Frees`, the tasks the recovery

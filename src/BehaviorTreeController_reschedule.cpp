@@ -176,10 +176,7 @@ void BehaviorTreeController::reschedule()
             const auto role = std::exchange(no_instance_, "");
             if (!agenda_.answered(exec::scheduling::Agenda::Answer::NoInstance, trigger, batch_->running() > 0, now))
                 return;
-            std::cerr << "No instance is left that can be claimed for the role " << role << ": " << all.size()
-                      << " unit(s) not made" << std::endl;
-            batch_->close();
-            return;
+            return closeBatch("No instance is left that can be claimed for the role " + role);
         }
         no_instance_.clear();
         auto problem = exec::scheduling::remaining(process->graph, process->line, process->reading, eligible, running, pending,
@@ -243,8 +240,7 @@ void BehaviorTreeController::answered(exec::scheduling::Agenda::Answer answer, c
     const bool planned = std::any_of(pending.begin(), pending.end(), [this](const auto &task) { return schedule_->assignments.count(task) > 0; });
     if (!agenda_.answered(answer, trigger, batch_->running() > 0, since(origin_, timing::Clock::now()), planned))
         return;
-    std::cerr << "No schedule for the units to come and none running: " << pending.size() << " unit(s) not made" << std::endl;
-    batch_->close();
+    closeBatch("No schedule for the units to come and none running");
 }
 
 void BehaviorTreeController::applyResolve()
