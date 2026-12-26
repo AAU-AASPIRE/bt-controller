@@ -41,6 +41,10 @@ docker kill "$name-controller" >/dev/null
 docker rm "$name-controller" >/dev/null
 controller
 drive in-question
+docker rm -f "$name-controller" >/dev/null
+echo "--- an abort with units under way: each is a deviation"
+controller
+drive aborted
 docker rm -f "$name-controller" "$name-aas" >/dev/null
 echo "--- a recovery: what the failed task of an aborted order still holds is let go first"
 docker run -d --name "$name-line" --network "$name" --network-alias "$name-aas" -v "$here/..:/tests:ro" python:3.12-alpine \

@@ -12,7 +12,7 @@ compiled (D16), and reads its tree from the Process AAS (D28).
 | Command (REST, `src/backends/controller_rest_api.cpp`) | Transition |
 | --- | --- |
 | `POST /operations/Start {"Process": "<aas id>", "Quantity": n, "Instances": k, "TaskKind": "production", "Batch": "<aas id>", "Unit": "<unit IRI>", "Frees": ["<task IRI>"]}` | IDLE → STARTING → EXECUTE (TaskKind and Batch: the trace's, below; Unit: the unit the task is about where it exists already, a recovery's; Frees: tasks that failed on it before and may still hold resources, let go first, below; with Quantity 0 that is all) |
-| `Stop`, `Abort` (also SIGINT, SIGTERM) | any → STOPPED, ABORTED (every running tree halted) |
+| `Stop`, `Abort` (also SIGINT, SIGTERM) | any → STOPPED, ABORTED (every running tree halted; each unit under way is then an open deviation) |
 | `Reset`, `Clear` | STOPPED/COMPLETE/ABORTED → IDLE; ABORTED → STOPPED (the controller comes up STOPPED) |
 | `Hold`/`Unhold`, `Suspend`/`Unsuspend` | EXECUTE ⇄ HELD, SUSPENDED: ticking stops, nothing is halted; calls in flight finish, the trees go on where they stopped |
 | `Complete` | EXECUTE, HELD, SUSPENDED → COMPLETE, once the units running have ended: no more are admitted (`/health`: `batch.closed`), and a new schedule being solved for those is not taken. Held or suspended, the units go on only after `Unhold` or `Unsuspend` (the answer's `waits_for`). 409 where no batch runs |
@@ -187,6 +187,11 @@ In the state store's graph `https://smartproductionlab.aau.dk/state/journal` (te
 The deviation's `lab:DeviationState` and `lab:Concerns` go to the state graph in the same request; what the release left
 held is added to `Concerns` when it has ended. The failed step is the task trace's last failed node, which is kept in
 memory without InfluxDB too.
+
+A unit that a Stop or an Abort halts gets one as well, though it did not fail: nobody goes on with it, and it stays where
+it is, with all its task holds. It concerns what the task holds and what the unit is on; its `callStatus` is `Cancelled`,
+and where a call was under way it names that call, since the resource goes on with it and nobody may be there for the
+answer. A unit of which nothing is on the line yet gets none. A controller that is killed raises none.
 
 A call sent and not answered (did the device act?) or answered and not settled (are its effects in the store?), of a
 unit not ended, is in question. At Start the controller lists the process's unfinished units and calls in question

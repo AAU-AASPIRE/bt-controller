@@ -494,7 +494,7 @@ void BehaviorTreeController::Starting()
     std::cout << "State: " << PackML::stateToString(PackML::State::EXECUTE) << std::endl;
 }
 
-void BehaviorTreeController::raiseDeviation(const bt_run::UnitRecord &unit, const std::optional<std::string> &holder)
+exec::JournalDeviation BehaviorTreeController::deviationOf(const bt_run::UnitRecord &unit) const
 {
     exec::JournalDeviation deviation;
     deviation.task = unit.task;
@@ -505,6 +505,74 @@ void BehaviorTreeController::raiseDeviation(const bt_run::UnitRecord &unit, cons
     deviation.batch = run.batch;
     deviation.run = run.run;
     deviation.writer = nodes_->writer;
+    return deviation;
+}
+
+void BehaviorTreeController::raise(const exec::JournalDeviation &deviation)
+{
+    try
+    {
+        std::cerr << "Deviation raised: " << journal_->deviationRaised(deviation) << std::endl;
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "The deviation of " << deviation.task << " is not recorded: " << e.what() << std::endl;
+    }
+}
+
+void BehaviorTreeController::leaveUnits(const std::string &how)
+{
+    if (!batch_ || !state_store_)
+        return;
+    const auto working = batch_->working();
+    try
+    {
+        for (const auto &unit : batch_->units())
+        {
+            const auto trace = task_traces_.find(unit.task);
+            if (trace == task_traces_.end())
+                continue; // it had ended
+            auto held = heldBy(unit.task);
+            if (std::find(working.begin(), working.end(), unit.task) == working.end())
+            {
+                journal_->deviationConcerns(unit.task + "/deviation", nodes_->writer, held); // its release does not come now
+                continue;
+            }
+            const auto calls = journal_->unansweredCalls(unit.unit);
+            if (const auto holder = holderOf(unit.unit); holder && std::find(held.begin(), held.end(), *holder) == held.end())
+                held.push_back(*holder);
+            if (held.empty() && calls.empty())
+                continue; // nothing of it is on the line yet
+            auto deviation = deviationOf(unit);
+            deviation.concerns = held;
+            deviation.cause["callStatus"] = exec::toString(exec::CallStatus::Cancelled);
+            deviation.cause["message"] = "the run was " + how + " between two of its steps";
+            if (!calls.empty())
+            {
+                // The resource goes on with it, and this controller may not be there for its answer.
+                const auto &call = calls.back();
+                deviation.invocation = call.invocation;
+                deviation.cause["capability"] = call.capability;
+                deviation.cause["message"] = "still under way when the run was " + how + ": look whether it was done";
+                for (const auto &run : trace->second->runs())
+                    if ((!run.end || run.status == "halted") && run.node.capability == trace::shortName(call.capability))
+                    {
+                        deviation.cause["node"] = run.node.node;
+                        deviation.resource = run.node.resource;
+                    }
+            }
+            raise(deviation);
+        }
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "Not every unit under way has its deviation: " << e.what() << std::endl;
+    }
+}
+
+void BehaviorTreeController::raiseDeviation(const bt_run::UnitRecord &unit, const std::optional<std::string> &holder)
+{
+    auto deviation = deviationOf(unit);
     if (holder)
         deviation.concerns.push_back(*holder);
     if (auto found = task_traces_.find(unit.task); found != task_traces_.end())
@@ -528,14 +596,7 @@ void BehaviorTreeController::raiseDeviation(const bt_run::UnitRecord &unit, cons
         deviation.cause["node"] = unit.error_node;
     }
     std::erase_if(deviation.cause, [](const auto &item) { return item.second.empty(); });
-    try
-    {
-        std::cerr << "Deviation raised: " << journal_->deviationRaised(deviation) << std::endl;
-    }
-    catch (const std::exception &e)
-    {
-        std::cerr << "The deviation of " << unit.task << " is not recorded: " << e.what() << std::endl;
-    }
+    raise(deviation);
 }
 
 void BehaviorTreeController::Execute()
@@ -618,6 +679,7 @@ void BehaviorTreeController::Stopping()
     haltFreeing();
     if (batch_)
         batch_->halt();
+    leaveUnits("stopped");
     open_calls_->noReleases();
     resolving_.reset(); // after the halt: it waits for a solve under way
     endTaskTraces("halted");
@@ -632,6 +694,7 @@ void BehaviorTreeController::Aborting()
     haltFreeing();
     if (batch_)
         batch_->halt();
+    leaveUnits("aborted");
     open_calls_->noReleases();
     resolving_.reset(); // after the halt: it waits for a solve under way
     endTaskTraces("halted");

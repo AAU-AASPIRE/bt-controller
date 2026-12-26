@@ -57,8 +57,8 @@ void BehaviorTreeController::beginFreeing(const std::vector<std::string> &tasks,
         {
             for (const auto &call : journal_->unansweredCalls(unit))
             {
-                const auto [status, answer] = Confirm(call);
-                std::cerr << "Call " << call << " without an answer: " << (status == 200 ? "confirmed" : answer.dump()) << std::endl;
+                const auto [status, answer] = Confirm(call.invocation);
+                std::cerr << "Call " << call.invocation << " without an answer: " << (status == 200 ? "confirmed" : answer.dump()) << std::endl;
             }
         }
         catch (const std::exception &e)

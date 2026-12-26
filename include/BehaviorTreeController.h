@@ -40,6 +40,7 @@ namespace exec
     class AasCapabilityResolver;
     class OpenCalls;
     class StoreJournal;
+    struct JournalDeviation;
 }
 namespace bt_nodes
 {
@@ -147,6 +148,11 @@ private:
     /// Record that a unit's task failed, as an open deviation (D66): where it failed (its trace), and what is left in
     /// question (the unit, its holder, the resource the failed step ran on). One that cannot be recorded is logged.
     void raiseDeviation(const bt_run::UnitRecord &unit, const std::optional<std::string> &holder);
+    exec::JournalDeviation deviationOf(const bt_run::UnitRecord &unit) const; // whose, and of which run
+    void raise(const exec::JournalDeviation &deviation);
+    /// The units a Stop or an Abort halted, each an open deviation as well: nobody goes on with them, and what they hold
+    /// stays held. `how`: "stopped" or "aborted". Those that had failed before have theirs; it gets what they still hold.
+    void leaveUnits(const std::string &how);
 
     // BT infrastructure owned by controller.
     std::unique_ptr<ControllerRestApi> rest_api_;

@@ -102,6 +102,38 @@ if MODE == "unanswered":
     print("no answer: ok")
     sys.exit(0)
 
+if MODE == "aborted":
+    # An Abort with units under way and nothing failed: each is an open deviation, since nobody goes on with it.
+    known = {b["d"]["value"] for b in sparql(f"SELECT ?d WHERE {{ GRAPH <{JOURNAL}> {{ ?d <{J}raisedAt> ?at }} }}")}
+    earlier = {b["u"]["value"] for b in sparql(f"SELECT ?u WHERE {{ GRAPH <{JOURNAL}> {{ ?u <{J}process> <{PROCESS}> }} }}")}
+    start(QUANTITY, INSTANCES)
+    under_way = set()
+    for _ in range(200):
+        # a call each, sent and not answered yet
+        under_way = {b["u"]["value"] for b in sparql(f"SELECT ?u WHERE {{ GRAPH <{JOURNAL}> {{ ?u <{J}process> <{PROCESS}> . "
+                                                      f"?c <{J}unit> ?u ; <{J}sentAt> ?s . FILTER NOT EXISTS {{ ?c <{J}answeredAt>|<{J}settledAt> ?a }} "
+                                                      f"FILTER NOT EXISTS {{ ?u <{J}endedAt> ?e }} }} }}")} - earlier
+        if len(under_way) == INSTANCES:
+            break
+        time.sleep(0.01)
+    check(len(under_way) == INSTANCES, f"{INSTANCES} units have a call under way")
+    call("POST", f"{CONTROLLER}/operations/Abort", {})
+    raised = []
+    for _ in range(100):
+        raised = [b for b in sparql(f"SELECT ?d ?task ?status ?capability ?message WHERE {{ GRAPH <{JOURNAL}> {{ ?d <{J}raisedAt> ?at ; <{J}task> ?task ; "
+                                    f"<{J}callStatus> ?status ; <{J}message> ?message . OPTIONAL {{ ?d <{J}capability> ?capability }} }} "
+                                    f"GRAPH <https://smartproductionlab.aau.dk/state> {{ ?d <https://smartproductionlab.aau.dk/semantics/DeviationState> "
+                                    f"<https://smartproductionlab.aau.dk/semantics/DeviationOpen> }} }}") if b["d"]["value"] not in known]
+        if len(raised) >= INSTANCES:
+            break
+        time.sleep(0.05)
+    print(json.dumps(raised))
+    check(len({b["task"]["value"] for b in raised}) == len(raised) == INSTANCES, "each of them is an open deviation")
+    check(all(b["status"]["value"] == "Cancelled" and "aborted" in b["message"]["value"] for b in raised), "it says that the run was aborted")
+    check(any("OfferedCapabilities" in b.get("capability", {}).get("value", "") for b in raised), "and which call was under way")
+    print("aborted: ok")
+    sys.exit(0)
+
 if MODE == "in-question":
     # A fresh controller, after the last one was killed: Start reports what the journal holds of that run.
     killed = {b["u"]["value"] for b in sparql(f"SELECT ?u WHERE {{ GRAPH <{JOURNAL}> {{ ?u <{J}process> <{PROCESS}> ; <{J}admittedAt> ?a . "

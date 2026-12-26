@@ -94,14 +94,20 @@ namespace exec
         return Waiting{rows.front().at("unit").value, rows.front().at("writer").value, rows.front().count("at") > 0};
     }
 
-    std::vector<std::string> StoreJournal::unansweredCalls(const std::string &unit)
+    std::vector<OpenCall> StoreJournal::unansweredCalls(const std::string &unit)
     {
         const std::string j = NS;
-        std::vector<std::string> calls;
-        for (const auto &row : store_.select("SELECT ?call WHERE { GRAPH <" + graph_ + "> { ?call <" + j + "unit> " + iri(unit) + " ; <" + j +
-                                             "sentAt> ?sent .\n  FILTER NOT EXISTS { ?call <" + j + "answeredAt>|<" + j +
+        std::vector<OpenCall> calls;
+        for (const auto &row : store_.select("SELECT ?call ?capability WHERE { GRAPH <" + graph_ + "> { ?call <" + j + "unit> " + iri(unit) + " ; <" + j +
+                                             "capability> ?capability ; <" + j + "sentAt> ?sent .\n  FILTER NOT EXISTS { ?call <" + j + "answeredAt>|<" + j +
                                              "settledAt> ?end } } } ORDER BY ?sent"))
-            calls.push_back(row.at("call").value);
+        {
+            OpenCall call;
+            call.invocation = row.at("call").value;
+            call.unit = unit;
+            call.capability = row.at("capability").value;
+            calls.push_back(std::move(call));
+        }
         return calls;
     }
 
