@@ -11,6 +11,7 @@
 
 #include "BehaviorTreeController.h"
 #include "bt/nodes.h"
+#include "exec/claim.h"
 #include "exec/compile.h"
 #include "exec/journal.h"
 #include "exec/scheduling.h"
@@ -418,8 +419,6 @@ void BehaviorTreeController::Starting()
         auto holding = held;
         if (holder && std::find(holding.begin(), holding.end(), *holder) == holding.end())
             holding.push_back(*holder);
-        if (holding.empty())
-            return std::nullopt;
         // the unit's own compilation, with the instances the schedule gave its task: its planned Releasings
         const auto &process = *compiled_process_;
         std::map<std::string, std::string> assigned;
@@ -429,7 +428,25 @@ void BehaviorTreeController::Starting()
         const auto compiled = exec::compile::compile(process.graph, process.line, process.reading, process.product, assigned,
                                                      process.declared.value_or(std::map<std::string, std::vector<std::string>>{}));
         const auto takeout = exec::compile::takeouts(process.line, process.reading, holding);
-        const auto xml = exec::compile::releases(compiled, process.graph, held, 6, 5000, takeout);
+        // What a fault took out of its cycle comes back (D87), so that the batch goes on with it: what the task holds before it is
+        // let go, and what else a unit could be given and nothing but its state keeps from it (a carrier that ran into the
+        // one that stopped). Also what gets no unit any more (strikes_): where it stands it is in the way. Not in a task,
+        // which says itself what it brings back.
+        std::vector<std::string> back;
+        if (!ofTask())
+        {
+            const auto able = ableInstances();
+            std::set<std::string> pool(held.begin(), held.end());
+            for (const auto &[_, instances] : able)
+                pool.insert(instances.begin(), instances.end());
+            exec::claim::State state;
+            for (const auto &row : shownNow(exec::claim::asked(process.graph, process.reading, able)))
+                state[row.at("s").value][row.at("p").value].push_back(row.at("v").value);
+            std::copy_if(pool.begin(), pool.end(), std::back_inserter(back), [&](const auto &resource)
+                         { return resource != holder && exec::claim::butForItsState(process.reading, resource, state); });
+        }
+        const auto xml = exec::compile::releases(compiled, process.graph, held, 6, 5000, takeout,
+                                                 exec::compile::comebacks(process.line, process.reading, back));
         if (xml.empty())
             return std::nullopt;
         auto tree = bt_factory_->createTreeFromText(xml, std::move(blackboard));

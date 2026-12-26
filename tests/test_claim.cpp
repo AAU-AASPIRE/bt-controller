@@ -139,6 +139,30 @@ TEST(Claim, WhatARunningTaskHoldsIsAskedOnlyWhatThatTaskDoesNotChange)
     EXPECT_EQ(y.trucks({"urn:task:1"}), SECOND) << "the graph charges no battery";
 }
 
+TEST(Claim, WhatOnlyAFaultKeepsFromBeingClaimedIsToldFromTheRest)
+{
+    // D87: a truck that a fault stopped may be brought back; not one taken out of use, nor one with something on it.
+    const auto occupying = [](const std::string &aas)
+    {
+        auto c = capability(aas, "Occupying", {condition("Mode", "eq", "urn:InUse"), condition("Load", "eq", 0.0), condition("State", "eq", "urn:Ready")});
+        c.meaning = LAB + "Occupying";
+        c.pre.back().property = LAB + "PackMLState";
+        return c;
+    };
+    exec::reading::Reading reading;
+    reading.capabilities = {occupying(TRUCK1)};
+    exec::claim::State state;
+    EXPECT_TRUE(exec::claim::butForItsState(reading, TRUCK1, state)) << "the store contradicts nothing";
+    EXPECT_FALSE(exec::claim::butForItsState(reading, TRUCK2, state)) << "it cannot be claimed at all";
+    state[TRUCK1] = {{"urn:Mode", {"urn:InUse"}}, {"urn:Load", {"0"}}, {LAB + "PackMLState", {"urn:Broken"}}};
+    EXPECT_TRUE(exec::claim::butForItsState(reading, TRUCK1, state));
+    state[TRUCK1]["urn:Load"] = {"1"};
+    EXPECT_FALSE(exec::claim::butForItsState(reading, TRUCK1, state));
+    state[TRUCK1]["urn:Load"] = {"0"};
+    state[TRUCK1]["urn:Mode"] = {"urn:InTheWorkshop"};
+    EXPECT_FALSE(exec::claim::butForItsState(reading, TRUCK1, state));
+}
+
 TEST(Claim, CombinesTermsWithWhatIsNotKnown)
 {
     const exec::claim::State state = {{"a", {{"urn:X", {"urn:1"}}, {"urn:N", {"3"}}}}};

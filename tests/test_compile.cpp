@@ -734,6 +734,62 @@ TEST(Compile, ARecoveryRunsOnTheUnitItIsGivenAndAFailedShuttleIsStoppedFirst)
     EXPECT_EQ(exec::compile::frees(line, reading, {}, ""), "");
 }
 
+TEST(Compile, WhatAFaultStoppedIsBroughtBackBeforeItIsLetGo)
+{
+    // D87: from the resources' own models, those of a recovery (tests/fixtures/recovery_envs.json): the shuttle offers its Clear,
+    // Reset and Start, the last two needing its table, the operator does not.
+    auto all = nlohmann::json::array();
+    for (const auto &env : load("recovery_envs.json"))
+        all.push_back(env);
+    const auto line = exec::reading::Environment::fromEnvironments(all);
+    const auto reading = exec::reading::read(line, {LAB + "Free", LAB + "Location"});
+    const std::string aas = "https://smartproductionlab.aau.dk/aas/", shuttle = aas + "PlanarShuttle2";
+    const auto back = exec::compile::comebacks(line, reading, {aas + "Operator1", shuttle}, 750);
+    ASSERT_EQ(back.size(), 1u) << "a resource that offers no such commands is not brought back";
+    const auto &way = back.at(shuttle);
+    EXPECT_NE(way.find("<Pause msec=\"750\""), std::string::npos) << way;
+    const auto stopped = way.find("A fault stopped it"), clear = way.find(" clearing\""), reset = way.find(" resetting\""),
+               start = way.find(" starting\"");
+    ASSERT_NE(start, std::string::npos) << way;
+    EXPECT_LT(stopped, clear);
+    EXPECT_LT(clear, reset);
+    EXPECT_LT(reset, start);
+    const auto asked = way.substr(stopped, way.find("/>", stopped) - stopped);
+    EXPECT_NE(asked.find("PackMLAborted"), std::string::npos) << "only what a fault stopped\n" << asked;
+    EXPECT_EQ(asked.find("PackMLStopped"), std::string::npos) << "not what a person did";
+    EXPECT_NE(asked.find("OccupiedBy"), std::string::npos) << "nor what another task has";
+    EXPECT_NE(way.find(aas + "PlanarTable", reset), std::string::npos) << "the table it needs is the line's only one\n" << way;
+    size_t leaves = 0;
+    for (auto i = way.find("ID=\"Leaf\""); i != std::string::npos; i = way.find("ID=\"Leaf\"", i + 1))
+        ++leaves;
+    EXPECT_EQ(leaves, 3u);
+
+    // In the release of a unit that failed on it: first back, then let go.
+    const auto &f = fixture();
+    const auto compiled = exec::compile::compile(f.graph, f.line, f.reading, f.info.product);
+    const auto carrier = compiled.roles.at("PlanarShuttle");
+    const auto xml = exec::compile::releases(compiled, f.graph, {carrier}, 4, 250, "", {{carrier, way}});
+    const auto let_go = xml.find("name=\"Release " + carrier.substr(carrier.rfind('/') + 1));
+    ASSERT_NE(let_go, std::string::npos) << xml;
+    EXPECT_LT(xml.find("name=\"Bring PlanarShuttle2 back\""), let_go);
+    // What no task holds is brought back beside it, with nothing to let go; also where the failed task holds nothing.
+    for (const auto &held : {std::vector<std::string>{carrier}, std::vector<std::string>{}})
+        EXPECT_NE(exec::compile::releases(compiled, f.graph, held, 4, 250, "", {{aas + "PlanarShuttleX", way}})
+                      .find("name=\"Bring PlanarShuttle2 back\""), std::string::npos);
+    EXPECT_EQ(exec::compile::releases(compiled, f.graph, {carrier}, 4, 250).find("name=\"Bring "), std::string::npos);
+
+    // Two tables: which one the shuttle is on is not told, so it stays for the recovery.
+    for (const auto &shell : line.shells())
+        if (shell.value("id", "") == aas + "PlanarTable")
+        {
+            auto second = shell;
+            second["id"] = aas + "PlanarTableB";
+            all.push_back({{"assetAdministrationShells", {second}}, {"submodels", nlohmann::json::array()}});
+            break;
+        }
+    EXPECT_TRUE(exec::compile::comebacks(exec::reading::Environment::fromEnvironments(all), reading, {shuttle}).empty());
+}
+
 TEST(Compile, AChangeoverAsksForASidesStepsAtOnceAndPutsNoModuleWhereOneStands)
 {
     // D85: a changeover as modorder plans it (tests/fixtures/changeover_envs.json: its Process and Task AAS, the vial, the modules, the

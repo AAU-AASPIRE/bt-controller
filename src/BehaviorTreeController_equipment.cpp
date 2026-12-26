@@ -122,13 +122,18 @@ bool BehaviorTreeController::ofTask() const
                           "https://smartproductionlab.aau.dk/Task";
 }
 
+std::map<std::string, std::vector<std::string>> BehaviorTreeController::ableInstances() const
+{
+    const auto &process = *compiled_process_;
+    return process.declared ? exec::compile::eligibleInstances(process.graph, process.line, process.reading, *process.declared)
+                            : exec::compile::eligibleInstances(process.graph, process.line, process.reading);
+}
+
 std::map<std::string, std::vector<std::string>> BehaviorTreeController::instancesNow(const std::set<std::string> &running)
 {
     no_instance_.clear();
     const auto &process = *compiled_process_;
-    auto eligible = process.declared
-                        ? exec::compile::eligibleInstances(process.graph, process.line, process.reading, *process.declared)
-                        : exec::compile::eligibleInstances(process.graph, process.line, process.reading);
+    auto eligible = ableInstances();
     // Only what the unit could claim now (17.5): as the store shows it, by the capability each role does first on it (D82
     // (3)). Not for a task's graph (D64 (4)): a task is about resources that are not in production (the readiness task
     // brings them up), and names its own.

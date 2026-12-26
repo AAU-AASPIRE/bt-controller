@@ -190,6 +190,8 @@ private:
     std::string no_instance_;
     /// Whether the process is a task's (a recovery, a changeover: D64 (4)), not a product's.
     bool ofTask() const;
+    /// The instances that may fill each role: those able to, as the order declares them where it does.
+    std::map<std::string, std::vector<std::string>> ableInstances() const;
     /// The instances each role may get now: those able to, less what could not be claimed as the store shows it
     /// (exec/claim.h; `running`: the tasks that leave what they hold). no_instance_ names a role left with none.
     std::map<std::string, std::vector<std::string>> instancesNow(const std::set<std::string> &running);
