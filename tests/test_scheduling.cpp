@@ -92,7 +92,7 @@ TEST(Scheduling, AssumesTheOutcomeWhoseBranchRejectsNothing)
 
 TEST(Scheduling, TheExpectedOutcomeIsAssumedWhateverItIsCalledAndWhereItsBranchLeads)
 {
-    exec::graph::Graph graph; // both steps' other outcome leads to the one Rejecting, as the planner shares it (D77 (1))
+    exec::graph::Graph graph; // both steps' other outcome leads to one Rejecting, as a graph may join them (Join Any)
     for (const std::string name : {"Filling", "Inspection", "Unloading", "Rejecting"})
         graph.processes[name] = {name, name, LAB + name, std::nullopt, std::nullopt, std::nullopt};
     graph.edges = {{"a", "Filling", "Inspection", LAB + "WithinTolerance", std::nullopt},
