@@ -615,6 +615,34 @@ TEST(Compile, ARecoveryRunsOnTheUnitItIsGivenAndAFailedShuttleIsStoppedFirst)
     const std::string shuttle = "https://smartproductionlab.aau.dk/aas/PlanarShuttle2";
     const auto takeout = exec::compile::takeouts(line, reading, {shuttle});
     EXPECT_NE(takeout.find("name=\"After stopping\""), std::string::npos) << "in Execute: Stop, then ToMaintenance\n" << takeout;
+    // What a task of a run that is gone holds: the operator let go, the shuttle with the vial on it taken out of production.
+    const std::string person = "https://smartproductionlab.aau.dk/aas/Operator1";
+    const auto freed = exec::compile::frees(line, reading, {person, shuttle}, shuttle);
+    EXPECT_NE(freed.find("Release Operator1"), std::string::npos) << freed;
+    EXPECT_EQ(freed.find("Release PlanarShuttle2"), std::string::npos) << "not with the vial on it";
+    EXPECT_NE(freed.find("Take PlanarShuttle2 out of production"), std::string::npos);
+    const auto emptied = exec::compile::frees(line, reading, {shuttle}, "");
+    EXPECT_NE(emptied.find("Release PlanarShuttle2"), std::string::npos) << "with nothing on it, it is let go";
+    EXPECT_EQ(emptied.find("out of production"), std::string::npos);
+    EXPECT_NE(exec::compile::frees(line, reading, {}, shuttle).find("Take PlanarShuttle2 out of production"), std::string::npos)
+        << "also where the device has forgotten the claim";
+    EXPECT_EQ(exec::compile::frees(line, reading, {}, ""), "");
+}
+
+TEST(Compile, AModuleIsLetGoWithoutTheGraphOfTheTaskThatHeldIt)
+{
+    // The run whose task holds it is gone (an Abort): the module's own Releasing, the shuttle the vial is on as the one it names.
+    const auto &f = fixture();
+    const auto compiled = exec::compile::compile(f.graph, f.line, f.reading, f.info.product);
+    const std::string shuttle = compiled.roles.at("PlanarShuttle"), module = "https://smartproductionlab.aau.dk/aas/StopperingModule";
+    const auto xml = exec::compile::frees(f.line, f.reading, {module, shuttle, "urn:offers:nothing"}, shuttle, 2, 250);
+    EXPECT_NE(xml.find("Release StopperingModule"), std::string::npos) << xml;
+    EXPECT_NE(xml.find(shuttle), std::string::npos) << "its condition asks whether the vial is on the shuttle";
+    EXPECT_NE(xml.find("num_attempts=\"2\""), std::string::npos);
+    size_t leaves = 0;
+    for (auto at = xml.find("ID=\"Leaf\""); at != std::string::npos; at = xml.find("ID=\"Leaf\"", at + 1))
+        ++leaves;
+    EXPECT_EQ(leaves, 1u) << "the module's alone\n" << xml;
 }
 
 TEST(Compile, ReleasesWhatAFailedTaskHoldsThroughTheReleasingsItsGraphPlanned)

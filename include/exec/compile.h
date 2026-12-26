@@ -105,6 +105,14 @@ namespace exec::compile
     /// of `held` offers ToMaintenance.
     std::string takeouts(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &held);
 
+    /// The tree "Release" for a task that failed in a run that is gone (stopped, aborted, the controller started anew), so
+    /// that its own release never ran: what `releases` and `takeouts` do, without the graph it ran. Each of `held` by its
+    /// Releasing as the resource's model has it, the unit's `carrier` (what still has it; empty: nothing) as the other
+    /// resource it names, and the carrier taken out of production, whether the task still holds it or not. Empty where
+    /// there is nothing to do.
+    std::string frees(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &held,
+                      const std::string &carrier, int attempts = 3, int pause_ms = 2000);
+
     /// Each role of `graph` -> the line's instances that may fill it: of its type (or its Only), offering every
     /// capability its leaves require. What the scheduler chooses among (step 8).
     std::map<std::string, std::vector<std::string>> eligibleInstances(const graph::Graph &graph, const reading::Environment &line,

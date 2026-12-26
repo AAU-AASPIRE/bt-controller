@@ -1288,9 +1288,10 @@ namespace exec::compile
             }
         }
 
-        /// A capability's subjects bound for a takeout: itself, the task, the unit; nullopt where it needs another
-        /// resource (a shuttle's Reset needs its table), which a takeout does not plan.
-        std::optional<std::map<int, std::string>> takeoutBound(const Capability &c)
+        /// A capability's subjects bound for what a failed task does by itself: itself, the task, the unit; another
+        /// resource it needs is `other`, and without one it is nullopt (a shuttle's Reset needs its table, which a takeout
+        /// does not plan).
+        std::optional<std::map<int, std::string>> takeoutBound(const Capability &c, const std::string &other = "")
         {
             std::map<int, std::string> bound;
             for (size_t s = 0; s < c.subjects.size(); ++s)
@@ -1304,10 +1305,43 @@ namespace exec::compile
                     bound[s] = TASK_KEY;
                 else if (subject.target.size() >= 7 && subject.target.compare(subject.target.size() - 7, 7, "Product") == 0)
                     bound[s] = UNIT_KEY;
+                else if (!other.empty())
+                    bound[s] = other;
                 else
                     return std::nullopt;
             }
             return bound;
+        }
+
+        /// One resource's Releasing, its leaf's attributes given: tried again where it fails, and never failing the tree.
+        std::string releaseOf(const std::string &resource, const std::map<std::string, std::string> &attrib, int attempts, int pause_ms)
+        {
+            const auto pause = element("Sequence", {{"name", "Pause before trying again"}}, "            ",
+                                       element("Pause", {{"msec", std::to_string(pause_ms)}}, "              ") +
+                                           element("AlwaysFailure", {}, "              "));
+            const auto attempt = element("Fallback", {{"name", "Release attempt"}}, "          ",
+                                         element("SubTree", attrib, "            ") + pause);
+            return element("ForceSuccess", {{"name", "Release " + resource.substr(resource.rfind('/') + 1)}}, "      ",
+                           element("RetryUntilSuccessful", {{"name", "Tried again"}, {"num_attempts", std::to_string(attempts)}},
+                                   "        ", attempt));
+        }
+
+        /// The tree "Release" of the Releasings (`inner`), then the `takeout`; empty where there is neither.
+        std::string releaseTree(const std::string &inner, const std::string &takeout)
+        {
+            if (inner.empty() && takeout.empty())
+                return "";
+            // What the planned Releasings leave held (the shuttle the vial is on): taken out of production by the failed task
+            // itself, the only one the device takes its commands from, and still held by it until the recovery (D64 (7)).
+            std::string body;
+            if (!inner.empty())
+                body += element("Parallel", {{"name", "Release what the failed task holds"}, {"success_count", "-1"},
+                                             {"failure_count", "1"}}, "    ", inner);
+            if (!takeout.empty())
+                body += element("Parallel", {{"name", "Take what it still holds out of production"}, {"success_count", "-1"},
+                                             {"failure_count", "1"}}, "    ", takeout);
+            return "<root BTCPP_format=\"4\" main_tree_to_execute=\"Release\">\n  <BehaviorTree ID=\"Release\">\n" +
+                   element("Sequence", {{"name", "After the failure"}}, "    ", body) + "  </BehaviorTree>\n</root>\n";
         }
     }
 
@@ -1388,28 +1422,33 @@ namespace exec::compile
             auto attrib = leaf->second;
             attrib["outcome"] = "{release_outcome_" + two(i) + "}";
             attrib["error"] = "{release_error_" + two(i) + "}";
-            const auto pause = element("Sequence", {{"name", "Pause before trying again"}}, "            ",
-                                       element("Pause", {{"msec", std::to_string(pause_ms)}}, "              ") +
-                                           element("AlwaysFailure", {}, "              "));
-            const auto attempt = element("Fallback", {{"name", "Release attempt"}}, "          ",
-                                         element("SubTree", attrib, "            ") + pause);
-            inner += element("ForceSuccess", {{"name", "Release " + resource.substr(resource.rfind('/') + 1)}}, "      ",
-                             element("RetryUntilSuccessful", {{"name", "Tried again"}, {"num_attempts", std::to_string(attempts)}},
-                                     "        ", attempt));
+            inner += releaseOf(resource, attrib, attempts, pause_ms);
         }
-        if (inner.empty() && takeout.empty())
-            return "";
-        // What the planned Releasings leave held (the shuttle the vial is on): taken out of production by the failed task
-        // itself, the only one the device takes its commands from, and still held by it until the recovery (D64 (7)).
-        std::string body;
-        if (!inner.empty())
-            body += element("Parallel", {{"name", "Release what the failed task holds"}, {"success_count", "-1"},
-                                         {"failure_count", "1"}}, "    ", inner);
-        if (!takeout.empty())
-            body += element("Parallel", {{"name", "Take what it still holds out of production"}, {"success_count", "-1"},
-                                         {"failure_count", "1"}}, "    ", takeout);
-        return "<root BTCPP_format=\"4\" main_tree_to_execute=\"Release\">\n  <BehaviorTree ID=\"Release\">\n" +
-               element("Sequence", {{"name", "After the failure"}}, "    ", body) + "  </BehaviorTree>\n</root>\n";
+        return releaseTree(inner, takeout);
+    }
+
+    std::string frees(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &held,
+                      const std::string &carrier, int attempts, int pause_ms)
+    {
+        TreeCompiler compiler(line, reading, "", {});
+        std::string inner;
+        size_t index = 0;
+        for (const auto &resource : held)
+        {
+            if (resource == carrier)
+                continue; // not released with the unit on it
+            const auto *c = planned(reading, resource, LAB + "Releasing", "Releasing");
+            const auto bound = c ? takeoutBound(*c, carrier) : std::nullopt;
+            if (!bound)
+                continue;
+            Step step{word(c->path.substr(c->path.rfind('/') + 1)), c, *bound, std::nullopt, {}, ""};
+            auto attrib = compiler.action(step, index);
+            attrib["outcome"] = "{release_outcome_" + two(index) + "}";
+            attrib["error"] = "{release_error_" + two(index) + "}";
+            ++index;
+            inner += releaseOf(resource, attrib, attempts, pause_ms);
+        }
+        return releaseTree(inner, carrier.empty() ? "" : takeouts(line, reading, {carrier}));
     }
 
     namespace
