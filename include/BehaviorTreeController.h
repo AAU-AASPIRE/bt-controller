@@ -5,6 +5,7 @@
 #include <memory>
 #include <optional>
 #include <chrono>
+#include <deque>
 #include <future>
 #include <map>
 #include <set>
@@ -81,9 +82,12 @@ public:
     /// instances, BT_INSTANCES).
     /// `task_kind` (ISA-95's operation type: production, maintenance, ...) and `batch` (the Batch AAS id) are the
     /// trace's (D48); the kind defaults to the configured BT_TASK_KIND.
+    /// `frees`: tasks that failed on `unit` before, whose release never ran (a Stop, an Abort, a controller started anew):
+    /// what they still hold is let go in their names first; with `quantity` 0 that is all it does.
     void Start(const std::string &process_id, std::optional<std::size_t> quantity = std::nullopt,
                std::optional<std::size_t> instances = std::nullopt, std::optional<std::string> task_kind = std::nullopt,
-               std::optional<std::string> batch = std::nullopt, std::optional<std::string> unit = std::nullopt);
+               std::optional<std::string> batch = std::nullopt, std::optional<std::string> unit = std::nullopt,
+               std::vector<std::string> frees = {});
     void Hold();
     void Unhold();
     void Suspend();
@@ -117,6 +121,24 @@ private:
     /// Whether nothing is open that a failed unit's release waits for; what it waits for is logged when it changes.
     bool mayRelease(const bt_run::UnitRecord &unit);
     std::map<std::string, std::string> release_waits_; // task -> what its release was last said to wait for
+    /// From the store: the resources occupied by the task; what the unit is on or in.
+    std::vector<std::string> heldBy(const std::string &task);
+    std::optional<std::string> holderOf(const std::string &unit);
+
+    // ── What failed tasks of runs that are gone still hold (Start's `frees`, BehaviorTreeController_freeing.cpp) ──
+    struct Freeing
+    {
+        std::string unit;                // what they failed on
+        std::deque<std::string> tasks;   // those to come, the first under way
+        std::optional<BT::Tree> tree;    // its release, built once it is its turn
+    };
+    std::optional<Freeing> freeing_;
+    /// Confirms the unit's calls without an answer (whoever starts this has looked at the resources) and queues the tasks.
+    void beginFreeing(const std::vector<std::string> &tasks, const std::string &unit);
+    /// Ticks the release under way; false once there is none.
+    bool tickFreeing();
+    std::optional<BT::Tree> freeingTree(const std::string &task, const std::string &unit);
+    void haltFreeing();
     std::unique_ptr<bt_nodes::NodeContext> nodes_;
     // The execution trace (D48): the sink, the run's tags, and each running unit's trace
     std::unique_ptr<trace::Tracer> tracer_;
@@ -228,6 +250,7 @@ private:
     std::string process_aas_id_;
     bt_run::BatchOptions requested_;
     std::string requested_task_kind_, requested_batch_, requested_unit_;
+    std::vector<std::string> requested_frees_;
     std::mutex process_aas_id_mutex_;
 
     std::atomic<PackML::State> current_packml_state_; // read by the REST thread

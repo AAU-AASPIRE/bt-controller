@@ -114,6 +114,8 @@ namespace exec
             bool given_up = false; // recorded as unanswered
         };
         std::optional<Waiting> unansweredCall(const std::string &invocation);
+        /// The unit's calls sent and not answered that nobody has confirmed, oldest first, whoever made them.
+        std::vector<std::string> unansweredCalls(const std::string &unit);
         /// A person has looked at the resource: the call is settled, without an answer.
         void callConfirmed(const std::string &invocation);
         /// Raise the deviation of a task that failed: open, once per task. Its IRI: <task>/deviation.

@@ -146,7 +146,8 @@ bool BehaviorTreeController::Complete()
 
 void BehaviorTreeController::Start(const std::string &process_id, std::optional<std::size_t> quantity,
                                    std::optional<std::size_t> instances, std::optional<std::string> task_kind,
-                                   std::optional<std::string> batch, std::optional<std::string> unit)
+                                   std::optional<std::string> batch, std::optional<std::string> unit,
+                                   std::vector<std::string> frees)
 {
     {
         std::lock_guard<std::mutex> lk(process_aas_id_mutex_);
@@ -157,6 +158,7 @@ void BehaviorTreeController::Start(const std::string &process_id, std::optional<
         requested_task_kind_ = task_kind.value_or(app_params_.task_kind);
         requested_batch_ = batch.value_or("");
         requested_unit_ = unit.value_or("");
+        requested_frees_ = std::move(frees);
     }
     start_command_ = true;
 }
@@ -208,7 +210,8 @@ std::pair<int, nlohmann::json> BehaviorTreeController::Confirm(const std::string
     }
     const bool waits = own != open.end() && open_calls_->releaseWaits(own->task); // before it may go on
     open_calls_->confirm(call);
-    // A release waits only in the run that made the call: after a Stop, or in a controller started anew, nothing follows.
+    // A release waits only in the run that made the call: after a Stop, or in a controller started anew, nothing follows
+    // until a run is started that frees the task (Start's Frees, a recovery's).
     std::string release = "none: no release waits for it, so what its unit still holds stays held";
     if (waits)
         release = open_calls_->open(own->task) ? "waits for the unit's other open calls" : "follows";
@@ -249,6 +252,7 @@ void BehaviorTreeController::Starting()
     current_packml_state_ = PackML::State::STARTING;
 
     std::string pid, task_kind, batch_id, given_unit;
+    std::vector<std::string> frees;
     bt_run::BatchOptions options;
     {
         std::lock_guard<std::mutex> lk(process_aas_id_mutex_);
@@ -257,14 +261,26 @@ void BehaviorTreeController::Starting()
         task_kind = requested_task_kind_.empty() ? app_params_.task_kind : requested_task_kind_;
         batch_id = requested_batch_;
         given_unit = requested_unit_;
+        frees = requested_frees_;
     }
     stop_command_ = reset_command_ = abort_command_ = false;
     // one sent while nothing ran was for the batch before, not for this one
     hold_command_ = unhold_command_ = suspend_command_ = unsuspend_command_ = complete_command_ = false;
-    if (pid.empty() || options.quantity == 0 || !setupEquipmentAndNodes(pid) ||
+    haltFreeing();
+    if (pid.empty() || (options.quantity == 0 && frees.empty()) || !setupEquipmentAndNodes(pid) ||
         !createBehaviorTree(pid, batch_id))
     {
         Aborting();
+        return;
+    }
+    if (options.quantity == 0) // nothing to run: only what the tasks hold is let go
+    {
+        batch_.reset();
+        schedule_.reset();
+        beginFreeing(frees, given_unit);
+        updateStatus(true);
+        current_packml_state_ = PackML::State::EXECUTE;
+        std::cout << "State: " << PackML::stateToString(PackML::State::EXECUTE) << std::endl;
         return;
     }
     // The schedule (step 8): which instances each unit's roles get, the order on each, how many at once.
@@ -355,32 +371,11 @@ void BehaviorTreeController::Starting()
     // Release on failure (spec 17.4, D62): what the failed task still holds, from the store, released by a tree built
     // now; what the model does not let go in production (the shuttle the vial is still on) the task takes out of
     // production (ToMaintenance, D64 (7)) and holds until an operator or the recovery releases it.
-    const auto heldBy = [this](const std::string &task)
-    {
-        std::vector<std::string> held;
-        if (state_store_)
-            for (const auto &row : state_store_->select(
-                     "SELECT ?r WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { ?r "
-                     "<https://smartproductionlab.aau.dk/semantics/OccupiedBy> <" + task + "> } } ORDER BY ?r"))
-                held.push_back(row.at("r").value);
-        return held;
-    };
-    // Where the unit is, from the store: on a shuttle, in a module.
-    const auto holderOf = [this](const std::string &unit)
-    {
-        std::optional<std::string> holder;
-        if (state_store_)
-            for (const auto &row : state_store_->select(
-                     "SELECT ?h WHERE { GRAPH <https://smartproductionlab.aau.dk/state> { <" + unit +
-                     "> <https://smartproductionlab.aau.dk/semantics/HeldBy> ?h } }"))
-                holder = row.at("h").value;
-        return holder;
-    };
     // Said at once, though the release may have to wait: for the unit's calls still on their way, whose End effects say
     // what it holds, and for a person where one got no answer, since the resource may still be at work (plan 4.19 (i)).
     release_waits_.clear();
     open_calls_->noReleases();
-    batch_->on_failed = [this, holderOf](const bt_run::UnitRecord &unit)
+    batch_->on_failed = [this](const bt_run::UnitRecord &unit)
     {
         std::optional<std::string> holder;
         try
@@ -394,7 +389,7 @@ void BehaviorTreeController::Starting()
         raiseDeviation(unit, holder);
     };
     batch_->may_release = [this](const bt_run::UnitRecord &unit) { return mayRelease(unit); };
-    batch_->make_release = [this, heldBy, holderOf](const bt_run::UnitRecord &unit, BT::Blackboard::Ptr blackboard) -> std::optional<BT::Tree>
+    batch_->make_release = [this](const bt_run::UnitRecord &unit, BT::Blackboard::Ptr blackboard) -> std::optional<BT::Tree>
     {
         if (!state_store_)
             return std::nullopt;
@@ -439,7 +434,7 @@ void BehaviorTreeController::Starting()
                           { if (auto *skill = dynamic_cast<bt_nodes::Skill *>(node)) skill->prepare(); });
         return tree;
     };
-    batch_->on_released = [this, heldBy](const bt_run::UnitRecord &unit, BT::NodeStatus)
+    batch_->on_released = [this](const bt_run::UnitRecord &unit, BT::NodeStatus)
     {
         std::string names;
         const auto left = heldBy(unit.task);
@@ -491,6 +486,7 @@ void BehaviorTreeController::Starting()
     std::cout << "Batch of " << options.quantity << " unit(s), "
               << (options.instances == 0 ? std::string("all") : "at most " + std::to_string(options.instances))
               << " at once" << (batch_->may_admit ? ", each once what it starts on is free" : "") << std::endl;
+    beginFreeing(frees, given_unit);
 
     updateStatus();
     current_packml_state_ = PackML::State::EXECUTE;
@@ -544,6 +540,20 @@ void BehaviorTreeController::raiseDeviation(const bt_run::UnitRecord &unit, cons
 
 void BehaviorTreeController::Execute()
 {
+    if (freeing_)
+    {
+        if (tickFreeing())
+        {
+            timing::sleepFor(std::chrono::milliseconds(100));
+            return;
+        }
+        if (!batch_)
+        {
+            current_packml_state_ = PackML::State::COMPLETE;
+            std::cout << "State: " << PackML::stateToString(PackML::State::COMPLETE) << std::endl;
+            return;
+        }
+    }
     if (!batch_)
     {
         current_packml_state_ = PackML::State::IDLE;
@@ -593,6 +603,7 @@ void BehaviorTreeController::Resetting()
     }
     bt_publisher_.reset();
     resolving_.reset();
+    haltFreeing();
     batch_.reset();
     bt_factory_ = std::make_unique<BT::BehaviorTreeFactory>();
     nodes_registered_ = false;
@@ -604,6 +615,7 @@ void BehaviorTreeController::Resetting()
 void BehaviorTreeController::Stopping()
 {
     current_packml_state_ = PackML::State::STOPPING;
+    haltFreeing();
     if (batch_)
         batch_->halt();
     open_calls_->noReleases();
@@ -617,6 +629,7 @@ void BehaviorTreeController::Stopping()
 void BehaviorTreeController::Aborting()
 {
     current_packml_state_ = PackML::State::ABORTING;
+    haltFreeing();
     if (batch_)
         batch_->halt();
     open_calls_->noReleases();

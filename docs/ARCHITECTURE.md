@@ -11,7 +11,7 @@ compiled (D16), and reads its tree from the Process AAS (D28).
 
 | Command (REST, `src/backends/controller_rest_api.cpp`) | Transition |
 | --- | --- |
-| `POST /operations/Start {"Process": "<aas id>", "Quantity": n, "Instances": k, "TaskKind": "production", "Batch": "<aas id>", "Unit": "<unit IRI>"}` | IDLE → STARTING → EXECUTE (TaskKind and Batch: the trace's, below; Unit: the unit the task is about where it exists already, a recovery's) |
+| `POST /operations/Start {"Process": "<aas id>", "Quantity": n, "Instances": k, "TaskKind": "production", "Batch": "<aas id>", "Unit": "<unit IRI>", "Frees": ["<task IRI>"]}` | IDLE → STARTING → EXECUTE (TaskKind and Batch: the trace's, below; Unit: the unit the task is about where it exists already, a recovery's; Frees: tasks that failed on it before and may still hold resources, let go first, below; with Quantity 0 that is all) |
 | `Stop`, `Abort` (also SIGINT, SIGTERM) | any → STOPPED, ABORTED (every running tree halted) |
 | `Reset`, `Clear` | STOPPED/COMPLETE/ABORTED → IDLE; ABORTED → STOPPED (the controller comes up STOPPED) |
 | `Hold`/`Unhold`, `Suspend`/`Unsuspend` | EXECUTE ⇄ HELD, SUSPENDED: ticking stops, nothing is halted; calls in flight finish, the trees go on where they stopped |
@@ -207,8 +207,16 @@ A unit that needs the blocked module waits there for as long as its claim does (
     curl -X POST http://<controller>:8090/operations/Confirm -H 'Content-Type: application/json' -d '{"Call": "urn:uuid:..."}'
 
 The answer's `release` says whether the release follows. It does not after a Stop or an Abort, or where the controller
-was started anew: what the unit holds then stays held, as after any Stop. An unanswered call of a release itself does not
-keep the unit; it stays listed until somebody confirms it, by the controller while it runs and by the journal at each Start.
+was started anew: what the unit holds then stays held, as after any Stop, until a run is started that frees it. An
+unanswered call of a release itself does not keep the unit; it stays listed until somebody confirms it, by the controller
+while it runs and by the journal at each Start.
+
+**What a task of a run that is gone still holds** (`src/BehaviorTreeController_freeing.cpp`). A device takes commands only
+from its occupant, so it refuses a recovery's while the failed task holds it. Started with `Frees`, the tasks the recovery
+follows on, a run begins by doing for each what its own release would have done: the unit's calls without an answer are
+confirmed (whoever starts it has looked at the resources), each resource the store shows occupied by the task is released, and
+what the unit is on is stopped where it runs and taken into Maintenance, all in that task's name (`exec::compile::frees`).
+What cannot be let go is logged, and the run then fails at the step that needs it.
 
 ## The trace (`trace/trace`, plan D48, 4.15; aas-model's spec 17.10)
 

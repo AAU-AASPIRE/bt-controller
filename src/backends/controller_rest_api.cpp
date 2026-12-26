@@ -47,7 +47,8 @@ void ControllerRestApi::start()
             // Process (the process AAS id), Quantity (units to make, 1) and Instances (at most at once, the
             // configured BT_INSTANCES), as query parameters or a JSON body; TaskKind (ISA-95's operation type,
             // the configured BT_TASK_KIND) and Batch (the Batch AAS id) for the trace (D48); Unit (its IRI) where
-            // the task is about a unit that exists (a recovery, D66 (5)).
+            // the task is about a unit that exists (a recovery, D66 (5)); Frees (task IRIs) where tasks that failed on it
+            // before still hold resources: let go first, and with Quantity 0 nothing else is done.
             const auto body = nlohmann::json::parse(req.body, nullptr, false);
             const auto text = [&](const char *name) -> std::optional<std::string>
             {
@@ -57,6 +58,21 @@ void ControllerRestApi::start()
                     return body[name].is_string() ? body[name].get<std::string>() : body[name].dump();
                 return std::nullopt;
             };
+            std::vector<std::string> frees;
+            if (body.is_object() && body.contains("Frees"))
+            {
+                const auto given = body["Frees"].is_array() ? body["Frees"] : nlohmann::json::array({body["Frees"]});
+                for (const auto &task : given)
+                {
+                    if (!task.is_string() || task.get<std::string>().empty())
+                    {
+                        res.status = 400;
+                        res.set_content(R"({"error":"Frees must be the IRIs of tasks"})", "application/json");
+                        return;
+                    }
+                    frees.push_back(task.get<std::string>());
+                }
+            }
             const auto count = [&](const char *name) -> std::optional<std::size_t>
             {
                 const auto value = text(name);
@@ -65,7 +81,7 @@ void ControllerRestApi::start()
                 try
                 {
                     const long n = std::stol(*value);
-                    if (n > 0)
+                    if (n > 0 || (n == 0 && !frees.empty() && std::string(name) == "Quantity"))
                         return static_cast<std::size_t>(n);
                 }
                 catch (const std::exception &)
@@ -95,7 +111,7 @@ void ControllerRestApi::start()
             }
 
             std::cout << "REST API: Start received, Process=" << process_id << std::endl;
-            controller_->Start(process_id, quantity, instances, text("TaskKind"), text("Batch"), text("Unit"));
+            controller_->Start(process_id, quantity, instances, text("TaskKind"), text("Batch"), text("Unit"), std::move(frees));
             res.set_content(R"({"status":"started"})", "application/json");
         });
 

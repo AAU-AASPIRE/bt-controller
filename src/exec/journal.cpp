@@ -94,6 +94,17 @@ namespace exec
         return Waiting{rows.front().at("unit").value, rows.front().at("writer").value, rows.front().count("at") > 0};
     }
 
+    std::vector<std::string> StoreJournal::unansweredCalls(const std::string &unit)
+    {
+        const std::string j = NS;
+        std::vector<std::string> calls;
+        for (const auto &row : store_.select("SELECT ?call WHERE { GRAPH <" + graph_ + "> { ?call <" + j + "unit> " + iri(unit) + " ; <" + j +
+                                             "sentAt> ?sent .\n  FILTER NOT EXISTS { ?call <" + j + "answeredAt>|<" + j +
+                                             "settledAt> ?end } } } ORDER BY ?sent"))
+            calls.push_back(row.at("call").value);
+        return calls;
+    }
+
     void StoreJournal::callConfirmed(const std::string &invocation)
     {
         const std::string j = NS, at = now().sparql();

@@ -52,6 +52,7 @@ TEST(Oxigraph, ACallWithoutAnAnswerStaysInQuestionUntilAPersonConfirmsIt)
     EXPECT_EQ(open->unit, unit);
     EXPECT_EQ(open->writer, "bt:test");
     EXPECT_FALSE(open->given_up) << "its answer may still come";
+    EXPECT_EQ(journal.unansweredCalls(unit), std::vector<std::string>{c1});
 
     journal.callUnanswered(c1, "Timeout was reached");
     open = journal.unansweredCall(c1);
@@ -65,8 +66,12 @@ TEST(Oxigraph, ACallWithoutAnAnswerStaysInQuestionUntilAPersonConfirmsIt)
     journal.unitEnded(unit, "FAILURE");
     EXPECT_EQ(calls(journal.openCalls(process)), (std::vector<std::string>{c1 + " sent"})) << "nor does the unit's end tell";
 
+    EXPECT_EQ(journal.unansweredCalls(unit), std::vector<std::string>{c1}) << "not the answered one";
+    EXPECT_TRUE(journal.unansweredCalls(uuid()).empty());
+
     journal.callConfirmed(c1);
     EXPECT_TRUE(journal.openCalls(process).empty());
+    EXPECT_TRUE(journal.unansweredCalls(unit).empty());
     EXPECT_FALSE(journal.unansweredCall(c1));
     EXPECT_FALSE(journal.unansweredCall(c2)) << "answered";
 }
