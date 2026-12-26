@@ -1,7 +1,8 @@
 #!/bin/sh
 # The controller's image end to end: Oxigraph as the state store, a fake AAS repository with a process AAS and a
 # module that queues (tests/e2e/fake_aas.py), and a driver that starts a batch of 4 units with 2 instances and checks
-# what the controller, the store and the module say (drive.py). Run from the repository's root.
+# what the controller, the store and the module say (drive.py); then a recovery on a line of the lab's models
+# (fake_line.py, recover.py). Run from the repository's root.
 set -eu
 name=bt-e2e-$$
 here=$(cd "$(dirname "$0")" && pwd)
@@ -9,7 +10,7 @@ docker network create "$name" >/dev/null
 cleanup() {
     status=$?
     if [ "$status" -ne 0 ]; then echo "--- controller log"; docker logs "$name-controller" 2>&1 | tail -40; fi
-    docker rm -f "$name-controller" "$name-store" "$name-aas" >/dev/null 2>&1 || true
+    docker rm -f "$name-controller" "$name-store" "$name-aas" "$name-line" >/dev/null 2>&1 || true
     docker network rm "$name" >/dev/null 2>&1 || true
     exit "$status"
 }
@@ -40,3 +41,10 @@ docker kill "$name-controller" >/dev/null
 docker rm "$name-controller" >/dev/null
 controller
 drive in-question
+docker rm -f "$name-controller" "$name-aas" >/dev/null
+echo "--- a recovery: what the failed task of an aborted order still holds is let go first"
+docker run -d --name "$name-line" --network "$name" --network-alias "$name-aas" -v "$here/..:/tests:ro" python:3.12-alpine \
+    python /tests/e2e/fake_line.py "http://$name-store:7878" /tests/fixtures/recovery_envs.json >/dev/null
+controller
+docker run --rm --network "$name" -v "$here:/e2e:ro" python:3.12-alpine \
+    python /e2e/recover.py "http://$name-controller:8090" "http://$name-aas:8081" "http://$name-store:7878"
