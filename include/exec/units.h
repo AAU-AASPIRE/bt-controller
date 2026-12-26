@@ -1,5 +1,6 @@
 #pragma once
 
+#include "exec/compile.h"
 #include "exec/graph.h"
 #include "trace/trace.h"
 
@@ -22,15 +23,21 @@ namespace exec::units
         std::string error;
         std::map<std::string, std::string> assigned; // role -> instance
         std::vector<trace::TaskTrace::NodeRun> runs;
+        std::map<std::string, std::string> nodes; // an open step's node name -> how each node of its leaf stands (bt/tree_view.h)
+        std::vector<std::string> skipped;         // the names of the steps on branches it does not take
     };
 
     /// {"process", "steps": [{"name", "capability", "role", "refines"}], "edges": [{"first", "second", "outcome", "relation"}]}:
     /// the process as its units run it, steps by name (a process's idShort). `refines`: the product's own step it is (true
-    /// or left out).
-    nlohmann::json process(const graph::Graph &graph);
+    /// or left out). With the tree `compiled` from it, the steps in its order, each with its `number` there, the template
+    /// (`leaf`) it is and what it `has` of what a leaf may have (pre, invariant, ends_after, ...), and the tree's `branches`:
+    /// [[names]], side by side in one Parallel, each its steps one after the other.
+    nlohmann::json process(const graph::Graph &graph, const compile::Compiled *compiled = nullptr);
 
-    /// {"unit", "task", "ordinal", "state", "assigned", "done": [names], "outcomes": {name: outcome}, "open": [{"step", "resource",
-    /// "since", "waits"}]}. `waits`, where an open step does: {"for": "turn", "resource", "task", "since"}, the task whose turn
+    /// {"unit", "task", "ordinal", "state", "assigned", "began", "done": [names], "times": [[from, to]], "outcomes": {name: outcome},
+    /// "failed": [names], "skipped": [names], "open": [{"step", "resource", "since", "nodes", "waits"}]}. `times`: when each of `done` ran, in seconds after
+    /// `began`, the unit's first step's start. `failed` (left out without any): those that failed or were halted. `skipped` (the same): those on branches it does not take. `nodes`: a letter for each
+    /// node of the step's leaf. `waits`, where an open step does: {"for": "turn", "resource", "task", "since"}, the task whose turn
     /// it is there ("": nobody's yet), or {"for": "condition", "check", "query", "subjects", "since"}. Times are seconds since the epoch.
     nlohmann::json unit(const Unit &unit);
 

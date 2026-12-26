@@ -30,6 +30,24 @@ TEST(Units, AProcessIsItsStepsByNameAndTheEdgesBetweenThem)
                           {"first": "Filling", "second": "Rejecting", "relation": "StartToStart"}]})"));
 }
 
+TEST(Units, WithItsTreeTheStepsAreInTheTreesOrderAndTheBranchesAreTold)
+{
+    exec::graph::Graph graph;
+    for (const std::string name : {"Filling", "Moving", "Opening"})
+        graph.processes["P/" + name] = {"P/" + name, name, "urn:c#" + name, std::nullopt, std::nullopt, std::nullopt};
+    exec::compile::Compiled compiled;
+    compiled.order = {"P/Opening", "P/Moving", "P/Filling"};
+    compiled.branches = {{"P/Opening"}, {"P/Moving", "P/Filling"}};
+    compiled.leaves = {{"P/Opening", {{"ID", "OccupyLeaf"}}}, {"P/Moving", {{"ID", "Leaf"}}}, {"P/Filling", {{"ID", "Leaf"}}}};
+    compiled.given = {{"P/Filling", {"ID", "bindings", "post", "pre"}}};
+    const auto told = exec::units::process(graph, &compiled);
+    EXPECT_EQ(told["branches"], nlohmann::json::parse(R"([["Opening"], ["Moving", "Filling"]])"));
+    EXPECT_EQ(told["steps"], nlohmann::json::parse(R"([
+        {"name": "Opening", "capability": "urn:c#Opening", "number": 0, "leaf": "OccupyLeaf", "has": []},
+        {"name": "Moving", "capability": "urn:c#Moving", "number": 1, "leaf": "Leaf", "has": []},
+        {"name": "Filling", "capability": "urn:c#Filling", "number": 2, "leaf": "Leaf", "has": ["pre", "post"]}])"));
+}
+
 TEST(Units, AUnitIsWhatItHasDoneAndWhatIsOpenWithWhatEachWaitsFor)
 {
     trace::TaskTrace::Waiting turn;
@@ -47,13 +65,16 @@ TEST(Units, AUnitIsWhatItHasDoneAndWhatIsOpenWithWhatEachWaitsFor)
                                   Ran{{"02 Rejecting", "", "", ""}, BEGAN, BEGAN, "skipped", "", std::nullopt},
                                   Ran{{"03 Occupying_Filler", "", "urn:Filler", ""}, BEGAN + 1s, std::nullopt, "", "", turn},
                                   Ran{{"04 Move", "", "urn:Shuttle", ""}, BEGAN + 1s, std::nullopt, "", "", shown},
-                                  Ran{{"05 Turning", "", "urn:Shuttle", ""}, BEGAN + 2s, std::nullopt, "", "", std::nullopt}}};
+                                  Ran{{"05 Turning", "", "urn:Shuttle", ""}, BEGAN + 2s, std::nullopt, "", "", std::nullopt},
+                                  Ran{{"06 Weighing", "", "urn:Scale", ""}, BEGAN + 1s, BEGAN + 2s, "failed", "", std::nullopt}},
+                                 {{"05 Turning", "RSI"}}, {"Unloading"}};
     EXPECT_EQ(exec::units::unit(unit),
               nlohmann::json::parse(R"({"unit": "urn:unit:1", "task": "urn:task:1", "ordinal": 3, "state": "running",
-                "assigned": {"Filler": "urn:Filler"}, "done": ["Loading"], "outcomes": {"Loading": "Loaded"},
+                "assigned": {"Filler": "urn:Filler"}, "began": 1000.0, "done": ["Loading"], "times": [[0.0, 1.0]], "outcomes": {"Loading": "Loaded"},
+                "failed": ["Weighing"], "skipped": ["Unloading"],
                 "open": [{"step": "Occupying_Filler", "resource": "urn:Filler", "since": 1001.0,
                           "waits": {"for": "turn", "resource": "urn:Filler", "task": "urn:task:2", "since": 1001.5}},
                          {"step": "Move", "resource": "urn:Shuttle", "since": 1001.0,
                           "waits": {"for": "condition", "check": "Await", "query": "ASK {}", "subjects": ["urn:Shuttle"], "since": 1002.0}},
-                         {"step": "Turning", "resource": "urn:Shuttle", "since": 1002.0}]})"));
+                         {"step": "Turning", "resource": "urn:Shuttle", "since": 1002.0, "nodes": "RSI"}]})"));
 }

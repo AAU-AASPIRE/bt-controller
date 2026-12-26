@@ -4,6 +4,7 @@
 #include "BehaviorTreeController.h"
 
 #include "bt/nodes.h"
+#include "bt/tree_view.h"
 #include "exec/units.h"
 #include "state/state_store.h"
 #include "timing.h"
@@ -19,12 +20,20 @@ namespace
 
 nlohmann::json BehaviorTreeController::unitNow(const bt_run::UnitRecord &record, const std::string &state) const
 {
-    exec::units::Unit unit{record.unit, record.task, record.ordinal, state, record.error, {}, {}};
+    exec::units::Unit unit{record.unit, record.task, record.ordinal, state, record.error, {}, {}, {}, {}};
     if (schedule_)
         if (const auto it = schedule_->assignments.find(record.task); it != schedule_->assignments.end())
             unit.assigned = it->second;
     if (const auto trace = task_traces_.find(record.task); trace != task_traces_.end())
         unit.runs = trace->second->runs();
+    if (const auto *tree = batch_ ? batch_->tree(record.task) : nullptr)
+    {
+        unit.nodes = bt_run::openLeaves(*tree);
+        if (compiled_process_)
+            for (const auto branch : bt_run::skippedBranches(*tree))
+                for (const auto &path : compiled_process_->tree.branches.at(branch))
+                    unit.skipped.push_back(compiled_process_->graph.processes.at(path).name);
+    }
     auto out = exec::units::unit(unit);
     if (const auto waits = release_waits_.find(record.task); waits != release_waits_.end() && !waits->second.empty())
         out["release_waits"] = waits->second;
@@ -61,10 +70,12 @@ void BehaviorTreeController::updateUnits(bool now)
         const auto run = tracer_ ? tracer_->run() : trace::RunInfo{};
         out["run"] = run.run;
         out["order"] = run.batch;
+        out["kind"] = run.task_kind;
         if (compiled_process_)
         {
             const auto &graph = compiled_process_->graph;
-            out.update(exec::units::process(graph));
+            out.update(exec::units::process(graph, &compiled_process_->tree));
+            out["leaves"] = leaf_shapes_;
             for (const auto &[resource, task] : exec::scheduling::held(graph, runningUnits(true)))
                 held[resource] = task;
             for (std::size_t i = 0; i < std::min(NEXT, pending.size()); ++i)

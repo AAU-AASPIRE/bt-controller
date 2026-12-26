@@ -16,6 +16,7 @@
 #include <behaviortree_cpp/basic_types.h>
 #include "bt/batch.h"
 #include "exec/agenda.h"
+#include "exec/compile.h"
 #include "exec/graph.h"
 #include "exec/reading.h"
 #include "exec/scheduling.h"
@@ -68,6 +69,8 @@ public:
         std::string product;
         /// The instances the order says may fill each role (its Eligibility, plan D76); none where it does not say.
         std::optional<std::map<std::string, std::vector<std::string>>> declared;
+        /// The tree as compiled first: a unit's own may have other instances, its steps and branches are the same.
+        exec::compile::Compiled tree;
     };
     BehaviorTreeController(int argc, char *argv[]);
     ~BehaviorTreeController();
@@ -241,6 +244,7 @@ private:
     nlohmann::json units_ = nlohmann::json::object(); // for /units (BehaviorTreeController_units.cpp); status_mutex_'s too
     std::chrono::steady_clock::time_point units_taken_;
     std::map<std::string, nlohmann::json> ended_units_; // task -> the unit as its tree ended
+    nlohmann::json leaf_shapes_ = nlohmann::json::object(); // what is inside a step of the process's tree, by its template
     nlohmann::json solves_ = nlohmann::json::array();   // the last schedules, the newest last
     nlohmann::json unitNow(const bt_run::UnitRecord &record, const std::string &state) const;
     /// The picture /units tells, taken anew: `now`, or where the last one is old enough.

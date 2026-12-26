@@ -8,6 +8,7 @@
 #include <behaviortree_cpp/xml_parsing.h>
 
 #include "bt/nodes.h"
+#include "bt/tree_view.h"
 #include "exec/capability.h"
 #include "exec/claim.h"
 #include "exec/compile.h"
@@ -103,7 +104,7 @@ namespace
         const auto compiled = exec::compile::compile(graph, line, reading, info.product, {},
                                                      declared.value_or(std::map<std::string, std::vector<std::string>>{}));
         kept = std::make_shared<BehaviorTreeController::CompiledProcess>(
-            BehaviorTreeController::CompiledProcess{graph, line, std::move(reading), info.product, std::move(declared)});
+            BehaviorTreeController::CompiledProcess{graph, line, std::move(reading), info.product, std::move(declared), compiled});
         std::cerr << pid << ": compiled " << compiled.leaves.size() << " leaves of its graph on " << info.line << ":";
         for (const auto &[role, instance] : compiled.roles)
             std::cerr << " " << role << "=" << instance;
@@ -324,7 +325,7 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid, const st
         bb->set("unit", std::string("urn:uuid:00000000-0000-0000-0000-000000000000"));
         bb->set("task", bt_run::taskIri(pid, "00000000-0000-0000-0000-000000000000"));
         bb->set("ProcessAASId", pid);
-        makeInstance(bb);
+        leaf_shapes_ = bt_run::leafShapes(makeInstance(bb));
         return true;
     }
     catch (const std::exception &e)
