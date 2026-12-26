@@ -23,7 +23,7 @@ COPY ./third_party ./third_party
 RUN mkdir btcpp_build && cd btcpp_build && \
     cmake ../third_party/BehaviorTree.CPP \
           -DCMAKE_INSTALL_PREFIX=${CMAKE_INSTALL_PREFIX} \
-          -DCMAKE_BUILD_TYPE=Debug \
+          -DCMAKE_BUILD_TYPE=Release \
           -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
           -DBTCPP_SHARED_LIBS=ON \
           -DBTCPP_BUILD_TOOLS=ON \

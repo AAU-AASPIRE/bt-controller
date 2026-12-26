@@ -3,6 +3,10 @@ project(bt_controller C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# Optimized unless asked otherwise: without a build type CMake passes no -O at all.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Debug, Release, RelWithDebInfo or MinSizeRel" FORCE)
+endif()
 
 find_package(PkgConfig REQUIRED)
 find_package(Threads REQUIRED)
