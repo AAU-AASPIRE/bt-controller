@@ -76,6 +76,8 @@ void BehaviorTreeController::updateUnits(bool now)
             const auto &graph = compiled_process_->graph;
             out.update(exec::units::process(graph, &compiled_process_->tree));
             out["leaves"] = leaf_shapes_;
+            if (auto product = exec::units::product(compiled_process_->line, compiled_process_->product); !product.is_null())
+                out["product"] = std::move(product);
             for (const auto &[resource, task] : exec::scheduling::held(graph, runningUnits(true)))
                 held[resource] = task;
             for (std::size_t i = 0; i < std::min(NEXT, pending.size()); ++i)

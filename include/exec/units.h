@@ -28,6 +28,10 @@ namespace exec::units
     };
 
     /// {"process", "steps": [{"name", "capability", "role", "refines"}], "edges": [{"first", "second", "outcome", "relation"}]}:
+    /// What the units are, by the product's AAS on the line: {"id", "name": its display name, "type": its asset type}. Null where
+    /// the process makes no product (a changeover's or a repair's own AAS is of no type below `Product/`).
+    nlohmann::json product(const reading::Environment &line, const std::string &id);
+
     /// the process as its units run it, steps by name (a process's idShort). `refines`: the product's own step it is (true
     /// or left out). With the tree `compiled` from it, the steps in its order, each with its `number` there, the template
     /// (`leaf`) it is and what it `has` of what a leaf may have (pre, invariant, ends_after, ...), and the tree's `branches`:

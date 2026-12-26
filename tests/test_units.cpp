@@ -30,6 +30,21 @@ TEST(Units, AProcessIsItsStepsByNameAndTheEdgesBetweenThem)
                           {"first": "Filling", "second": "Rejecting", "relation": "StartToStart"}]})"));
 }
 
+TEST(Units, TheProductIsToldByItsAasAndOnlyWhereItIsOne)
+{
+    const exec::reading::Environment line(
+        {nlohmann::json::parse(R"({"id": "urn:Vial2mL", "idShort": "Vial2mL", "displayName": [{"language": "de", "text": "Fläschchen"}, {"language": "en", "text": "Vial 2 mL"}],
+                                   "assetInformation": {"assetType": "https://smartproductionlab.aau.dk/Product/VialProduct"}})"),
+         nlohmann::json::parse(R"({"id": "urn:Plain", "idShort": "Plain", "assetInformation": {"assetType": "https://smartproductionlab.aau.dk/Product/Gear"}})"),
+         nlohmann::json::parse(R"({"id": "urn:Changeover01", "idShort": "Changeover01", "assetInformation": {"assetKind": "Instance"}})")},
+        {});
+    EXPECT_EQ(exec::units::product(line, "urn:Vial2mL"),
+              nlohmann::json::parse(R"({"id": "urn:Vial2mL", "name": "Vial 2 mL", "type": "https://smartproductionlab.aau.dk/Product/VialProduct"})"));
+    EXPECT_EQ(exec::units::product(line, "urn:Plain")["name"], "Plain");
+    EXPECT_TRUE(exec::units::product(line, "urn:Changeover01").is_null());
+    EXPECT_TRUE(exec::units::product(line, "").is_null());
+}
+
 TEST(Units, WithItsTreeTheStepsAreInTheTreesOrderAndTheBranchesAreTold)
 {
     exec::graph::Graph graph;

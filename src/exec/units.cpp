@@ -7,6 +7,9 @@ namespace exec::units
 {
     namespace
     {
+        // The asset types of products (aas-model's types.ttl), as modorder lists them.
+        constexpr const char *PRODUCT_TYPE = "https://smartproductionlab.aau.dk/Product/";
+
         // What a leaf may have beside its call; the other ports are its wiring.
         const std::vector<std::string> PARTS = {"pre", "pre_awaited", "start", "approach", "invariant", "ends_after", "planned", "post"};
 
@@ -19,6 +22,19 @@ namespace exec::units
     double seconds(trace::Clock::time_point when)
     {
         return std::chrono::duration<double>(when.time_since_epoch()).count();
+    }
+
+    nlohmann::json product(const reading::Environment &line, const std::string &id)
+    {
+        const auto *shell = line.shell(id);
+        const auto type = shell ? shell->value("assetInformation", nlohmann::json::object()).value("assetType", "") : "";
+        if (type.rfind(PRODUCT_TYPE, 0) != 0)
+            return nullptr;
+        auto name = shell->value("idShort", "");
+        for (const auto &text : shell->value("displayName", nlohmann::json::array()))
+            if (text.value("language", "") == "en")
+                name = text.value("text", name);
+        return {{"id", id}, {"name", name}, {"type", type}};
     }
 
     nlohmann::json process(const graph::Graph &graph, const compile::Compiled *compiled)
