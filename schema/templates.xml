@@ -2,9 +2,10 @@
   <BehaviorTree ID="Leaf">
     <Step node="{node}" resource="{resource}" role="{role}">
       <Sequence>
+        <AwaitQuery name="Pre awaited" query="{pre_awaited}" bindings="{bindings}" until="{started_with}" timeout_ms="900000"
+                    phase="cond-wait" check="Pre"/>
         <Predicate name="Pre" query="{pre}" bindings="{bindings}" check="Pre"/>
         <Update name="Start" update="{start}" bindings="{bindings}"/>
-        <AwaitQuery name="Start shown" queries="{start_awaits}" bindings="{bindings}" check="Await"/>
         <ReactiveSequence name="While the call runs">
           <Predicate name="Invariant" query="{invariant}" bindings="{bindings}" check="Invariant"/>
           <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}">
@@ -21,9 +22,10 @@
     <Step node="{node}" resource="{resource}" role="{role}">
       <WaitTurn name="Turn" resource="{occupies}">
       <Sequence>
+        <AwaitQuery name="Pre awaited" query="{pre_awaited}" bindings="{bindings}" until="{started_with}" timeout_ms="900000"
+                    phase="cond-wait" check="Pre"/>
         <Predicate name="Pre" query="{pre}" bindings="{bindings}" check="Pre"/>
         <Update name="Start" update="{start}" bindings="{bindings}"/>
-        <AwaitQuery name="Start shown" queries="{start_awaits}" bindings="{bindings}" check="Await"/>
         <ForceSuccess name="What waits for the turn">
           <Sequence name="The turn has come">
             <ScriptCondition name="Something waits" code="approach != ''"/>
@@ -74,7 +76,8 @@
       <input_port name="bindings" default="">the leaf's variables: name=IRI or name={key}, ';'-separated</input_port>
       <input_port name="pre" default="">Pre, an ASK</input_port>
       <input_port name="start" default="">the Start effects, an update</input_port>
-      <input_port name="start_awaits" default="">the Start effects on observed variables, ASKs (a JSON array)</input_port>
+      <input_port name="pre_awaited" default="">Pre once more where it is waited for while `started_with` run, an ASK</input_port>
+      <input_port name="started_with" default="">the done flags of the leaves it started with whose Start effects its Pre may need, ';'-separated</input_port>
       <input_port name="invariant" default="">the Invariant, an ASK, checked while the call runs</input_port>
       <input_port name="post" default="">Post, an ASK</input_port>
       <input_port name="capability">the capability (ModelReference keys, a JSON array)</input_port>
@@ -94,7 +97,8 @@
       <input_port name="bindings" default="">the leaf's variables: name=IRI or name={key}, ';'-separated</input_port>
       <input_port name="pre" default="">Pre, an ASK</input_port>
       <input_port name="start" default="">the Start effects, an update</input_port>
-      <input_port name="start_awaits" default="">the Start effects on observed variables, ASKs (a JSON array)</input_port>
+      <input_port name="pre_awaited" default="">Pre once more where it is waited for while `started_with` run, an ASK</input_port>
+      <input_port name="started_with" default="">the done flags of the leaves it started with whose Start effects its Pre may need, ';'-separated</input_port>
       <input_port name="invariant" default="">the Invariant, an ASK, checked while the call runs</input_port>
       <input_port name="post" default="">Post, an ASK</input_port>
       <input_port name="capability">the capability (ModelReference keys, a JSON array)</input_port>

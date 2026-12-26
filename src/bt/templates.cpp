@@ -7,8 +7,10 @@ namespace bt_nodes
 {
     namespace
     {
-        // A leaf: Pre, the Start effects and what of them is observed, then the call while the Invariant holds (the
-        // call writes the End effects of its outcome itself, step 7 (c)), the plan's outcome, Post. A port the leaf
+        // A leaf: Pre, the Start effects, then the call while the Invariant holds (the call writes the End effects of its
+        // outcome itself, step 7 (c)), the plan's outcome, Post. A Start effect on an observed variable (a carrier leaves its
+        // place, D86) shows only once the call runs: a leaf that started with this one and needs it waits for its Pre as long
+        // as this one runs (execution model 17.2). A port the leaf
         // does not need is given empty: an empty condition holds, empty effects write nothing. Given, not left out:
         // BehaviorTree.CPP 4.11.2 does not apply an empty model default under `_autoremap` (xml_parsing.cpp, the
         // `!default_value.empty()` test), so the template would read the task's key of the port's name; a key it
@@ -20,7 +22,8 @@ namespace bt_nodes
       <input_port name="bindings" default="">the leaf's variables: name=IRI or name={key}, ';'-separated</input_port>
       <input_port name="pre" default="">Pre, an ASK</input_port>
       <input_port name="start" default="">the Start effects, an update</input_port>
-      <input_port name="start_awaits" default="">the Start effects on observed variables, ASKs (a JSON array)</input_port>
+      <input_port name="pre_awaited" default="">Pre once more where it is waited for while `started_with` run, an ASK</input_port>
+      <input_port name="started_with" default="">the done flags of the leaves it started with whose Start effects its Pre may need, ';'-separated</input_port>
       <input_port name="invariant" default="">the Invariant, an ASK, checked while the call runs</input_port>
       <input_port name="post" default="">Post, an ASK</input_port>
       <input_port name="capability">the capability (ModelReference keys, a JSON array)</input_port>
@@ -34,9 +37,10 @@ namespace bt_nodes
       <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>)";
 
         const char *CONDITIONS_BEFORE = R"(
+        <AwaitQuery name="Pre awaited" query="{pre_awaited}" bindings="{bindings}" until="{started_with}" timeout_ms="900000"
+                    phase="cond-wait" check="Pre"/>
         <Predicate name="Pre" query="{pre}" bindings="{bindings}" check="Pre"/>
-        <Update name="Start" update="{start}" bindings="{bindings}"/>
-        <AwaitQuery name="Start shown" queries="{start_awaits}" bindings="{bindings}" check="Await"/>)";
+        <Update name="Start" update="{start}" bindings="{bindings}"/>)";
 
         const char *INVARIANT = R"(
           <Predicate name="Invariant" query="{invariant}" bindings="{bindings}" check="Invariant"/>)";

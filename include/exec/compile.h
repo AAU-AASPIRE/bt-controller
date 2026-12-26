@@ -70,6 +70,7 @@ namespace exec::compile
         std::map<std::string, std::string> admit;                 // the admission's Update, its attributes
         std::map<std::string, std::map<std::string, std::string>> leaves; // path -> the SubTree's attributes
         std::vector<std::string> unwritten;                       // effects not written before the call (paths)
+        std::map<std::string, std::string> let_go;                // a Releasing's path -> its Pre once its unit has failed (17.4)
     };
 
     /// The supply nest a unit of `product` starts in (its HeldBy at admission): the one whose Material is a part of

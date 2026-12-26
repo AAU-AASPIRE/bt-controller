@@ -53,7 +53,7 @@ namespace
         return found;
     }
 
-    const std::set<std::string> JSON_PORTS = {"capability", "subjects", "outcomes", "parameters", "start_awaits"};
+    const std::set<std::string> JSON_PORTS = {"capability", "subjects", "outcomes", "parameters"};
 }
 
 TEST(Compile, WritesFloatsAsPythonDoes)
@@ -230,6 +230,100 @@ TEST(Compile, ALeafMayStartWithTheClaimBeforeItAndEndsNoEarlier)
     EXPECT_NE(occupy.find("approach=\"SELECT "), std::string::npos) << occupy;
     const auto other = tag("<SubTree", "node=\"" + compiled.leaves.at(path("Occupying_CappingModule")).at("node") + "\"");
     EXPECT_NE(other.find("approach=\"\""), std::string::npos) << other << ": nothing waits for its turn, nothing is asked";
+}
+
+namespace
+{
+    /// The reading with a module let go once the shuttle has left it (D86): the moves clear the shuttle's Location as they
+    /// start, and the Releasing of the stoppering module needs the shuttle (its subject 1) not to be at its Process.
+    exec::reading::Reading leaving(const exec::reading::Reading &before)
+    {
+        using exec::reading::Operand;
+        using exec::reading::Term;
+        auto reading = before;
+        for (auto &c : reading.capabilities)
+            if (c.path.find("MoveToPosition") != std::string::npos)
+            {
+                Term left;
+                left.kind = Term::Kind::Effect;
+                left.path = "Start/Term_00";
+                left.property = LAB + "Location";
+                left.subject = 0;
+                left.op = "clear";
+                c.start.push_back(left);
+            }
+            else if (c.meaning == LAB + "Releasing" && c.aas.find("StopperingModule") != std::string::npos)
+            {
+                exec::reading::Subject place;
+                place.name = "Place";
+                place.kind = exec::reading::Subject::Kind::Fixed;
+                place.target = c.aas + "/submodels/Variables#Measurements.Coordinates.Process";
+                c.subjects.push_back(place);
+                Term there, gone;
+                there.kind = Term::Kind::Condition;
+                there.path = "Pre/Term_02/Term_00";
+                there.property = LAB + "Location";
+                there.subject = 1;
+                there.op = "eq";
+                there.operand.kind = Operand::Kind::Subject;
+                there.operand.index = static_cast<int>(c.subjects.size()) - 1;
+                gone.kind = Term::Kind::Not;
+                gone.path = "Pre/Term_02";
+                gone.terms.push_back(there);
+                c.pre.push_back(gone);
+            }
+        return reading;
+    }
+}
+
+TEST(Compile, WhatNeedsAPlaceLeftStartsWithTheMoveAndWaitsForItsPre)
+{
+    const auto &f = fixture();
+    const auto reading = leaving(f.reading);
+    // the release of the stoppering module with the move out of it, whichever comes before it in the graph
+    auto graph = f.graph;
+    const auto release = path("Releasing_StopperingModule");
+    std::string move;
+    for (const auto &e : graph.edges)
+        if (e.second == path("Occupying_CappingModule") && e.first.find("MoveToPosition") != std::string::npos)
+            move = e.first;
+    ASSERT_FALSE(move.empty());
+    std::erase_if(graph.edges, [&](const auto &e) { return e.second == release; });
+    graph.edges.push_back({"ProcessStructures/Main/Precedes/ss", move, release, std::nullopt, std::nullopt, exec::graph::Relation::StartToStart});
+    const auto compiled = exec::compile::compile(graph, f.line, reading, f.info.product);
+    const auto two = [&](const std::string &of)
+    {
+        char buffer[16];
+        std::snprintf(buffer, sizeof buffer, "%02zu", static_cast<size_t>(
+                          std::find(compiled.order.begin(), compiled.order.end(), of) - compiled.order.begin()));
+        return std::string(buffer);
+    };
+    const auto &xml = compiled.xml;
+    const auto tag = [&](const std::string &start, const std::string &holding)
+    {
+        for (auto at = xml.find(start); at != std::string::npos; at = xml.find(start, at + 1))
+            if (const auto text = xml.substr(at, xml.find("/>", at) - at); text.find(holding) != std::string::npos)
+                return text;
+        return std::string();
+    };
+    // the move writes nothing as it starts and nothing is awaited before its call: the shuttle leaves by it
+    EXPECT_EQ(compiled.leaves.at(move).at("start"), "");
+    const auto goes = tag("<SubTree", "node=\"" + compiled.leaves.at(move).at("node") + "\"");
+    EXPECT_NE(goes.find("pre_awaited=\"\""), std::string::npos) << goes;
+    const auto lets = tag("<SubTree", "node=\"" + compiled.leaves.at(release).at("node") + "\"");
+    EXPECT_NE(lets.find("started_with=\"done_" + two(move) + "\""), std::string::npos) << lets;
+    EXPECT_NE(lets.find("pre_awaited=\"ASK { "), std::string::npos) << lets;
+    EXPECT_NE(compiled.leaves.at(release).at("pre").find("FILTER NOT EXISTS"), std::string::npos);
+    EXPECT_NE(xml.find("after=\"begun_" + two(move) + "\""), std::string::npos) << "it starts once the move has";
+
+    // A failed unit's shuttle stands there and will not leave by itself: the module is let go all the same (17.4).
+    const std::string shuttle = compiled.roles.at("PlanarShuttle"), module = compiled.leaves.at(release).at("resource");
+    for (const auto &failed : {exec::compile::releases(compiled, graph, {module}), exec::compile::frees(f.line, reading, {module}, shuttle)})
+    {
+        EXPECT_NE(failed.find("Release StopperingModule"), std::string::npos) << failed;
+        EXPECT_NE(failed.find("HeldBy"), std::string::npos) << failed;
+        EXPECT_EQ(failed.find("AbsoluteX"), std::string::npos) << failed << ": not where the shuttle is";
+    }
 }
 
 TEST(Compile, APlaceIsOccupiedByWhatItsResourceIs)

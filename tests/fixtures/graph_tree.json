@@ -23,7 +23,8 @@
    "results": "a20_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/CappingModule\"},{\"key\":\"unit\"},{\"key\":\"task\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"}]"
   },
   "ProcessStructures/Main/Processes/Filling": {
@@ -44,7 +45,8 @@
    "results": "a07_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/FillingModule\"},{\"key\":\"unit\"},{\"key\":\"task\"},{\"id\":\"https://smartproductionlab.aau.dk/semantics/FillVolume\",\"element\":[{\"type\":\"Submodel\",\"value\":\"https://smartproductionlab.aau.dk/aas/Vial2mL/submodels/CapabilityDescription\"},{\"type\":\"SubmodelElementCollection\",\"value\":\"RequiredCapabilities\"},{\"type\":\"SubmodelElementCollection\",\"value\":\"Filling\"},{\"type\":\"SubmodelElementCollection\",\"value\":\"PropertySet\"},{\"type\":\"SubmodelElementCollection\",\"value\":\"FillVolume\"},{\"type\":\"Property\",\"value\":\"Value\"}]},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"id\":\"https://smartproductionlab.aau.dk/semantics/FillWeight\",\"element\":[{\"type\":\"Submodel\",\"value\":\"https://smartproductionlab.aau.dk/aas/Vial2mL/submodels/CapabilityDescription\"},{\"type\":\"SubmodelElementCollection\",\"value\":\"RequiredCapabilities\"},{\"type\":\"SubmodelElementCollection\",\"value\":\"Filling\"},{\"type\":\"SubmodelElementCollection\",\"value\":\"PropertySet\"},{\"type\":\"SubmodelElementCollection\",\"value\":\"FillWeight\"},{\"type\":\"Range\",\"value\":\"Value\"}]}]"
   },
   "ProcessStructures/Main/Processes/Inspection": {
@@ -65,7 +67,8 @@
    "results": "a25_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/InspectionModule\"},{\"key\":\"unit\"},{\"key\":\"task\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"}]"
   },
   "ProcessStructures/Main/Processes/Loading": {
@@ -86,7 +89,8 @@
    "results": "a03_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/LoadingModule\"},{\"key\":\"unit\"},{\"key\":\"task\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"}]"
   },
   "ProcessStructures/Main/Processes/MoveToPosition": {
@@ -107,7 +111,8 @@
    "results": "a01_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/LoadingModule/submodels/Variables#Measurements.Coordinates.Process\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/MoveToPosition_2": {
@@ -128,7 +133,8 @@
    "results": "a04_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/FillingModule/submodels/Variables#Measurements.Coordinates.Fill\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/MoveToPosition_3": {
@@ -149,7 +155,8 @@
    "results": "a08_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/StopperingModule/submodels/Variables#Measurements.Coordinates.Process\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/MoveToPosition_4": {
@@ -170,7 +177,8 @@
    "results": "a18_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/CappingModule/submodels/Variables#Measurements.Coordinates.Process\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/MoveToPosition_5": {
@@ -191,7 +199,8 @@
    "results": "a21_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/InspectionModule/submodels/Variables#Measurements.Coordinates.Process\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/MoveToPosition_6": {
@@ -212,7 +221,8 @@
    "results": "a26_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/UnloadingModule/submodels/Variables#Measurements.Coordinates.Process\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/MoveToPosition_7": {
@@ -233,7 +243,8 @@
    "results": "a09_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/UnloadingModule/submodels/Variables#Measurements.Coordinates.Process\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/MoveToPosition_8": {
@@ -254,7 +265,8 @@
    "results": "a27_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/UnloadingModule/submodels/Variables#Measurements.Coordinates.Process\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/Occupying_CappingModule": {
@@ -277,7 +289,8 @@
    "retry_ms": "200",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/CappingModule\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]",
    "wait_ms": "900000"
   },
@@ -301,7 +314,8 @@
    "retry_ms": "200",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/FillingModule\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]",
    "wait_ms": "900000"
   },
@@ -325,7 +339,8 @@
    "retry_ms": "200",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/InspectionModule\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]",
    "wait_ms": "900000"
   },
@@ -349,7 +364,8 @@
    "retry_ms": "200",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/LoadingModule\"},{\"key\":\"unit\"},{\"key\":\"task\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/InputNest\"}]",
    "wait_ms": "900000"
   },
@@ -373,7 +389,8 @@
    "retry_ms": "200",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"task\"}]",
    "wait_ms": "900000"
   },
@@ -397,7 +414,8 @@
    "retry_ms": "200",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/StopperingModule\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]",
    "wait_ms": "900000"
   },
@@ -421,7 +439,8 @@
    "retry_ms": "200",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/UnloadingModule\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]",
    "wait_ms": "900000"
   },
@@ -445,7 +464,8 @@
    "retry_ms": "200",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/UnloadingModule\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]",
    "wait_ms": "900000"
   },
@@ -469,7 +489,8 @@
    "retry_ms": "200",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/UnloadingModule\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]",
    "wait_ms": "900000"
   },
@@ -491,7 +512,8 @@
    "results": "a14_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/UnloadingModule\"},{\"key\":\"unit\"},{\"key\":\"task\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/RejectNest\"}]"
   },
   "ProcessStructures/Main/Processes/Rejecting_2": {
@@ -512,7 +534,8 @@
    "results": "a32_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/UnloadingModule\"},{\"key\":\"unit\"},{\"key\":\"task\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/RejectNest\"}]"
   },
   "ProcessStructures/Main/Processes/Releasing_CappingModule": {
@@ -533,7 +556,8 @@
    "results": "a23_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/CappingModule\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/Releasing_FillingModule": {
@@ -554,7 +578,8 @@
    "results": "a11_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/FillingModule\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/Releasing_FillingModule_2": {
@@ -575,7 +600,8 @@
    "results": "a12_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/FillingModule\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/Releasing_InspectionModule": {
@@ -596,7 +622,8 @@
    "results": "a28_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/InspectionModule\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/Releasing_InspectionModule_2": {
@@ -617,7 +644,8 @@
    "results": "a30_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/InspectionModule\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/Releasing_LoadingModule": {
@@ -638,7 +666,8 @@
    "results": "a06_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/LoadingModule\"},{\"key\":\"unit\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/Releasing_PlanarShuttle1": {
@@ -659,7 +688,8 @@
    "results": "a33_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/Releasing_PlanarShuttle1_2": {
@@ -680,7 +710,8 @@
    "results": "a15_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/Releasing_PlanarShuttle1_3": {
@@ -701,7 +732,8 @@
    "results": "a34_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/Releasing_StopperingModule": {
@@ -722,7 +754,8 @@
    "results": "a24_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/StopperingModule\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"},{\"key\":\"unit\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/Releasing_UnloadingModule": {
@@ -743,7 +776,8 @@
    "results": "a37_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/UnloadingModule\"},{\"key\":\"unit\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/Releasing_UnloadingModule_2": {
@@ -764,7 +798,8 @@
    "results": "a16_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/UnloadingModule\"},{\"key\":\"unit\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/Releasing_UnloadingModule_3": {
@@ -785,7 +820,8 @@
    "results": "a35_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/UnloadingModule\"},{\"key\":\"unit\"},{\"key\":\"task\"}]"
   },
   "ProcessStructures/Main/Processes/Stoppering": {
@@ -806,7 +842,8 @@
    "results": "a17_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/StopperingModule\"},{\"key\":\"unit\"},{\"key\":\"task\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/PlanarShuttle1\"}]"
   },
   "ProcessStructures/Main/Processes/Unloading": {
@@ -827,7 +864,8 @@
    "results": "a36_",
    "role": "",
    "start": "",
-   "start_awaits": "",
+   "pre_awaited": "",
+   "started_with": "",
    "subjects": "[{\"id\":\"https://smartproductionlab.aau.dk/aas/UnloadingModule\"},{\"key\":\"unit\"},{\"key\":\"task\"},{\"id\":\"https://smartproductionlab.aau.dk/aas/GoodNest\"}]"
   }
  },

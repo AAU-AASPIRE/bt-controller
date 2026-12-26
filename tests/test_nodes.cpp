@@ -412,7 +412,8 @@ namespace
             pre="ASK { $unit &lt;urn:p#empty&gt; true }" start="INSERT DATA { $module &lt;urn:p#filling&gt; $unit }"
             invariant="ASK { $module &lt;urn:p#powered&gt; true }" post="ASK { $unit &lt;urn:p#filled&gt; true }"
             )" + SKILL + " " + FILL_ENDINGS + R"( parameters='[{"name":"Volume","value":3.0}]' results="fill_"
-            start_awaits="" call="" resource="" role="" planned=")" + planned + "\" " + more +
+            call="" resource="" role="" planned=")" + planned + "\" " + more +
+               (more.find("pre_awaited=") == std::string::npos ? " pre_awaited=\"\" started_with=\"\"" : "") +
                (more.find("ends_after=") == std::string::npos ? " ends_after=\"\"" : "") +
                (more.find("ahead_of=") == std::string::npos ? " ahead_of=\"\"" : "") +
                (tag == "OccupyLeaf" && more.find("approach=") == std::string::npos ? " approach=\"\"" : "") + "/>";
@@ -449,12 +450,45 @@ TEST_F(Fixture, ALeafChecksPreWritesStartCallsWhileTheInvariantHoldsAndChecksPos
 TEST_F(Fixture, ALeafLeavesOutWhatItDoesNotNeed)
 {
     auto t = factory.createTreeFromText(leafTree(R"(<SubTree ID="Leaf" _autoremap="true" )" + SKILL + R"( node="Fill_1"
-        resource="" role="" bindings="" pre="" start="" start_awaits="" invariant="" post="" call="" parameters=""
+        resource="" role="" bindings="" pre="" start="" pre_awaited="" started_with="" invariant="" post="" call="" parameters=""
         results="" outcomes="" ends_after="" ahead_of="" planned="InTolerance"/>)"));
     ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
     EXPECT_EQ(asked(store, "ask ").size(), 0u) << "no condition to check";
     EXPECT_EQ(asked(store, "update ").size(), 0u) << "no effect to write";
     EXPECT_EQ(calls.size(), 1u);
+}
+
+TEST_F(Fixture, ALeafWaitsForItsPreWhileWhatItStartedWithRuns)
+{
+    // execution model 17.2: what the move changes as it starts (the shuttle leaves the module) shows only once it runs
+    const auto awaiting = [&](int misses)
+    {
+        auto polls = std::make_shared<int>(0);
+        store.answer = [polls, misses](const std::string &q)
+        { return q.find("urn:p#empty") == std::string::npos || ++*polls > misses; };
+        auto t = factory.createTreeFromText(leafTree(fillLeaf("InTolerance", "Leaf",
+            R"(pre_awaited="ASK { $unit &lt;urn:p#empty&gt; true }" started_with="done_03;done_04")")));
+        t.rootBlackboard()->set("done_04", std::string("skipped"));
+        return t;
+    };
+    calls.clear();
+    auto left = awaiting(3);
+    ASSERT_EQ(run(left), BT::NodeStatus::SUCCESS) << "the store shows it while the move runs";
+    EXPECT_EQ(calls.size(), 1u);
+    calls.clear();
+    auto stays = awaiting(1000000);
+    for (int i = 0; i < 20; ++i)
+        ASSERT_EQ(stays.tickOnce(), BT::NodeStatus::RUNNING) << "not a failure: the move still runs";
+    stays.rootBlackboard()->set("done_03", std::string("ran"));
+    EXPECT_EQ(run(stays), BT::NodeStatus::FAILURE) << "the move has ended and nothing else brings it about";
+    EXPECT_TRUE(calls.empty());
+    calls.clear();
+    auto arrived = awaiting(1); // the last poll comes after the flag was read: what the end brought about counts
+    arrived.rootBlackboard()->set("done_03", std::string("ran"));
+    EXPECT_EQ(run(arrived), BT::NodeStatus::FAILURE);
+    auto shown = awaiting(0);
+    shown.rootBlackboard()->set("done_03", std::string("ran"));
+    EXPECT_EQ(run(shown), BT::NodeStatus::SUCCESS);
 }
 
 TEST_F(Fixture, ALeafPortThatIsNotGivenIsAnErrorNotAnEmptyCondition)

@@ -125,7 +125,7 @@ own `$invocation`. A halted call's late answer is traced under its ended node.
 **The leaf templates** (`bt/templates.cpp`, registered with the nodes): every leaf of a compiled tree is a SubTree,
 `<SubTree ID="Leaf" _autoremap="true" .../>` or `OccupyLeaf`, so the conditions, effects and call are put together the
 same way everywhere. `Leaf`: a `Step` (`node`, `resource`, `role`) over Pre (`pre`), the Start effects (`start`,
-`start_awaits`), the call while the Invariant holds (`invariant`; `capability`, `subjects`, `call`, `parameters`,
+those written; one on an observed variable shows once the call runs, and nothing awaits it), the call while the Invariant holds (`invariant`; `capability`, `subjects`, `call`, `parameters`,
 `results`, `outcomes`), the outcome the plan assumed (`planned`), Post (`post`); `bindings` binds them all.
 `OccupyLeaf` is the same in the task's turn at `occupies` (`WaitTurn` over the whole leaf, the batch's `@turns`: a
 task waiting checks, writes and asks nothing), with the call made only once the store shows `occupies` free of other tasks (`wait_ms`),

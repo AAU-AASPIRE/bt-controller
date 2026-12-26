@@ -346,6 +346,30 @@ namespace bt_nodes
         }
     }
 
+    namespace
+    {
+        /// A flag of the task's blackboard, none where it is not set yet.
+        std::optional<std::string> flagOf(const BT::TreeNode &node, const std::string &key)
+        {
+            auto entry = node.config().blackboard->getAnyLocked(key);
+            if (!entry || entry->empty())
+                return std::nullopt;
+            return entry->cast<std::string>();
+        }
+
+        /// The parts of a ';'-separated list.
+        std::vector<std::string> partsOf(const std::string &list)
+        {
+            std::vector<std::string> found;
+            std::string part;
+            std::istringstream in(list);
+            while (std::getline(in, part, ';'))
+                if (!part.empty())
+                    found.push_back(part);
+            return found;
+        }
+    }
+
     // ── AwaitQuery ───────────────────────────────────────────────────
 
     AwaitQuery::AwaitQuery(const std::string &name, const BT::NodeConfig &config, NodeContext &context)
@@ -358,6 +382,7 @@ namespace bt_nodes
                 BT::InputPort<std::string>("bindings"),
                 BT::InputPort<unsigned>("timeout_ms", 30000, "how long to wait, for all of them"),
                 BT::InputPort<unsigned>("poll_ms", 50, "how often to ask"),
+                BT::InputPort<std::string>("until", "", "done flags, ';'-separated: once all are set, what does not hold fails"),
                 BT::InputPort<std::string>("phase", "await", "the phase in the trace: await, or cond-wait"),
                 BT::InputPort<std::string>("check", "", "the check's kind in the trace (Await)")};
     }
@@ -439,7 +464,11 @@ namespace bt_nodes
     BT::NodeStatus AwaitQuery::poll()
     {
         const auto now = timing::Steady::now();
-        if (now >= next_poll_)
+        const auto flags = partsOf(getInput<std::string>("until").value_or(""));
+        // read before the store is asked: what the last of them brought about is in it then
+        const bool over = !flags.empty() && std::all_of(flags.begin(), flags.end(), [this](const auto &key)
+                                                        { return flagOf(*this, key).has_value(); });
+        if (over || now >= next_poll_)
         {
             next_poll_ = now + poll_;
             ++record_.polls;
@@ -470,7 +499,7 @@ namespace bt_nodes
             if (record_.polls == 1)
                 waiting();
         }
-        if (now >= deadline_)
+        if (now >= deadline_ || (over && record_.error.empty()))
         {
             BT_LOG_WARN(name() << ": the store did not show it in time");
             traced(false);
@@ -875,30 +904,6 @@ namespace bt_nodes
     {
         passed_ = waited_ = false;
         BT::DecoratorNode::halt();
-    }
-
-    namespace
-    {
-        /// A flag of the task's blackboard, none where it is not set yet.
-        std::optional<std::string> flagOf(const BT::TreeNode &node, const std::string &key)
-        {
-            auto entry = node.config().blackboard->getAnyLocked(key);
-            if (!entry || entry->empty())
-                return std::nullopt;
-            return entry->cast<std::string>();
-        }
-
-        /// The parts of a ';'-separated list.
-        std::vector<std::string> partsOf(const std::string &list)
-        {
-            std::vector<std::string> found;
-            std::string part;
-            std::istringstream in(list);
-            while (std::getline(in, part, ';'))
-                if (!part.empty())
-                    found.push_back(part);
-            return found;
-        }
     }
 
     // ── After ────────────────────────────────────────────────────────

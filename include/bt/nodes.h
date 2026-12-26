@@ -134,7 +134,8 @@ namespace bt_nodes
     /// <AwaitQuery query="ASK ..." bindings="..." timeout_ms="30000" poll_ms="50" phase="await" check="Await"/>:
     /// RUNNING until the ASK holds (SUCCESS) or the timeout passes (FAILURE): an effect on an observed or derived
     /// variable the store must show (D36), or a condition waited for (an Occupying's wait for its resource: phase
-    /// cond-wait, check Pre). Traced as one phase and one check episode with its polls; a timeout with its evidence.
+    /// cond-wait, check Pre). `until="<done flags>"`: once all of them are set nothing more can bring it about, and what does
+    /// not hold then fails. Traced as one phase and one check episode with its polls; a timeout with its evidence.
     class AwaitQuery : public BT::StatefulActionNode
     {
     public:

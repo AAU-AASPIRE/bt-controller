@@ -288,6 +288,52 @@ namespace exec::compile
                     out.push_back(&t);
         }
 
+        /// Whether a subject of the capability is its own resource (or an element of it), the task or the unit: no other resource.
+        bool ownSubject(const Capability &c, int index)
+        {
+            if (index < 0 || index >= static_cast<int>(c.subjects.size()))
+                return false;
+            const auto &s = c.subjects[index];
+            if (s.kind == Subject::Kind::Fixed)
+                return s.target == c.aas || s.target.compare(0, c.aas.size() + 1, c.aas + "/") == 0;
+            return s.kind == Subject::Kind::Runtime &&
+                   (s.target == TASK || (s.target.size() >= 7 && s.target.compare(s.target.size() - 7, 7, "Product") == 0));
+        }
+
+        /// Whether everything a condition is about is `ownSubject`.
+        bool ownCondition(const Capability &c, const Term &t)
+        {
+            return (t.kind != Term::Kind::Condition || ownSubject(c, t.subject)) &&
+                   std::all_of(t.terms.begin(), t.terms.end(), [&](const auto &x) { return ownCondition(c, x); });
+        }
+
+        /// A Releasing as what a failed unit's task holds is let go by (17.4, draft 29): of its Pre what is about the resource
+        /// itself, the unit and the task. What another resource has to have done first (the shuttle has left the module, D86)
+        /// it will not do by itself any more: it stands there with the failed unit.
+        Capability letGo(const Capability &c)
+        {
+            std::vector<const Term *> pre;
+            flatConditions(c.pre, pre);
+            Capability own = c;
+            own.pre.clear();
+            for (const auto *t : pre)
+                if (ownCondition(c, *t))
+                    own.pre.push_back(*t);
+            return own;
+        }
+
+        /// Whether the capability's own conditions or effects name another resource (the shuttle the unit is on).
+        bool namesAnother(const Capability &c)
+        {
+            const std::function<bool(const Term &)> names = [&](const Term &t)
+            {
+                return ((t.kind == Term::Kind::Condition || t.kind == Term::Kind::Effect) &&
+                        (!ownSubject(c, t.subject) || (t.operand.kind == Operand::Kind::Subject && !ownSubject(c, t.operand.index)))) ||
+                       std::any_of(t.terms.begin(), t.terms.end(), names);
+            };
+            return std::any_of(c.pre.begin(), c.pre.end(), names) || std::any_of(c.end.begin(), c.end.end(), names);
+        }
+
         class TreeCompiler
         {
         public:
@@ -747,6 +793,23 @@ namespace exec::compile
                 return std::nullopt;
             }
 
+            /// The Start effects the store is to show (`shown`: on an observed or derived variable), or those written. What is
+            /// shown follows from the call, so nothing is awaited before it (5.6, draft 29).
+            std::vector<Term> atStart(const Step &step, bool shown)
+            {
+                std::vector<const Term *> flat;
+                flatConditions(step.capability->start, flat);
+                Scope scope(*this, step);
+                std::vector<Term> found;
+                for (const auto *t : flat)
+                {
+                    const auto kind = t->kind == Term::Kind::Effect ? scope.kind(t->subject, t->property) : "";
+                    if ((kind == "observed" || kind == "derived") == shown)
+                        found.push_back(*t);
+                }
+                return found;
+            }
+
             std::map<std::string, std::string> action(const Step &step, size_t index)
             {
                 const auto &capability = *step.capability;
@@ -771,14 +834,11 @@ namespace exec::compile
                     return query.value_or("");
                 };
                 const auto pre = check(capability.pre);
-                std::string start, start_awaits;
-                if (!capability.start.empty())
+                std::string start;
+                if (const auto written = atStart(step, false); !written.empty())
                 {
                     Scope scope(*this, step);
-                    auto [update, awaits] = effects(capability.start, scope);
-                    start = update.value_or("");
-                    if (!awaits.empty())
-                        start_awaits = pyJson(awaits);
+                    start = effects(written, scope).first.value_or("");
                     merge(scope);
                 }
                 const auto invariant = check(capability.invariant), post = check(capability.post);
@@ -830,7 +890,7 @@ namespace exec::compile
                 std::map<std::string, std::string> attrib = {
                     {"ID", "Leaf"}, {"_autoremap", "true"}, {"name", label}, {"node", label}, {"resource", capability.aas},
                     {"role", step.role}, {"bindings", join(binding_parts, ";")}, {"pre", pre}, {"start", start},
-                    {"start_awaits", start_awaits}, {"invariant", invariant}, {"post", post},
+                    {"pre_awaited", ""}, {"started_with", ""}, {"invariant", invariant}, {"post", post},
                     {"capability", reference(capability.aas, capability.path).dump()}, {"subjects", skill_subjects.dump()},
                     {"call", capability.has_call ? callHash(at(capability.aas, capability.path + "/CapabilityRelations/SkillInvocation")) : ""},
                     {"parameters", parameters.empty() ? "" : pyJson(parameters)}, {"results", results},
@@ -1420,6 +1480,7 @@ namespace exec::compile
             if (std::find(held.begin(), held.end(), resource) == held.end() || !done.insert(resource).second)
                 continue;
             auto attrib = leaf->second;
+            attrib["pre"] = compiled.let_go.at(path);
             attrib["outcome"] = "{release_outcome_" + two(i) + "}";
             attrib["error"] = "{release_error_" + two(i) + "}";
             inner += releaseOf(resource, attrib, attempts, pause_ms);
@@ -1438,10 +1499,14 @@ namespace exec::compile
             if (resource == carrier)
                 continue; // not released with the unit on it
             const auto *c = planned(reading, resource, LAB + "Releasing", "Releasing");
-            const auto bound = c ? takeoutBound(*c, carrier) : std::nullopt;
+            if (!c)
+                continue;
+            const auto own = letGo(*c);
+            // nothing has the unit, and nothing asks for what has it: the resource stands for the subject no condition reads
+            const auto bound = takeoutBound(own, carrier.empty() && !namesAnother(own) ? resource : carrier);
             if (!bound)
                 continue;
-            Step step{word(c->path.substr(c->path.rfind('/') + 1)), c, *bound, std::nullopt, {}, ""};
+            Step step{word(c->path.substr(c->path.rfind('/') + 1)), &own, *bound, std::nullopt, {}, ""};
             auto attrib = compiler.action(step, index);
             attrib["outcome"] = "{release_outcome_" + two(index) + "}";
             attrib["error"] = "{release_error_" + two(index) + "}";
@@ -1729,6 +1794,7 @@ namespace exec::compile
 
         std::map<std::string, const Capability *> capability_of;
         std::map<std::string, std::string> approach; // a claim -> whether what waits for its turn may begin
+        std::set<std::string> showing;               // the leaves that change something observed as they start
         for (size_t i = 0; i < compiled.order.size(); ++i)
         {
             const auto &process = graph.processes.at(compiled.order[i]);
@@ -1763,6 +1829,15 @@ namespace exec::compile
                     step.bound[s] = subject.target == TASK ? TASK_KEY : UNIT_KEY;
             }
             compiled.leaves[process.path] = compiler.action(step, i);
+            if (!compiler.atStart(step, true).empty())
+                showing.insert(process.path);
+            if (process.capability == LAB + "Releasing")
+            {
+                const auto own = letGo(*step.capability);
+                auto alone = step;
+                alone.capability = &own;
+                compiled.let_go[process.path] = compiler.action(alone, i).at("pre");
+            }
             if (compiled.leaves[process.path].at("ID") == "OccupyLeaf")
                 approach[process.path] = compiler.approach(step, claim::changes(graph, reading, process.binding->role));
         }
@@ -1837,6 +1912,16 @@ namespace exec::compile
                     }
                 attrib["ends_after"] = join(ends, ";");
                 attrib["ahead_of"] = join(held, ";");
+                // What it started with may bring its Pre about only now (a shuttle leaves the module): waited for while that runs.
+                std::vector<std::string> with;
+                for (const auto &e : graph.edges)
+                    if (e.second == path && e.relation == graph::Relation::StartToStart && showing.count(e.first))
+                        with.push_back(key("done_", e.first));
+                if (!with.empty())
+                {
+                    attrib["started_with"] = join(with, ";");
+                    attrib["pre_awaited"] = attrib.at("pre");
+                }
                 if (attrib.at("ID") == "OccupyLeaf")
                 {
                     attrib["begun"] = "{" + key("begun_", path) + "}";

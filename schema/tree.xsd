@@ -209,6 +209,7 @@
         <xs:attribute name="queries" type="stringOrBlackboardType" default=""/>
         <xs:attribute name="query" type="stringOrBlackboardType" default=""/>
         <xs:attribute name="timeout_ms" type="integerOrBlackboardType" default="30000"/>
+        <xs:attribute name="until" type="stringOrBlackboardType" default=""/>
     </xs:complexType>
     <xs:complexType name="BindType">
         <xs:attributeGroup ref="commonAttributeGroup"/>
