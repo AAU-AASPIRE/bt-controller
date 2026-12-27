@@ -432,8 +432,9 @@ void BehaviorTreeController::Starting()
         // let go, and what else a unit could be given and nothing but its state keeps from it (a carrier that ran into the
         // one that stopped). Also what gets no unit any more (strikes_): where it stands it is in the way. Not in a task,
         // which says itself what it brings back.
-        std::vector<std::string> back;
+        std::map<std::string, std::string> back;
         if (!ofTask())
+        try
         {
             const auto able = ableInstances();
             std::set<std::string> pool(held.begin(), held.end());
@@ -442,11 +443,15 @@ void BehaviorTreeController::Starting()
             exec::claim::State state;
             for (const auto &row : shownNow(exec::claim::asked(process.graph, process.reading, able)))
                 state[row.at("s").value][row.at("p").value].push_back(row.at("v").value);
-            std::copy_if(pool.begin(), pool.end(), std::back_inserter(back), [&](const auto &resource)
-                         { return resource != holder && exec::claim::butForItsState(process.reading, resource, state); });
+            std::erase_if(pool, [&](const auto &resource)
+                          { return resource == holder || !exec::claim::butForItsState(process.reading, resource, state); });
+            back = exec::compile::comebacks(process.line, process.reading, {pool.begin(), pool.end()});
         }
-        const auto xml = exec::compile::releases(compiled, process.graph, held, 6, 5000, takeout,
-                                                 exec::compile::comebacks(process.line, process.reading, back));
+        catch (const std::exception &e) // that it lets go what it holds counts more
+        {
+            std::cerr << "unit " << unit.ordinal << ": nothing is brought back: " << e.what() << std::endl;
+        }
+        const auto xml = exec::compile::releases(compiled, process.graph, held, 6, 5000, takeout, back);
         if (xml.empty())
             return std::nullopt;
         auto tree = bt_factory_->createTreeFromText(xml, std::move(blackboard));

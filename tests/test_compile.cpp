@@ -758,6 +758,10 @@ TEST(Compile, WhatAFaultStoppedIsBroughtBackBeforeItIsLetGo)
     EXPECT_NE(asked.find("PackMLAborted"), std::string::npos) << "only what a fault stopped\n" << asked;
     EXPECT_EQ(asked.find("PackMLStopped"), std::string::npos) << "not what a person did";
     EXPECT_NE(asked.find("OccupiedBy"), std::string::npos) << "nor what another task has";
+    std::size_t in_production = 0;
+    for (auto at = way.find("ProductionMode"); at != std::string::npos; at = way.find("ProductionMode", at + 1))
+        ++in_production;
+    EXPECT_EQ(in_production, 3u) << "each command asks again: a person may have put it in Maintenance meanwhile\n" << way;
     EXPECT_NE(way.find(aas + "PlanarTable", reset), std::string::npos) << "the table it needs is the line's only one\n" << way;
     size_t leaves = 0;
     for (auto i = way.find("ID=\"Leaf\""); i != std::string::npos; i = way.find("ID=\"Leaf\"", i + 1))

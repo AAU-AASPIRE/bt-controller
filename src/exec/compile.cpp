@@ -300,6 +300,18 @@ namespace exec::compile
                    (s.target == TASK || (s.target.size() >= 7 && s.target.compare(s.target.size() - 7, 7, "Product") == 0));
         }
 
+        /// A term about its own resource alone (claim::ownTerms) as one of `c`, another capability of that resource.
+        Term aboutItself(Term term, const Capability &c)
+        {
+            if (term.subject >= 0)
+                for (size_t i = 0; i < c.subjects.size(); ++i)
+                    if (c.subjects[i].kind == Subject::Kind::Fixed && c.subjects[i].target == c.aas)
+                        term.subject = static_cast<int>(i);
+            for (auto &t : term.terms)
+                t = aboutItself(t, c);
+            return term;
+        }
+
         /// Whether everything a condition is about is `ownSubject`.
         bool ownCondition(const Capability &c, const Term &t)
         {
@@ -1561,6 +1573,7 @@ namespace exec::compile
         for (const auto &resource : resources)
         {
             std::string steps, states;
+            const auto *claim = planned(reading, resource, LAB + "Occupying", "Occupying");
             for (const auto *meaning : {"Clearing", "Resetting", "Starting"})
             {
                 const auto *c = planned(reading, resource, LAB + meaning, meaning);
@@ -1583,7 +1596,12 @@ namespace exec::compile
                     for (const auto &state : taken)
                         states += (states.empty() ? "<" : ", <") + state + ">";
                 }
-                Step step{word(c->path.substr(c->path.rfind('/') + 1)), c, *bound, std::nullopt, {}, ""};
+                // Each asks what claiming it asks of it too, but its state: a person may take it out of production meanwhile.
+                auto asked = *c;
+                if (claim)
+                    for (const auto *term : claim::ownTerms(*claim, {PACKML_STATE}))
+                        asked.pre.push_back(aboutItself(*term, *c));
+                Step step{word(c->path.substr(c->path.rfind('/') + 1)), &asked, *bound, std::nullopt, {}, ""};
                 auto attrib = compiler.action(step, index);
                 attrib["outcome"] = "{comeback_outcome_" + two(index) + "}";
                 attrib["error"] = "{comeback_error_" + two(index) + "}";

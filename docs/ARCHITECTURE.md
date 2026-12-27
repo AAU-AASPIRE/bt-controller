@@ -222,7 +222,8 @@ state its Clearing takes (Aborted; what a person stopped stays stopped). Beside 
 may fill a role and that nothing but its state keeps from being claimed (`exec/claim`, `butForItsState`: in Production, nothing
 on it) and no other task holds: a carrier that ran into the one that stopped. Only a resource that offers all three: whoever
 models one says so that a program may clear its fault, and where a person must look first the operator's ClearFault is
-offered instead. What does not come back stays as it is, and the scheduler leaves it out (its claim's Pre). What has the unit on
+offered instead. Each command asks what claiming the resource would, but for its state, since a person may put it in Maintenance meanwhile. What
+does not come back stays as it is, and the scheduler leaves it out (its claim's Pre). What has the unit on
 it stays with the recovery that a person approves.
 
 **What fails again and again** (plan D87; `exec/strikes`). A resource that two units in a row failed on, with none in between that it
