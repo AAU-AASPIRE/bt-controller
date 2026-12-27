@@ -14,6 +14,7 @@
 namespace
 {
     const std::string LAB = "https://smartproductionlab.aau.dk/semantics/";
+    const std::string AAS = "https://smartproductionlab.aau.dk/aas/";
 
     nlohmann::json load(const std::string &name)
     {
@@ -596,15 +597,92 @@ TEST(Compile, RefusesARoleNoInstanceFills)
     EXPECT_THROW(exec::compile::compile(graph, fixture().line, fixture().reading, fixture().info.product), exec::compile::Refused);
 }
 
-TEST(Compile, AdmitsAUnitIntoTheSupplyNestOfItsMaterial)
+TEST(Compile, AdmitsAUnitWhereTheLoadingModuleTakesItFrom)
 {
     const auto &f = fixture();
-    EXPECT_EQ(exec::compile::supplyNest(f.line, f.reading, f.info.product), "https://smartproductionlab.aau.dk/aas/InputNest");
-    auto reading = f.reading;                                 // the nest emptied: no unit can start
-    for (auto &k : reading.knowledge)
-        if (k.property == LAB + "Material")
+    const std::string loading = AAS + "LoadingModule";
+    EXPECT_EQ(exec::compile::start(f.reading, {loading, AAS + "StopperingModule", AAS + "UnloadingModule"}), AAS + "InputNest");
+    EXPECT_THROW(exec::compile::start(f.reading, {AAS + "StopperingModule", AAS + "UnloadingModule"}), exec::compile::Refused);
+    auto elsewhere = f.reading;                               // the nest carried away: there is nowhere to take one from
+    for (auto &k : elsewhere.knowledge)
+        if (k.aas == AAS + "InputNest" && k.property == LAB + "MountedAt")
             k.initial.reset();
-    EXPECT_THROW(exec::compile::supplyNest(f.line, reading, f.info.product), exec::compile::Refused);
+    EXPECT_THROW(exec::compile::start(elsewhere, {loading}), exec::compile::Refused);
+    auto by_hand = f.reading;                                 // a resource that hands in what it is loaded with itself: no nest
+    for (auto &c : by_hand.capabilities)
+        if (c.aas == loading)
+            for (auto &s : c.subjects)
+                if (s.target == AAS + "types/Nest")
+                    s = {exec::reading::Subject::Kind::Fixed, s.name, loading};
+    EXPECT_EQ(exec::compile::start(by_hand, {loading}), loading);
+}
+
+TEST(Compile, AUnitGivenToTheSecondLoadingModuleIsTakenFromThatOnesNest)
+{
+    // The line with a second loading module and nest, the first's described alike: the graph was planned on the first.
+    const auto &f = fixture();
+    auto line = nlohmann::json::array();
+    for (const auto &env : load("line_envs.json"))
+    {
+        const std::string id = env["assetAdministrationShells"][0]["id"];
+        if (id == f.process.shells()[0]["id"])
+            continue;
+        line.push_back(env);
+        if (id != AAS + "LoadingModule" && id != AAS + "InputNest")
+            continue;
+        auto text = env.dump();
+        for (const std::string name : {"LoadingModule", "InputNest"})
+            for (size_t at = 0; (at = text.find(AAS + name, at)) != std::string::npos; at += AAS.size() + name.size() + 1)
+                text.insert(at + AAS.size() + name.size(), "2");
+        line.push_back(nlohmann::json::parse(text));
+    }
+    const auto both = exec::reading::Environment::fromEnvironments(line);
+    const auto reading = exec::reading::read(both, {LAB + "Free", LAB + "Location"});
+    const auto loading = [](const exec::compile::Compiled &compiled, const std::string &step)
+    { return compiled.leaves.at("ProcessStructures/Main/Processes/" + step).at("bindings"); };
+    const auto first = exec::compile::compile(f.graph, both, reading, f.info.product, {{"LoadingModule", AAS + "LoadingModule"}});
+    EXPECT_EQ(first.roles.at("InputNest"), AAS + "InputNest");
+    const auto second = exec::compile::compile(f.graph, both, reading, f.info.product, {{"LoadingModule", AAS + "LoadingModule2"}, {"InputNest", AAS + "InputNest"}});
+    EXPECT_EQ(second.roles.at("InputNest"), AAS + "InputNest2");
+    EXPECT_NE(loading(second, "Occupying_LoadingModule").find("=" + AAS + "InputNest2"), std::string::npos) << loading(second, "Occupying_LoadingModule");
+    EXPECT_NE(second.admit.at("update").find("HeldBy"), std::string::npos);
+}
+
+TEST(Compile, OfTwoLoadingModulesAUnitStartsAtTheOneItsRoleIsFilledWith)
+{
+    auto reading = fixture().reading;
+    const auto capabilities = reading.capabilities;
+    const auto knowledge = reading.knowledge;
+    const auto second = [](std::string &id)
+    {
+        if (id == AAS + "LoadingModule" || id == AAS + "InputNest")
+            id += "2";
+    };
+    for (auto c : capabilities)
+        if (c.aas == AAS + "LoadingModule")
+        {
+            second(c.aas);
+            for (auto &s : c.subjects)
+                second(s.target);
+            reading.capabilities.push_back(c);
+        }
+    for (auto k : knowledge)
+        if (k.aas == AAS + "InputNest")
+        {
+            second(k.aas);
+            if (k.subject)
+                second(*k.subject);
+            if (k.initial && k.initial->is_string())
+            {
+                auto value = k.initial->get<std::string>();
+                second(value);
+                k.initial = value;
+            }
+            reading.knowledge.push_back(k);
+        }
+    EXPECT_EQ(exec::compile::start(reading, {AAS + "LoadingModule"}), AAS + "InputNest");
+    EXPECT_EQ(exec::compile::start(reading, {AAS + "LoadingModule2"}), AAS + "InputNest2");
+    EXPECT_THROW(exec::compile::start(reading, {AAS + "LoadingModule", AAS + "LoadingModule2"}), exec::compile::Refused);
 }
 
 namespace

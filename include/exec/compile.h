@@ -75,9 +75,11 @@ namespace exec::compile
         std::map<std::string, std::set<std::string>> given;      // path -> the ports of its SubTree that are not empty
     };
 
-    /// The supply nest a unit of `product` starts in (its HeldBy at admission): the one whose Material is a part of
-    /// the product's bill of material (plan D57); Refused where none or more than one is.
-    std::string supplyNest(const reading::Environment &line, const reading::Reading &reading, const std::string &product);
+    /// What a unit is held by at its admission (spec 8.4, plan D89): where the capability takes it from that makes it of a piece of
+    /// what its resource is loaded with, of the resources `among` (those the graph's roles are filled with): the resource itself, or
+    /// the holder whose asserted values are what its Pre asks. Refused where there is none or more than one. What the pieces
+    /// are is not asked here: the order manager does, before it releases the order.
+    std::string start(const reading::Reading &reading, const std::set<std::string> &among);
 
     /// Compile `graph` on `line` (the line's AASs, the product's among them; `reading` theirs); throws Refused with the
     /// reason where it cannot (a finding of the graph, a role no instance fills, a term not compiled).

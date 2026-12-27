@@ -1332,54 +1332,98 @@ namespace exec::compile
 
     namespace
     {
-        /// The materials the product's bill of material names: the asset ids of its parts, Entities below the top.
-        void materialsOf(const nlohmann::json &entity, bool top, std::set<std::string> &found)
+        const std::string HELD_BY = LAB + "HeldBy", MATERIAL_AMOUNT = LAB + "MaterialAmount";
+
+        /// `terms` and what their Ands hold, each once.
+        void leaves(const std::vector<Term> &terms, std::vector<const Term *> &out)
         {
-            if (!top && entity.contains("globalAssetId") && entity["globalAssetId"].is_string() &&
-                !entity["globalAssetId"].get<std::string>().empty())
-                found.insert(entity["globalAssetId"].get<std::string>());
-            if (entity.contains("statements") && entity["statements"].is_array())
-                for (const auto &child : entity["statements"])
-                    if (child.value("modelType", "") == "Entity")
-                        materialsOf(child, false, found);
+            for (const auto &t : terms)
+                if (t.kind == Term::Kind::And)
+                    leaves(t.terms, out);
+                else
+                    out.push_back(&t);
+        }
+
+        std::vector<const Term *> leaves(const std::vector<Term> &terms)
+        {
+            std::vector<const Term *> found;
+            leaves(terms, found);
+            return found;
+        }
+
+        /// The subject `c` takes a unit from as it makes the unit of a piece of what its own resource is loaded with; none where
+        /// it does not (a closing step uses a stopper up, but the unit stays where it is).
+        std::optional<size_t> takesIn(const reading::Capability &c)
+        {
+            const auto subject = [&](int index) { return index >= 0 && index < static_cast<int>(c.subjects.size()); };
+            bool uses = false;
+            for (const auto *t : leaves(c.start))
+                uses = uses || (t->kind == Term::Kind::Effect && t->property == MATERIAL_AMOUNT && t->op == "decrease" && subject(t->subject) &&
+                                c.subjects[t->subject].kind == reading::Subject::Kind::Fixed && c.subjects[t->subject].target == c.aas);
+            if (!uses)
+                return std::nullopt;
+            std::set<int> moved;
+            for (const auto *t : leaves(c.end))
+                if (t->kind == Term::Kind::Effect && t->property == HELD_BY && t->op == "assign")
+                    moved.insert(t->subject);
+            for (const auto *t : leaves(c.pre))
+                if (t->kind == Term::Kind::Condition && t->property == HELD_BY && t->op == "eq" && moved.count(t->subject) &&
+                    t->operand.kind == reading::Operand::Kind::Subject && subject(t->operand.index))
+                    return static_cast<size_t>(t->operand.index);
+            return std::nullopt;
         }
     }
 
-    std::string supplyNest(const reading::Environment &line, const reading::Reading &reading, const std::string &product)
+    std::string start(const reading::Reading &reading, const std::set<std::string> &among)
     {
-        std::set<std::string> named;
-        for (const auto *submodel : line.submodelsOf(product))
-            if (submodel->contains("submodelElements") && (*submodel)["submodelElements"].is_array())
-                for (const auto &element : (*submodel)["submodelElements"])
-                    if (element.value("modelType", "") == "Entity")
-                        materialsOf(element, true, named);
-        const std::string purpose = BASE + "semantics/NestPurpose", material = BASE + "semantics/Material",
-                          supply = BASE + "semantics/Supply";
-        std::map<std::string, std::string> held;   // supply nest -> the material it holds ("" none)
-        std::set<std::string> supplies;
+        std::map<std::string, std::map<std::string, nlohmann::json>> asserted; // holder -> what its AAS says it starts with
         for (const auto &k : reading.knowledge)
-            if (k.initial && k.initial->is_string())
-            {
-                if (k.property == purpose && k.initial->get<std::string>() == supply)
-                    supplies.insert(k.aas);
-                else if (k.property == material)
-                    held[k.aas] = k.initial->get<std::string>();
-            }
-        std::vector<std::string> fitting;
-        std::string holds;
-        for (const auto &nest : supplies)
+            if (k.kind == "asserted" && k.initial && (!k.subject || *k.subject == k.aas))
+                asserted[k.aas].emplace(k.property, *k.initial);
+        std::set<std::string> found;
+        for (const auto &c : reading.capabilities)
         {
-            const auto it = held.find(nest);
-            const std::string m = it == held.end() ? "" : it->second;
-            if (!m.empty() && named.count(m))
-                fitting.push_back(nest);
-            holds += (holds.empty() ? "" : ", ") + nest.substr(nest.rfind('/') + 1) + ": " + (m.empty() ? "nothing" : m);
+            if (!among.count(c.aas))
+                continue;
+            const auto of = takesIn(c);
+            if (!of)
+                continue;
+            if (c.subjects[*of].kind == reading::Subject::Kind::Fixed)
+            {
+                found.insert(c.subjects[*of].target);
+                continue;
+            }
+            std::vector<std::pair<std::string, nlohmann::json>> asked; // what the Pre asks of the holder; null: not known before
+            for (const auto *t : leaves(c.pre))
+                if (t->kind == Term::Kind::Condition && t->subject == static_cast<int>(*of))
+                {
+                    nlohmann::json value;
+                    if (t->op == "eq" && t->operand.kind == reading::Operand::Kind::Literal)
+                        value = t->operand.value;
+                    else if (t->op == "eq" && t->operand.kind == reading::Operand::Kind::Subject && t->operand.index >= 0 &&
+                             c.subjects.at(t->operand.index).kind == reading::Subject::Kind::Fixed)
+                        value = c.subjects[t->operand.index].target;
+                    asked.emplace_back(t->property, std::move(value));
+                }
+            for (const auto &[holder, values] : asserted)
+                if (!asked.empty() && std::all_of(asked.begin(), asked.end(), [&values = values](const auto &a)
+                                                  {
+                                                      const auto it = values.find(a.first);
+                                                      return !a.second.is_null() && it != values.end() && it->second == a.second;
+                                                  }))
+                    found.insert(holder);
         }
-        if (fitting.size() != 1)
-            throw Refused(std::string(fitting.empty() ? "no" : "more than one") +
-                          " supply nest holds a material of the product's bill of material; the supply nests hold " +
-                          (holds.empty() ? "nothing" : holds));
-        return fitting.front();
+        if (found.empty())
+            throw Refused("a unit has nowhere to start: no capability of the graph's resources uses up a piece of what its resource is loaded "
+                          "with and hands the unit on from a place the line has");
+        if (found.size() > 1)
+        {
+            std::string named;
+            for (const auto &holder : found)
+                named += (named.empty() ? "" : ", ") + holder.substr(holder.rfind('/') + 1);
+            throw Refused("a unit can start in more than one place: " + named);
+        }
+        return *found.begin();
     }
 
     namespace
@@ -1813,7 +1857,23 @@ namespace exec::compile
             for (const auto &k : reading.knowledge)
                 if (!k.subject && k.initial && k.aas == product)
                     unit.emplace(k.property, *k.initial);
-            unit[BASE + "semantics/HeldBy"] = supplyNest(line, reading, product);
+            std::set<std::string> instances;
+            for (const auto &[role, instance] : compiled.roles)
+                instances.insert(instance);
+            const auto from = start(reading, instances);
+            unit[HELD_BY] = from;
+            // The role of what it is taken from follows from who takes it in, as the plan's instance did: of two loading modules each has
+            // its own nest.
+            for (const auto &[path, process] : graph.processes)
+            {
+                const auto &instance = compiled.roles.at(process.binding->role);
+                const auto of = takesIn(*planned(reading, instance, process.capability, process.name));
+                if (!of)
+                    continue;
+                const auto given = process.binding->subjects.find(static_cast<int>(*of));
+                if (given != process.binding->subjects.end() && !given->second.path)
+                    compiled.roles[given->second.role] = from;
+            }
         }
 
         TreeCompiler compiler(line, reading, product, unit);
