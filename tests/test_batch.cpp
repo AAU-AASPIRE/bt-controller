@@ -419,10 +419,22 @@ TEST_F(Fixture, AClosedBatchEndsWithTheUnitsItHasAndDidNotMakeItsQuantity)
     Batch batch(tree(2), {.quantity = 3, .instances = 3, .tasks = {"a", "b", "c"}}, "urn:process");
     batch.may_admit = [](const std::string &task) { return task == "a"; };
     batch.tick();
+    EXPECT_EQ(batch.toCome(), 2u);
     batch.close();
+    EXPECT_EQ(batch.toCome(), 0u);
     EXPECT_TRUE(batch.pending().empty());
     EXPECT_EQ(runToEnd(batch), BT::NodeStatus::FAILURE);
     EXPECT_EQ(batch.succeeded(), 1u);
+}
+
+TEST_F(Fixture, UnitsWithoutANamedTaskAreToComeToo)
+{
+    Batch batch(tree(2), {.quantity = 3, .instances = 1}, "urn:process"); // without a schedule: nothing is `pending`
+    batch.tick();
+    EXPECT_TRUE(batch.pending().empty());
+    EXPECT_EQ(batch.toCome(), 2u);
+    EXPECT_EQ(runToEnd(batch), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(batch.toCome(), 0u);
 }
 
 TEST_F(Fixture, ACompletedBatchEndsItsUnitsAndNobodyWaitsForThoseNotAdmitted)

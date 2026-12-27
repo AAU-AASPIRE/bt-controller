@@ -225,10 +225,12 @@ models one says so that a program may clear its fault, and where a person must l
 offered instead. What does not come back stays as it is, and the scheduler leaves it out (its claim's Pre). What has the unit on
 it stays with the recovery that a person approves.
 
-**What fails again and again** (plan D87; `exec/strikes`). A resource that two units in a row failed on, with nothing done well in
-between, gets no unit of the batch any more, whatever its state says; it is brought back all the same, so that it does not stand
-in the way. Three units in a row that failed, on whatever, end
-the batch: the units to come are not made (`/health`: `batch.why_closed`). Neither counts in a task (a recovery, a changeover).
+**What fails again and again** (plan D87; `exec/strikes`). A resource that two units in a row failed on, with none in between that it
+did well for, gets no unit of the batch any more, whatever its state says; it is brought back all the same, so that it does not
+stand in the way. It did well for a unit whose process succeeded there and that has let it go or ended (`didWell`): a carrier
+that comes to each unit and then does not go on fails. Three units in a row that failed, on whatever, end the batch: the units to come
+are not made (`/health`: `batch.why_closed`). Neither counts in a task (a recovery, a changeover). In a batch without a schedule
+every unit has the same instances, so only the second applies.
 
 **What a task of a run that is gone still holds** (`src/BehaviorTreeController_freeing.cpp`). A device takes commands only
 from its occupant, so it refuses a recovery's while the failed task holds it. Started with `Frees`, the tasks the recovery

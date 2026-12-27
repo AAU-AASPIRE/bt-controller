@@ -229,8 +229,9 @@ private:
     std::set<std::string> noticed_;                    // the late leaves and unassumed outcomes answered already
     exec::Strikes strikes_;                            // what failed in a row in the batch (D87)
     std::string why_closed_;                           // why the batch makes no more units; "": it goes on, or was asked to end
-    /// What the resources did for the unit so far. A unit failed: on which resource. A unit ended: whether the batch goes on.
-    void noteWork(const bt_run::UnitRecord &unit);
+    /// What the resources did well for the units under way so far, and for the one that `ended` now (its task). A unit failed: on
+    /// which resource. A unit ended: whether the batch goes on.
+    void noteWork(const std::string &ended = "");
     void noteFailure(const bt_run::UnitRecord &unit);
     void noteEnd(const bt_run::UnitRecord &unit);
     /// Make no more units, and say why.

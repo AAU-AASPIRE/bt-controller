@@ -620,14 +620,12 @@ void BehaviorTreeController::raiseDeviation(const bt_run::UnitRecord &unit, cons
     raise(deviation);
 }
 
-void BehaviorTreeController::noteWork(const bt_run::UnitRecord &unit)
+void BehaviorTreeController::noteWork(const std::string &ended)
 {
-    const auto &processes = compiled_process_->graph.processes;
-    for (const auto &run : task_traces_.at(unit.task)->runs())
-        // that it could be claimed or let go says nothing of its work
-        if (const auto process = processes.find(exec::compile::leafName(run.node.node));
-            process != processes.end() && run.end && run.status == "succeeded" && !exec::reading::ofModule(process->second.capability))
-            strikes_.worked(run.node.resource, *run.end);
+    for (const auto &[task, trace] : task_traces_)
+        for (const auto &[resource, when] : exec::didWell(compiled_process_->graph, trace->runs(),
+                                                          trace->failure() ? trace->failure()->node.resource : "", task == ended))
+            strikes_.worked(resource, when);
 }
 
 void BehaviorTreeController::noteFailure(const bt_run::UnitRecord &unit)
@@ -635,7 +633,7 @@ void BehaviorTreeController::noteFailure(const bt_run::UnitRecord &unit)
     const auto found = task_traces_.find(unit.task);
     if (!compiled_process_ || ofTask() || found == task_traces_.end() || !found->second->failure())
         return;
-    noteWork(unit); // before it failed there
+    noteWork(); // of every unit under way: one may have done well there since the last failure
     const auto &resource = found->second->failure()->node.resource;
     strikes_.failed(resource, timing::Clock::now());
     if (strikes_.out(resource))
@@ -647,14 +645,14 @@ void BehaviorTreeController::noteEnd(const bt_run::UnitRecord &unit)
 {
     if (!compiled_process_ || ofTask())
         return;
-    noteWork(unit);
-    if (strikes_.ended(unit.status == BT::NodeStatus::SUCCESS) && batch_ && !batch_->pending().empty())
+    noteWork(unit.task);
+    if (strikes_.ended(unit.status == BT::NodeStatus::SUCCESS) && batch_ && batch_->toCome() > 0)
         closeBatch(std::to_string(exec::Strikes::BATCH) + " units in a row failed");
 }
 
 void BehaviorTreeController::closeBatch(const std::string &why)
 {
-    why_closed_ = why + ": " + std::to_string(batch_->pending().size()) + " unit(s) not made";
+    why_closed_ = why + ": " + std::to_string(batch_->toCome()) + " unit(s) not made";
     std::cerr << why_closed_ << std::endl;
     batch_->close();
 }

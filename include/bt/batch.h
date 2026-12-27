@@ -4,6 +4,7 @@
 
 #include <behaviortree_cpp/bt_factory.h>
 
+#include <algorithm>
 #include <chrono>
 #include <functional>
 #include <map>
@@ -94,6 +95,8 @@ namespace bt_run
         /// The tasks of the units not admitted yet; the units running, less those whose tree failed (being released, or
         /// waiting for it).
         std::vector<std::string> pending() const;
+        /// How many units are still to be admitted, with their tasks named or not (a batch without a schedule).
+        std::size_t toCome() const { return target() - std::min(target(), units_.size()); }
         std::vector<std::string> working() const;
         /// The tree that runs for a task, for whoever looks at it (the ticking thread's); null once its unit has ended.
         const BT::Tree *tree(const std::string &task) const;

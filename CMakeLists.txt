@@ -47,6 +47,7 @@ add_library(bt_controller_common STATIC
     src/exec/claim.cpp
     src/exec/compile.cpp
     src/exec/scheduling.cpp
+    src/exec/strikes.cpp
     src/exec/units.cpp
     src/bt/nodes.cpp
     src/bt/templates.cpp
