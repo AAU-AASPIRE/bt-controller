@@ -236,7 +236,8 @@ namespace exec::compile
 
         std::string write(const std::string &s, const std::string &p, const std::optional<std::string> &value,
                           Scope &scope, const std::optional<std::pair<std::string, std::string>> &add = std::nullopt,
-                          const std::string &reads = "") // what `add` reads of the store besides the old value
+                          const std::string &reads = "", // what `add` reads of the store besides the old value
+                          const std::optional<bool> &member = std::nullopt) // of a set: `value` into it (true) or out of it, the others stay
         {
             const auto old = scope.fresh("old"), fresh_new = scope.fresh("new"), record = scope.fresh("record"),
                        rp = scope.fresh("rp"), ro = scope.fresh("ro");
@@ -247,8 +248,13 @@ namespace exec::compile
                                 (source ? " ; <" + RECORD + "source> " + *source : "");
             const auto where_old = "GRAPH " + g + " { " + s + " " + p + " " + old + " }";
             std::optional<std::string> inserted;
-            std::string where;
-            if (add)
+            std::string where, removed = "GRAPH " + g + " { " + s + " " + p + " " + old + " } ";
+            if (member)
+            {
+                removed = *member ? "" : "GRAPH " + g + " { " + s + " " + p + " " + *value + " } ";
+                inserted = *member ? value : std::nullopt;
+            }
+            else if (add)
             {
                 inserted = fresh_new;
                 where = where_old + reads + " BIND(" + old + " " + add->first + " " + add->second + " AS " + fresh_new + ")";
@@ -260,7 +266,7 @@ namespace exec::compile
             }
             const auto insert = (inserted ? "GRAPH " + g + " { " + s + " " + p + " " + *inserted + " } " : std::string()) +
                                 "GRAPH " + pg + " { " + fields + " }";
-            return "DELETE { GRAPH " + g + " { " + s + " " + p + " " + old + " } GRAPH " + pg + " { " + record + " " + rp +
+            return "DELETE { " + removed + "GRAPH " + pg + " { " + record + " " + rp +
                    " " + ro + " } } INSERT { " + insert + " } WHERE { " + where +
                    R"( BIND(IRI(CONCAT("urn:dmp:state:", SHA256(CONCAT(STR()" + s + R"(), "\n", STR()" + p +
                    "))))) AS " + record + ") OPTIONAL { GRAPH " + pg + " { " + record + " <" + RECORD + "subject> " + s +
@@ -398,8 +404,9 @@ namespace exec::compile
                 return "";
             }
 
-            /// tree.py's requirement: the product's requirement with `meaning`, its value (a number) and its path.
-            std::pair<std::optional<double>, std::string> requirement(const std::string &meaning, const std::string &capability_meaning,
+            /// The product's requirement with `meaning`: its value (a number, a boolean, a text: what a reference names; null for a
+            /// range) and its path.
+            std::pair<nlohmann::json, std::string> requirement(const std::string &meaning, const std::string &capability_meaning,
                                                                       const std::optional<std::string> &within) const
             {
                 struct Found
@@ -444,9 +451,16 @@ namespace exec::compile
                 std::stable_sort(found.begin(), found.end(), [](const auto &a, const auto &b) { return a.rank < b.rank; });
                 const auto &value = *found[0].value;
                 if (value.value("modelType", "") == "Range")
-                    return {std::nullopt, found[0].path};
+                    return {nullptr, found[0].path};
                 const auto &v = value.value("value", nlohmann::json());
-                return {v.is_number() ? v.get<double>() : std::stod(v.get<std::string>()), found[0].path};
+                const auto type = value.value("valueType", "xs:string");
+                if (v.is_number())
+                    return {v.get<double>(), found[0].path};
+                if (type == "xs:boolean")
+                    return {v.is_boolean() ? v.get<bool>() : v == "true" || v == "1", found[0].path};
+                if (type == "xs:anyURI" || type == "xs:string")
+                    return {v, found[0].path};
+                return {std::stod(v.get<std::string>()), found[0].path};
             }
 
             /// skill.py's capability_reference: the ModelReference keys of the element at `path` of the AAS `aas`.
@@ -551,9 +565,9 @@ namespace exec::compile
                     return "GRAPH <" + STATE + "> { " + s + " " + p + " " + v + " }" + reads + " FILTER(" + v + " " +
                            COMPARISONS.at(term.op) + " " + value + ")";
                 }
-                if (term.op == "eq")
+                if (term.op == "eq" || term.op == "in") // in a set: one of its values
                     return "GRAPH <" + STATE + "> { " + s + " " + p + " " + value + " }";
-                if (term.op == "neq")
+                if (term.op == "neq" || term.op == "notin")
                     return "FILTER NOT EXISTS { GRAPH <" + STATE + "> { " + s + " " + p + " " + value + " } }";
                 throw Refused(term.path + ": " + term.op + " in a query");
             }
@@ -728,6 +742,8 @@ namespace exec::compile
                             const auto value = scope.value(e->operand, numeric);
                             operations.push_back(write(s, p, value, scope));
                         }
+                        else if (e->op == "add" || e->op == "remove")
+                            operations.push_back(write(s, p, scope.value(e->operand, false), scope, std::nullopt, "", e->op == "add"));
                         else if (e->op == "increase" || e->op == "decrease")
                         {
                             std::string reads;
@@ -1092,9 +1108,9 @@ namespace exec::compile
                 if (subject.kind == Subject::Kind::Requirement)
                 {
                     const auto [found, _] = c_.requirement(subject.target, capability.meaning, step_.within);
-                    if (!found)
+                    if (found.is_null())
                         throw Refused(capability.path + ": a range as a value");
-                    return literal(*found);
+                    return literal(found);
                 }
                 return var(operand.index);
             }

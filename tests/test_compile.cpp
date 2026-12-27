@@ -583,6 +583,54 @@ TEST(Compile, ADerivedBooleanIsAskedByWhatItHolds)
     EXPECT_THROW(moveWithPost(deriving("urn:Charged", {}), {asked("urn:Charged", "eq", yes)}), exec::compile::Refused);
 }
 
+TEST(Compile, WhatIsInAUnitFollowsFromTheEntryEachStepPutsIn)
+{
+    // A vial filled twice and stoppered twice, of the same liquid and the same stopper (D91; planned by pddl-planner on the lab's
+    // line, tests/fixtures/two_fills_envs.json): two steps of one capability, each with its own entry of the bill of material.
+    auto process = nlohmann::json::array(), line = nlohmann::json::array();
+    const auto given = load("two_fills_envs.json");
+    for (const auto &env : given["envs"])
+        (env["assetAdministrationShells"][0]["id"] == AAS + "Order0001Process" ? process : line).push_back(env);
+    const auto made = exec::reading::Environment::fromEnvironments(process), on = exec::reading::Environment::fromEnvironments(line);
+    exec::graph::Graph graph;
+    for (const auto &sm : made.submodels())
+        if (sm.value("idShort", "") == "ProcessStructures")
+            graph = exec::graph::readGraph(sm, made.shells()[0]["id"]);
+    const auto compiled = exec::compile::compile(graph, on, exec::reading::read(on, {LAB + "Free", LAB + "Location"}),
+                                                 exec::compile::processInformation(made).product);
+    const auto state = [](const std::string &unit, const std::string &property, const std::string &value)
+    { return "GRAPH <https://smartproductionlab.aau.dk/state> { $" + unit + " <" + LAB + property + "> " + value + " }"; };
+    const auto count = [](const std::string &text, const std::string &part)
+    {
+        size_t n = 0;
+        for (size_t at = 0; (at = text.find(part, at)) != std::string::npos; at += part.size())
+            ++n;
+        return n;
+    };
+    const struct
+    {
+        std::string step, unit, entry, closes;
+    } steps[] = {{"Filling", "unit_being_filled", "FrontCompound", ""}, {"Stoppering", "unit_stoppered", "MiddleStopper", "false"},
+                 {"Filling_2", "unit_being_filled", "RearCompound", ""}, {"Stoppering_2", "unit_stoppered", "EndStopper", "true"}};
+    for (const auto &s : steps)
+    {
+        const auto &leaf = compiled.leaves.at("ProcessStructures/Main/Processes/" + s.step);
+        const auto in = state(s.unit, "Incorporated", "<" + AAS + "Vial2mLTwoFills/submodels/HierarchicalStructures#EntryNode." + s.entry + ">");
+        EXPECT_NE(leaf.at("pre").find("FILTER NOT EXISTS { " + in + " }"), std::string::npos) << s.step << " " << leaf.at("pre");
+        EXPECT_NE(leaf.at("pre").find(state(s.unit, "Closed", "false")), std::string::npos) << s.step << " " << leaf.at("pre");
+        for (const auto &outcome : nlohmann::json::parse(leaf.at("outcomes")))
+        {
+            // One entry goes in, and nothing that is in goes out: no other value of the property is named.
+            const std::string update = outcome.value("update", "");
+            EXPECT_EQ(count(update, "INSERT { " + in), 1u) << s.step << " " << update;
+            EXPECT_EQ(count(update, state(s.unit, "Incorporated", "")), 0u) << s.step;
+            EXPECT_EQ(count(update, "$" + s.unit + " <" + LAB + "Incorporated> "), 1u) << s.step << " " << update;
+            if (!s.closes.empty())
+                EXPECT_EQ(count(update, "INSERT { " + state(s.unit, "Closed", s.closes)), 1u) << s.step << " " << update;
+        }
+    }
+}
+
 TEST(Compile, RefusesAGraphThatBreaksItsRules)
 {
     auto graph = fixture().graph;
