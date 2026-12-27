@@ -11,7 +11,6 @@
 
 #include "BehaviorTreeController.h"
 #include "bt/nodes.h"
-#include "exec/claim.h"
 #include "exec/compile.h"
 #include "exec/journal.h"
 #include "exec/scheduling.h"
@@ -329,7 +328,6 @@ void BehaviorTreeController::Starting()
     resolving_.reset();
     agenda_ = {};
     noticed_.clear();
-    strikes_ = {};
     why_closed_.clear();
     ended_units_.clear();
     solves_ = nlohmann::json::array();
@@ -390,7 +388,6 @@ void BehaviorTreeController::Starting()
             std::cerr << "Where unit " << unit.ordinal << " is cannot be read: " << e.what() << std::endl;
         }
         raiseDeviation(unit, holder);
-        noteFailure(unit);
     };
     batch_->may_release = [this](const bt_run::UnitRecord &unit) { return mayRelease(unit); };
     batch_->make_release = [this](const bt_run::UnitRecord &unit, BT::Blackboard::Ptr blackboard) -> std::optional<BT::Tree>
@@ -419,6 +416,8 @@ void BehaviorTreeController::Starting()
         auto holding = held;
         if (holder && std::find(holding.begin(), holding.end(), *holder) == holding.end())
             holding.push_back(*holder);
+        if (holding.empty())
+            return std::nullopt;
         // the unit's own compilation, with the instances the schedule gave its task: its planned Releasings
         const auto &process = *compiled_process_;
         std::map<std::string, std::string> assigned;
@@ -428,30 +427,7 @@ void BehaviorTreeController::Starting()
         const auto compiled = exec::compile::compile(process.graph, process.line, process.reading, process.product, assigned,
                                                      process.declared.value_or(std::map<std::string, std::vector<std::string>>{}));
         const auto takeout = exec::compile::takeouts(process.line, process.reading, holding);
-        // What a fault took out of its cycle comes back (D87), so that the batch goes on with it: what the task holds before it is
-        // let go, and what else a unit could be given and nothing but its state keeps from it (a carrier that ran into the
-        // one that stopped). Also what gets no unit any more (strikes_): where it stands it is in the way. Not in a task,
-        // which says itself what it brings back.
-        std::map<std::string, std::string> back;
-        if (!ofTask())
-        try
-        {
-            const auto able = ableInstances();
-            std::set<std::string> pool(held.begin(), held.end());
-            for (const auto &[_, instances] : able)
-                pool.insert(instances.begin(), instances.end());
-            exec::claim::State state;
-            for (const auto &row : shownNow(exec::claim::asked(process.graph, process.reading, able)))
-                state[row.at("s").value][row.at("p").value].push_back(row.at("v").value);
-            std::erase_if(pool, [&](const auto &resource)
-                          { return resource == holder || !exec::claim::butForItsState(process.reading, resource, state); });
-            back = exec::compile::comebacks(process.line, process.reading, {pool.begin(), pool.end()});
-        }
-        catch (const std::exception &e) // that it lets go what it holds counts more
-        {
-            std::cerr << "unit " << unit.ordinal << ": nothing is brought back: " << e.what() << std::endl;
-        }
-        const auto xml = exec::compile::releases(compiled, process.graph, held, 6, 5000, takeout, back);
+        const auto xml = exec::compile::releases(compiled, process.graph, held, 6, 5000, takeout);
         if (xml.empty())
             return std::nullopt;
         auto tree = bt_factory_->createTreeFromText(xml, std::move(blackboard));
@@ -493,7 +469,6 @@ void BehaviorTreeController::Starting()
                 why["error_node"] = unit.error_node;
             found->second->end(unit.status == BT::NodeStatus::SUCCESS ? "succeeded" : "failed", std::move(why));
             ended_units_[unit.task] = unitNow(unit, unit.status == BT::NodeStatus::SUCCESS ? "succeeded" : "failed");
-            noteEnd(unit);
             task_traces_.erase(found);
         }
         try
@@ -623,43 +598,6 @@ void BehaviorTreeController::raiseDeviation(const bt_run::UnitRecord &unit, cons
     }
     std::erase_if(deviation.cause, [](const auto &item) { return item.second.empty(); });
     raise(deviation);
-}
-
-void BehaviorTreeController::noteWork(const std::string &ended)
-{
-    for (const auto &[task, trace] : task_traces_)
-        for (const auto &[resource, when] : exec::didWell(compiled_process_->graph, trace->runs(),
-                                                          trace->failure() ? trace->failure()->node.resource : "", task == ended))
-            strikes_.worked(resource, when);
-}
-
-void BehaviorTreeController::noteFailure(const bt_run::UnitRecord &unit)
-{
-    const auto found = task_traces_.find(unit.task);
-    if (!compiled_process_ || ofTask() || found == task_traces_.end() || !found->second->failure())
-        return;
-    noteWork(); // of every unit under way: one may have done well there since the last failure
-    const auto &resource = found->second->failure()->node.resource;
-    strikes_.failed(resource, timing::Clock::now());
-    if (strikes_.out(resource))
-        std::cerr << resource.substr(resource.rfind('/') + 1) << ": " << exec::Strikes::RESOURCE
-                  << " units in a row failed on it: no unit of the batch gets it any more" << std::endl;
-}
-
-void BehaviorTreeController::noteEnd(const bt_run::UnitRecord &unit)
-{
-    if (!compiled_process_ || ofTask())
-        return;
-    noteWork(unit.task);
-    if (strikes_.ended(unit.status == BT::NodeStatus::SUCCESS) && batch_ && batch_->toCome() > 0)
-        closeBatch(std::to_string(exec::Strikes::BATCH) + " units in a row failed");
-}
-
-void BehaviorTreeController::closeBatch(const std::string &why)
-{
-    why_closed_ = why + ": " + std::to_string(batch_->toCome()) + " unit(s) not made";
-    std::cerr << why_closed_ << std::endl;
-    batch_->close();
 }
 
 void BehaviorTreeController::Execute()

@@ -216,23 +216,6 @@ was started anew: what the unit holds then stays held, as after any Stop, until 
 unanswered call of a release itself does not keep the unit; it stays listed until somebody confirms it, by the controller
 while it runs and by the journal at each Start.
 
-**What a fault stopped comes back in the batch** (plan D87; `exec/compile`, `comebacks`). Before a failed unit lets go what it holds,
-what a fault stopped is brought back: its Clearing, Resetting and Starting, from its own model, where the store shows it in a
-state its Clearing takes (Aborted; what a person stopped stays stopped). Beside what the unit holds that is every resource that
-may fill a role and that nothing but its state keeps from being claimed (`exec/claim`, `butForItsState`: in Production, nothing
-on it) and no other task holds: a carrier that ran into the one that stopped. Only a resource that offers all three: whoever
-models one says so that a program may clear its fault, and where a person must look first the operator's ClearFault is
-offered instead. Each command asks what claiming the resource would, but for its state, since a person may put it in Maintenance meanwhile. What
-does not come back stays as it is, and the scheduler leaves it out (its claim's Pre). What has the unit on
-it stays with the recovery that a person approves.
-
-**What fails again and again** (plan D87; `exec/strikes`). A resource that two units in a row failed on, with none in between that it
-did well for, gets no unit of the batch any more, whatever its state says; it is brought back all the same, so that it does not
-stand in the way. It did well for a unit whose process succeeded there and that has let it go or ended (`didWell`): a carrier
-that comes to each unit and then does not go on fails. Three units in a row that failed, on whatever, end the batch: the units to come
-are not made (`/health`: `batch.why_closed`). Neither counts in a task (a recovery, a changeover). In a batch without a schedule
-every unit has the same instances, so only the second applies.
-
 **What a task of a run that is gone still holds** (`src/BehaviorTreeController_freeing.cpp`). A device takes commands only
 from its occupant, so it refuses a recovery's while the failed task holds it. Started with `Frees`, the tasks the recovery
 follows on, a run begins by doing for each what its own release would have done: the unit's calls without an answer are

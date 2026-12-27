@@ -300,18 +300,6 @@ namespace exec::compile
                    (s.target == TASK || (s.target.size() >= 7 && s.target.compare(s.target.size() - 7, 7, "Product") == 0));
         }
 
-        /// A term about its own resource alone (claim::ownTerms) as one of `c`, another capability of that resource.
-        Term aboutItself(Term term, const Capability &c)
-        {
-            if (term.subject >= 0)
-                for (size_t i = 0; i < c.subjects.size(); ++i)
-                    if (c.subjects[i].kind == Subject::Kind::Fixed && c.subjects[i].target == c.aas)
-                        term.subject = static_cast<int>(i);
-            for (auto &t : term.terms)
-                t = aboutItself(t, c);
-            return term;
-        }
-
         /// Whether everything a condition is about is `ownSubject`.
         bool ownCondition(const Capability &c, const Term &t)
         {
@@ -1437,19 +1425,16 @@ namespace exec::compile
         }
 
         /// One resource's Releasing, its leaf's attributes given: tried again where it fails, and never failing the tree.
-        /// `back`: what brings the resource back before it.
-        std::string releaseOf(const std::string &resource, const std::map<std::string, std::string> &attrib, int attempts, int pause_ms,
-                              const std::string &back = "")
+        std::string releaseOf(const std::string &resource, const std::map<std::string, std::string> &attrib, int attempts, int pause_ms)
         {
             const auto pause = element("Sequence", {{"name", "Pause before trying again"}}, "            ",
                                        element("Pause", {{"msec", std::to_string(pause_ms)}}, "              ") +
                                            element("AlwaysFailure", {}, "              "));
             const auto attempt = element("Fallback", {{"name", "Release attempt"}}, "          ",
                                          element("SubTree", attrib, "            ") + pause);
-            const auto release = element("ForceSuccess", {{"name", "Release " + resource.substr(resource.rfind('/') + 1)}}, "      ",
-                                         element("RetryUntilSuccessful", {{"name", "Tried again"}, {"num_attempts", std::to_string(attempts)}},
-                                                 "        ", attempt));
-            return back.empty() ? release : element("Sequence", {{"name", "Back, then let go"}}, "      ", back + release);
+            return element("ForceSuccess", {{"name", "Release " + resource.substr(resource.rfind('/') + 1)}}, "      ",
+                           element("RetryUntilSuccessful", {{"name", "Tried again"}, {"num_attempts", std::to_string(attempts)}},
+                                   "        ", attempt));
         }
 
         /// The tree "Release" of the Releasings (`inner`), then the `takeout`; empty where there is neither.
@@ -1531,7 +1516,7 @@ namespace exec::compile
     }
 
     std::string releases(const Compiled &compiled, const graph::Graph &graph, const std::vector<std::string> &held,
-                         int attempts, int pause_ms, const std::string &takeout, const std::map<std::string, std::string> &back)
+                         int attempts, int pause_ms, const std::string &takeout)
     {
         std::string inner;
         std::set<std::string> done;
@@ -1549,80 +1534,9 @@ namespace exec::compile
             attrib["pre"] = compiled.let_go.at(path);
             attrib["outcome"] = "{release_outcome_" + two(i) + "}";
             attrib["error"] = "{release_error_" + two(i) + "}";
-            const auto way = back.find(resource);
-            inner += releaseOf(resource, attrib, attempts, pause_ms, way == back.end() ? "" : way->second);
+            inner += releaseOf(resource, attrib, attempts, pause_ms);
         }
-        for (const auto &[resource, way] : back)
-            if (!done.count(resource))
-                inner += way; // no task has it: nothing to let go
         return releaseTree(inner, takeout);
-    }
-
-    std::map<std::string, std::string> comebacks(const reading::Environment &line, const reading::Reading &reading,
-                                                 const std::vector<std::string> &resources, int wait_ms)
-    {
-        // The only instance of each type on the line: what a command needs besides its own device.
-        std::map<std::string, std::string> only;
-        for (const auto &shell : line.shells())
-            if (shell.contains("derivedFrom") && shell.value("assetInformation", nlohmann::json::object()).value("assetKind", "") == "Instance")
-                if (const auto [it, first] = only.emplace(firstKey(shell["derivedFrom"]), shell.value("id", "")); !first)
-                    it->second = "";
-        TreeCompiler compiler(line, reading, "", {});
-        std::map<std::string, std::string> found;
-        size_t index = 40; // beside the takeouts' in one tree
-        for (const auto &resource : resources)
-        {
-            std::string steps, states;
-            const auto *claim = planned(reading, resource, LAB + "Occupying", "Occupying");
-            for (const auto *meaning : {"Clearing", "Resetting", "Starting"})
-            {
-                const auto *c = planned(reading, resource, LAB + meaning, meaning);
-                std::string other;
-                if (c)
-                    for (const auto &subject : c->subjects)
-                        if (const auto it = only.find(subject.target); subject.kind == Subject::Kind::Runtime && it != only.end())
-                            other = it->second;
-                const auto bound = c ? takeoutBound(*c, other) : std::nullopt;
-                if (!bound)
-                {
-                    steps.clear();
-                    break;
-                }
-                if (steps.empty()) // the first, Clearing: what it takes is a resource that a fault stopped
-                {
-                    std::set<std::string> taken;
-                    for (const auto *term : claim::ownTerms(*c))
-                        literals({*term}, PACKML_STATE, taken);
-                    for (const auto &state : taken)
-                        states += (states.empty() ? "<" : ", <") + state + ">";
-                }
-                // Each asks what claiming it asks of it too, but its state: a person may take it out of production meanwhile.
-                auto asked = *c;
-                if (claim)
-                    for (const auto *term : claim::ownTerms(*claim, {PACKML_STATE}))
-                        asked.pre.push_back(aboutItself(*term, *c));
-                Step step{word(c->path.substr(c->path.rfind('/') + 1)), &asked, *bound, std::nullopt, {}, ""};
-                auto attrib = compiler.action(step, index);
-                attrib["outcome"] = "{comeback_outcome_" + two(index) + "}";
-                attrib["error"] = "{comeback_error_" + two(index) + "}";
-                ++index;
-                steps += element("SubTree", attrib, "            ");
-            }
-            if (steps.empty() || states.empty())
-                continue;
-            const auto name = resource.substr(resource.rfind('/') + 1);
-            const auto stopped = element("Predicate", {{"name", "A fault stopped it, and no other task has it"},
-                                                       {"query", "ASK { GRAPH <" + STATE + "> { <" + resource + "> <" + PACKML_STATE +
-                                                                     "> ?s } FILTER(?s IN (" + states + ")) FILTER NOT EXISTS { GRAPH <" +
-                                                                     STATE + "> { <" + resource + "> <" + LAB +
-                                                                     "OccupiedBy> ?other } FILTER(?other != $task) } }"},
-                                                       {"bindings", std::string("task=") + TASK_KEY}, {"check", "Pre"}},
-                                         "            ");
-            found[resource] = element("ForceSuccess", {{"name", "Bring " + name + " back"}}, "        ",
-                                      element("Sequence", {{"name", "Back in production"}}, "          ",
-                                              element("Pause", {{"msec", std::to_string(wait_ms)}}, "            ") + stopped + steps));
-        }
-        return found;
     }
 
     std::string frees(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &held,

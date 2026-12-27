@@ -189,10 +189,6 @@ namespace exec::reading
 
     inline constexpr const char *LAB = "https://smartproductionlab.aau.dk/semantics/";
 
-    /// Whether a capability of this meaning is a claim, a release or a PackML command: a command to the device itself, not work
-    /// it does for a unit.
-    bool ofModule(const std::string &meaning);
-
     /// The capabilities and Knowledge of the environment; `derived`: the properties the vocabulary derives (lab:derived).
     Reading read(const Environment &environment, const std::set<std::string> &derived);
 

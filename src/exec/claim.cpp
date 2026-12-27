@@ -215,15 +215,6 @@ namespace exec::claim
         return found;
     }
 
-    bool butForItsState(const reading::Reading &reading, const std::string &resource, const State &state)
-    {
-        const auto *claim = compile::planned(reading, resource, std::string(reading::LAB) + "Occupying", "Occupying");
-        if (!claim)
-            return false;
-        const auto terms = ownTerms(*claim, {std::string(reading::LAB) + "PackMLState"});
-        return std::none_of(terms.begin(), terms.end(), [&](const auto *term) { return holds(*term, resource, state) == false; });
-    }
-
     std::map<std::string, std::vector<std::string>> usable(const graph::Graph &graph, const reading::Reading &reading,
                                                            std::map<std::string, std::vector<std::string>> eligible,
                                                            const State &state, const std::set<std::string> &running,

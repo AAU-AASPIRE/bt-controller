@@ -20,7 +20,6 @@
 #include "exec/graph.h"
 #include "exec/reading.h"
 #include "exec/scheduling.h"
-#include "exec/strikes.h"
 #include "schedule/schedule.h"
 #include "bt/run_metrics.h"
 #include "controller_config.h"
@@ -188,10 +187,6 @@ private:
     /// Set by scheduleBatch where a role has no instance that can be claimed (D64 (2)): the batch is not started at all,
     /// not run on whatever instance unscheduled.
     std::string no_instance_;
-    /// Whether the process is a task's (a recovery, a changeover: D64 (4)), not a product's.
-    bool ofTask() const;
-    /// The instances that may fill each role: those able to, as the order declares them where it does.
-    std::map<std::string, std::vector<std::string>> ableInstances() const;
     /// The instances each role may get now: those able to, less what could not be claimed as the store shows it
     /// (exec/claim.h; `running`: the tasks that leave what they hold). no_instance_ names a role left with none.
     std::map<std::string, std::vector<std::string>> instancesNow(const std::set<std::string> &running);
@@ -227,13 +222,7 @@ private:
     std::optional<Resolve> resolving_;
     exec::scheduling::Agenda agenda_;                  // when to solve again, and whether to admit meanwhile
     std::set<std::string> noticed_;                    // the late leaves and unassumed outcomes answered already
-    exec::Strikes strikes_;                            // what failed in a row in the batch (D87)
     std::string why_closed_;                           // why the batch makes no more units; "": it goes on, or was asked to end
-    /// What the resources did well for the units under way so far, and for the one that `ended` now (its task). A unit failed: on
-    /// which resource. A unit ended: whether the batch goes on.
-    void noteWork(const std::string &ended = "");
-    void noteFailure(const bt_run::UnitRecord &unit);
-    void noteEnd(const bt_run::UnitRecord &unit);
     /// Make no more units, and say why.
     void closeBatch(const std::string &why);
     std::chrono::system_clock::time_point origin_;     // the schedule's time 0

@@ -243,6 +243,13 @@ void BehaviorTreeController::answered(exec::scheduling::Agenda::Answer answer, c
     closeBatch("No schedule for the units to come and none running");
 }
 
+void BehaviorTreeController::closeBatch(const std::string &why)
+{
+    why_closed_ = why + ": " + std::to_string(batch_->pending().size()) + " unit(s) not made";
+    std::cerr << why_closed_ << std::endl;
+    batch_->close();
+}
+
 void BehaviorTreeController::applyResolve()
 {
     using Answer = exec::scheduling::Agenda::Answer;

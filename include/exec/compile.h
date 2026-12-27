@@ -92,25 +92,13 @@ namespace exec::compile
     /// The tree "Release" that releases what a failed unit's task still holds (spec 17.4, plan D62), built when the unit
     /// fails: for each resource of `held` (what the store shows OccupiedBy the task), the Releasing its graph planned for
     /// it, as `compiled` (the unit's own compilation) has it, so with the subjects the plan bound (the first in the
-    /// leaves' order where the graph's branches release it more than once), brought back first where `back` (`comebacks`) says
-    /// how. They run at once, each tried `attempts` times
+    /// leaves' order where the graph's branches release it more than once). They run at once, each tried `attempts` times
     /// `pause_ms` apart (a device that restarts comes back), and whatever each ends with the tree goes on: its Pre decides,
     /// from the model, and the resource that still has the unit (the shuttle the vial is on) is not released, held by the
     /// failed task until an operator releases it. A resource the graph plans no Releasing for is left out. Empty where
     /// nothing is left to release.
     std::string releases(const Compiled &compiled, const graph::Graph &graph, const std::vector<std::string> &held,
-                         int attempts = 6, int pause_ms = 5000, const std::string &takeout = "",
-                         const std::map<std::string, std::string> &back = {});
-
-    /// Plan D87: how a failed task brings back what a fault took out of its production cycle, before it lets go what it holds, and
-    /// what no task holds beside that: its Clearing, Resetting and Starting, each from the model's capability, compiled as a leaf,
-    /// where the store shows it in a state its Clearing takes (not one that a person stopped) and held by no other task;
-    /// whatever they end with, the release goes on, and a resource that did not come back stays out. Another resource one of
-    /// them needs (the table a shuttle is on) is the only instance of its type on the line. `wait_ms`: first waited, since the
-    /// state a device goes to reaches the store a moment after its answer, and what stopped may stop another. Resource -> the fragment
-    /// for `releases`' `back`; none for one that does not offer all three, or where what one needs is not told.
-    std::map<std::string, std::string> comebacks(const reading::Environment &line, const reading::Reading &reading,
-                                                 const std::vector<std::string> &resources, int wait_ms = 1000);
+                         int attempts = 6, int pause_ms = 5000, const std::string &takeout = "");
 
     /// D64 (7): what a failed task still holds after its Releasings, taken out of production by the task (the device
     /// takes commands only from its occupant): for each of `held` that offers ToMaintenance, if the failed unit is still

@@ -31,10 +31,6 @@ namespace exec::claim
     /// Whether a term about `resource` alone holds; none where the store has no value to tell it by.
     std::optional<bool> holds(const reading::Term &term, const std::string &resource, const State &state);
 
-    /// Whether nothing but its PackML state may keep `resource` from being claimed, as the store shows it: no other term about the
-    /// resource itself in its Occupying's Pre is false (not in Production, something still on it). False where it offers none.
-    bool butForItsState(const reading::Reading &reading, const std::string &resource, const State &state);
-
     /// The variables `usable` asks the store for.
     std::set<std::string> asked(const graph::Graph &graph, const reading::Reading &reading,
                                 const std::map<std::string, std::vector<std::string>> &eligible);

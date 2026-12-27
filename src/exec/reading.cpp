@@ -566,7 +566,7 @@ namespace exec::reading
             /// Releasing, which ends the occupancy while it runs, nor on the PackML commands (MODULE_COMMANDS).
             void implyOccupancy(Capability &c, const std::string &path)
             {
-                if (ofModule(c.meaning))
+                if (c.meaning == OCCUPYING || c.meaning == RELEASING || MODULE_COMMANDS.count(c.meaning))
                     return;
                 int resource = -1, occupant = -1;
                 bool unit = false;
@@ -1151,11 +1151,6 @@ namespace exec::reading
             if (held.count(submodel.value("id", "")))
                 submodels.push_back(submodel);
         return Environment(std::move(shells), std::move(submodels));
-    }
-
-    bool ofModule(const std::string &meaning)
-    {
-        return meaning == OCCUPYING || meaning == RELEASING || MODULE_COMMANDS.count(meaning) > 0;
     }
 
     Reading read(const Environment &environment, const std::set<std::string> &derived)
