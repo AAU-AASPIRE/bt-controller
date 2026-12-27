@@ -131,4 +131,9 @@ namespace exec::graph
     /// The graph of the one structure in a ProcessStructures 1.0 submodel of the Process AAS `aas`; throws
     /// std::invalid_argument if the submodel is none or holds none or several (choosing among them is not built, D77).
     Graph readGraph(const nlohmann::json &submodel, const std::string &aas);
+
+    /// The graph with no step ahead of its claim where its unit comes back (17.4): a step that may start with an Occupying,
+    /// and is made again to the same place under the same claim, waits for the Occupying to end instead. The task on the
+    /// resource goes by the same graph: gone for now, it needs the place again, and who waits there would be in its way.
+    Graph withoutGoingAheadOfAReturn(Graph graph);
 }

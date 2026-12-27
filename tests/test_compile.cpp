@@ -583,6 +583,46 @@ TEST(Compile, ADerivedBooleanIsAskedByWhatItHolds)
     EXPECT_THROW(moveWithPost(deriving("urn:Charged", {}), {asked("urn:Charged", "eq", yes)}), exec::compile::Refused);
 }
 
+TEST(Compile, NothingGoesAheadToAPlaceThatTheUnitOnItComesBackTo)
+{
+    // The vial filled twice leaves the filling module for its first stopper and keeps it: a shuttle waiting there would be in
+    // its way (Order0116). Where a unit goes once, as to inspection, and in a graph of such steps alone, nothing changes.
+    auto process = nlohmann::json::array();
+    const auto given = load("two_fills_envs.json");
+    for (const auto &env : given["envs"])
+        if (env["assetAdministrationShells"][0]["id"] == AAS + "Order0001Process")
+            process.push_back(env);
+    const auto made = exec::reading::Environment::fromEnvironments(process);
+    exec::graph::Graph graph;
+    for (const auto &sm : made.submodels())
+        if (sm.value("idShort", "") == "ProcessStructures")
+            graph = exec::graph::readGraph(sm, made.shells()[0]["id"]);
+    using exec::graph::Relation;
+    const auto between = [](const exec::graph::Graph &g, const std::string &first, const std::string &second)
+    {
+        std::multiset<Relation> found;
+        for (const auto &e : g.edges)
+            if (e.first == path(first) && e.second == path(second))
+                found.insert(e.relation);
+        return found;
+    };
+    const std::multiset<Relation> ahead = {Relation::StartToStart, Relation::EndToEnd}, once = {Relation::EndToStart};
+    const auto changed = exec::graph::withoutGoingAheadOfAReturn(graph);
+    for (const auto &[claim, move] : {std::pair{"Occupying_FillingModule", "MoveToPosition_2"}, {"Occupying_StopperingModule", "MoveToPosition_3"}})
+    {
+        EXPECT_EQ(between(graph, claim, move), ahead) << claim;
+        EXPECT_EQ(between(changed, claim, move), once) << claim;
+    }
+    EXPECT_EQ(between(changed, "Occupying_InspectionModule", "MoveToPosition_6"), ahead);
+    EXPECT_EQ(between(changed, "Occupying_UnloadingModule", "MoveToPosition_7"), ahead);
+
+    const auto plain = overlapping();
+    const auto same = exec::graph::withoutGoingAheadOfAReturn(plain);
+    ASSERT_EQ(same.edges.size(), plain.edges.size());
+    for (size_t i = 0; i < same.edges.size(); ++i)
+        EXPECT_EQ(same.edges[i].relation, plain.edges[i].relation) << same.edges[i].path;
+}
+
 TEST(Compile, WhatIsInAUnitFollowsFromTheEntryEachStepPutsIn)
 {
     // A vial filled twice and stoppered twice, of the same liquid and the same stopper (D91; planned by pddl-planner on the lab's

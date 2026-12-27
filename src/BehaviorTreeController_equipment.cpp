@@ -76,7 +76,7 @@ namespace
                 structures = &submodel;
         if (!structures)
             return "";
-        const auto graph = exec::graph::readGraph(*structures, pid);
+        const auto graph = exec::graph::withoutGoingAheadOfAReturn(exec::graph::readGraph(*structures, pid));
         const auto info = exec::compile::processInformation(process);
         if (info.line.empty() || info.product.empty())
             throw std::runtime_error(pid + "'s ProcessInformation names no Line or no Product");

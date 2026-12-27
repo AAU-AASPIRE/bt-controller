@@ -513,4 +513,67 @@ namespace exec::graph
         graph.findings.erase(std::unique(graph.findings.begin(), graph.findings.end()), graph.findings.end());
         return graph;
     }
+
+    Graph withoutGoingAheadOfAReturn(Graph graph)
+    {
+        const std::string occupying = "https://smartproductionlab.aau.dk/semantics/Occupying";
+        const auto after = graph.after();
+        const auto reached = [&](const std::string &from)
+        {
+            std::set<std::string> seen;
+            std::vector<std::string> open = {from};
+            while (!open.empty())
+            {
+                const auto at = open.back();
+                open.pop_back();
+                if (const auto it = after.find(at); it != after.end())
+                    for (const auto &next : it->second)
+                        if (seen.insert(next).second)
+                            open.push_back(next);
+            }
+            return seen;
+        };
+        const auto claims = [&](const std::string &path, const std::string &role)
+        {
+            const auto &process = graph.processes.at(path);
+            return process.capability == occupying && process.binding && process.binding->role == role;
+        };
+        std::set<std::pair<std::string, std::string>> back; // an Occupying, the step that starts with it
+        for (const auto &e : graph.edges)
+        {
+            const auto first = graph.processes.find(e.first), second = graph.processes.find(e.second);
+            if (e.relation != Relation::StartToStart || first == graph.processes.end() || second == graph.processes.end() ||
+                !first->second.binding || !second->second.binding || !claims(e.first, first->second.binding->role))
+                continue;
+            const auto &role = first->second.binding->role;
+            const auto &step = second->second;
+            const auto later = reached(e.second);
+            const auto again = [&](const std::string &path)
+            {
+                const auto &other = graph.processes.at(path);
+                if (path == e.second || other.capability != step.capability || !other.binding)
+                    return false;
+                bool there = false;
+                for (const auto &[i, subject] : step.binding->subjects)
+                {
+                    if (subject.role != role)
+                        continue;
+                    const auto same = other.binding->subjects.find(i);
+                    if (same == other.binding->subjects.end() || same->second.role != role || same->second.path != subject.path)
+                        return false;
+                    there = true;
+                }
+                // Claimed anew in between, it has let go of the resource before: it comes back in its turn.
+                return there && std::none_of(later.begin(), later.end(), [&](const std::string &p)
+                                             { return p != e.first && claims(p, role) && reached(p).count(path); });
+            };
+            if (std::any_of(later.begin(), later.end(), again))
+                back.insert({e.first, e.second});
+        }
+        std::erase_if(graph.edges, [&](const Edge &e) { return e.relation == Relation::EndToEnd && back.count({e.first, e.second}); });
+        for (auto &e : graph.edges)
+            if (e.relation == Relation::StartToStart && back.count({e.first, e.second}))
+                e.relation = Relation::EndToStart;
+        return graph;
+    }
 }
