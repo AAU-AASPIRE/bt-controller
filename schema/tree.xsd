@@ -116,9 +116,11 @@
             <xs:element name="Finally" type="FinallyType"/>
             <xs:element name="ForceFailure" type="ForceFailureType"/>
             <xs:element name="ForceSuccess" type="ForceSuccessType"/>
+            <xs:element name="Hold" type="HoldType"/>
             <xs:element name="IfThenElse" type="IfThenElseType"/>
             <xs:element name="Inverter" type="InverterType"/>
             <xs:element name="KeepRunningUntilFailure" type="KeepRunningUntilFailureType"/>
+            <xs:element name="LetGo" type="LetGoType"/>
             <xs:element name="LoopBool" type="LoopBoolType"/>
             <xs:element name="LoopDouble" type="LoopDoubleType"/>
             <xs:element name="LoopInt" type="LoopIntType"/>
@@ -244,6 +246,13 @@
         <xs:group ref="oneNodeGroup" minOccurs="1" maxOccurs="1"/>
         <xs:attributeGroup ref="commonAttributeGroup"/>
     </xs:complexType>
+    <xs:complexType name="HoldType">
+        <xs:attributeGroup ref="commonAttributeGroup"/>
+        <xs:attribute name="held" use="required"/>
+        <xs:attribute name="resource" type="stringOrBlackboardType" use="required"/>
+        <xs:attribute name="task" type="stringOrBlackboardType" default="{task}"/>
+        <xs:attribute name="timeout_ms" type="integerOrBlackboardType" default="900000"/>
+    </xs:complexType>
     <xs:complexType name="IfThenElseType">
         <xs:group ref="oneNodeGroup" minOccurs="0" maxOccurs="unbounded"/>
         <xs:attributeGroup ref="commonAttributeGroup"/>
@@ -255,6 +264,11 @@
     <xs:complexType name="KeepRunningUntilFailureType">
         <xs:group ref="oneNodeGroup" minOccurs="1" maxOccurs="1"/>
         <xs:attributeGroup ref="commonAttributeGroup"/>
+    </xs:complexType>
+    <xs:complexType name="LetGoType">
+        <xs:attributeGroup ref="commonAttributeGroup"/>
+        <xs:attribute name="resource" type="stringOrBlackboardType" use="required"/>
+        <xs:attribute name="task" type="stringOrBlackboardType" default="{task}"/>
     </xs:complexType>
     <xs:complexType name="LoopBoolType">
         <xs:group ref="oneNodeGroup" minOccurs="1" maxOccurs="1"/>

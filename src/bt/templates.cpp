@@ -1,4 +1,4 @@
-// The leaf templates (plan 4.14 step 7 (c)): every leaf of a process graph is one of two SubTrees, so that the
+// The leaf templates (plan 4.14 step 7 (c)): every leaf of a process graph is one of these SubTrees, so that the
 // conditions, the effects and the call are put together the same way in every tree, and a compiled tree only says what
 // differs from leaf to leaf (its queries, its capability, its subjects).
 #include "bt/nodes.h"
@@ -68,7 +68,8 @@ namespace bt_nodes
         // the store does not show it yet); any other failure fails the leaf (open question 24). What waits only for the turn
         // (a StartToStart edge from it: the task's way there, D82) begins as soon as it has come, where nobody is on the
         // resource but a task that leaves by its own graph (`approach`, asked once); else once the resource is occupied.
-        const std::string claim = R"(
+        const auto claimFor = [&](const std::string &occupant)
+        { return R"(
           <Sequence name="Claim">
             <Script name="Claim begins" code="_claim_failed:=false"/>
             <RetryUntilSuccessful name="Until the resource serves the task" num_attempts="-1">
@@ -77,8 +78,8 @@ namespace bt_nodes
                   <Script name="Claim clears the error" code="error:=''"/>
                   <AwaitQuery name="Free of other tasks"
                               query="ASK { FILTER NOT EXISTS { GRAPH &lt;)" + state_graph + R"(&gt; { $occupied &lt;)" +
-                                  occupied_by + R"(&gt; ?other } FILTER(?other != $task) } }"
-                              bindings="occupied={occupies};task={task}" timeout_ms="{wait_ms}" phase="cond-wait" check="Pre"/>)" +
+                                  occupied_by + R"(&gt; ?other } FILTER(?other != $)" + occupant + R"() } }"
+                              bindings="occupied={occupies};)" + occupant + "={" + occupant + R"(}" timeout_ms="{wait_ms}" phase="cond-wait" check="Pre"/>)" +
                                   std::string(SKILL) + R"(
                 </Sequence>
                 <Sequence name="Claim failed otherwise">
@@ -92,29 +93,71 @@ namespace bt_nodes
               </Fallback>
             </RetryUntilSuccessful>
             <ScriptCondition name="Claimed" code="_claim_failed == false"/>
-          </Sequence>)";
+          </Sequence>)"; };
+        const std::string claim = claimFor("task");
+        const auto approach = [](const std::string &occupant)
+        { return R"(
+        <ForceSuccess name="What waits for the turn">
+          <Sequence name="The turn has come">
+            <ScriptCondition name="Something waits" code="approach != ''"/>
+            <Bind name="Free, or with a unit" query="{approach}" bindings="occupied={occupies};)" + occupant + "={" + occupant + R"(}"/>
+            <Script name="May begin" code="begun:='ran'"/>
+          </Sequence>
+        </ForceSuccess>)"; };
+        // Where the graph does not say when a resource is occupied (D93), the run keeps which of its units has what: a use
+        // begins (TakeLeaf) in the unit's turn, once no other unit of the run has the resource, and the resource is occupied for the
+        // run where it is not already; it ends (FreeLeaf) once what was there is gone. HoldLeaf and GiveLeaf are those of a
+        // resource nothing is called of. The unit does not have it where the taking fails.
+        const std::string hold = approach("session") + R"(
+        <Hold name="No other unit has it" resource="{occupies}" held="{held}" timeout_ms="{wait_ms}"/>)";
+        const std::string begins = R"(
+    <Step node="{node}" resource="{resource}" role="{role}">
+      <WaitTurn name="Turn" resource="{occupies}">
+      <Sequence>)" + hold + R"(
+        <Fallback name="Taken, or let go">
+        <Sequence name="Take">)", begun = R"(
+        </Sequence>
+        <Sequence name="Not taken">
+          <LetGo name="Let go" resource="{occupies}"/>
+          <AlwaysFailure name="Failed"/>
+        </Sequence>
+        </Fallback>
+      </Sequence>
+      </WaitTurn>
+    </Step>)";
+        const std::string serves = R"(
+          <Fallback name="It serves the run">
+            <Bind name="Already" query="SELECT ?serves WHERE { GRAPH &lt;)" + state_graph + R"(&gt; { $occupied &lt;)" + occupied_by +
+                                   R"(&gt; ?serves FILTER(?serves = $session) } }" bindings="occupied={occupies};session={session}"/>)" +
+                                   claimFor("session") + R"(
+          </Fallback>)";
+        const std::string let_go = R"(
+        <LetGo name="Let go" resource="{occupies}"/>)";
+        const std::string call = std::string(R"(
+        <ReactiveSequence name="While the call runs">)") + INVARIANT + ENDS_AFTER + SKILL + R"(
+          </EndsAfter>
+        </ReactiveSequence>)";
+        const std::string turn_ports = R"(
+      <input_port name="occupies">the resource the task occupies: its IRI, or {key}</input_port>
+      <input_port name="approach" default="">a SELECT on $occupied and who it is occupied for ($task or $session): a row where what waits for its turn may begin once it has come, its ?held whether another task is on the resource still</input_port>
+      <inout_port name="begun">the flag those wait for: "ran"</inout_port>
+      <inout_port name="held">that ?held: "true" or "false"</inout_port>
+      <input_port name="wait_ms" default="900000">how long to wait for another task to release it (a skill's longest run)</input_port>
+      <input_port name="retry_ms" default="200">the pause before a refused claim is made again</input_port>)";
+        const std::string give_ports = R"(
+      <input_port name="occupies">the resource the task has: its IRI, or {key}</input_port>)";
 
         return std::string(R"(<root BTCPP_format="4">
   <BehaviorTree ID="Leaf">
     <Step node="{node}" resource="{resource}" role="{role}">
-      <Sequence>)") + CONDITIONS_BEFORE + R"(
-        <ReactiveSequence name="While the call runs">)" + INVARIANT + ENDS_AFTER + SKILL + R"(
-          </EndsAfter>
-        </ReactiveSequence>)" + CONDITIONS_AFTER + R"(
+      <Sequence>)") + CONDITIONS_BEFORE + call + CONDITIONS_AFTER + R"(
       </Sequence>
     </Step>
   </BehaviorTree>
   <BehaviorTree ID="OccupyLeaf">
     <Step node="{node}" resource="{resource}" role="{role}">
       <WaitTurn name="Turn" resource="{occupies}">
-      <Sequence>)" + CONDITIONS_BEFORE + R"(
-        <ForceSuccess name="What waits for the turn">
-          <Sequence name="The turn has come">
-            <ScriptCondition name="Something waits" code="approach != ''"/>
-            <Bind name="Free, or with a unit" query="{approach}" bindings="occupied={occupies};task={task}"/>
-            <Script name="May begin" code="begun:='ran'"/>
-          </Sequence>
-        </ForceSuccess>
+      <Sequence>)" + CONDITIONS_BEFORE + approach("task") + R"(
         <ReactiveSequence name="While the call runs">)" + INVARIANT + ENDS_AFTER + claim + R"(
           </EndsAfter>
         </ReactiveSequence>)" + CONDITIONS_AFTER + R"(
@@ -122,16 +165,38 @@ namespace bt_nodes
       </WaitTurn>
     </Step>
   </BehaviorTree>
+  <BehaviorTree ID="TakeLeaf">)" + begins + R"(
+          <Script name="Nothing asked yet" code="outcome:=''; error:=''"/>)" + CONDITIONS_BEFORE + R"(
+        <ReactiveSequence name="While the call runs">)" + INVARIANT + ENDS_AFTER + serves + R"(
+          </EndsAfter>
+        </ReactiveSequence>)" + CONDITIONS_AFTER + begun + R"(
+  </BehaviorTree>
+  <BehaviorTree ID="HoldLeaf">)" + begins + CONDITIONS_BEFORE + begun + R"(
+  </BehaviorTree>
+  <BehaviorTree ID="FreeLeaf">
+    <Step node="{node}" resource="{resource}" role="{role}">
+      <Sequence>)" + CONDITIONS_BEFORE + call + CONDITIONS_AFTER + let_go + R"(
+      </Sequence>
+    </Step>
+  </BehaviorTree>
+  <BehaviorTree ID="GiveLeaf">
+    <Step node="{node}" resource="{resource}" role="{role}">
+      <Sequence>)" + CONDITIONS_BEFORE + let_go + R"(
+      </Sequence>
+    </Step>
+  </BehaviorTree>
   <TreeNodesModel>
     <SubTree ID="Leaf">)" + PORTS + R"(
     </SubTree>
-    <SubTree ID="OccupyLeaf">)" + PORTS + R"(
-      <input_port name="occupies">the resource the task occupies: its IRI, or {key}</input_port>
-      <input_port name="approach" default="">a SELECT on $occupied and $task: a row where what waits for its turn may begin once it has come, its ?held whether another task is on the resource still</input_port>
-      <inout_port name="begun">the flag those wait for: "ran"</inout_port>
-      <inout_port name="held">that ?held: "true" or "false"</inout_port>
-      <input_port name="wait_ms" default="900000">how long to wait for another task to release it (a skill's longest run)</input_port>
-      <input_port name="retry_ms" default="200">the pause before a refused claim is made again</input_port>
+    <SubTree ID="OccupyLeaf">)" + PORTS + turn_ports + R"(
+    </SubTree>
+    <SubTree ID="TakeLeaf">)" + PORTS + turn_ports + R"(
+    </SubTree>
+    <SubTree ID="HoldLeaf">)" + PORTS + turn_ports + R"(
+    </SubTree>
+    <SubTree ID="FreeLeaf">)" + PORTS + give_ports + R"(
+    </SubTree>
+    <SubTree ID="GiveLeaf">)" + PORTS + give_ports + R"(
     </SubTree>
   </TreeNodesModel>
 </root>)";

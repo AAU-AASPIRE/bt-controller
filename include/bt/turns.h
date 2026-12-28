@@ -55,8 +55,19 @@ namespace bt_nodes
         std::string next(const std::string &resource) const;
         /// The task occupied the resource: its turn there is over.
         void taken(const std::string &resource, const std::string &task);
-        /// The task ended: its remaining turns pass to the tasks after it.
+        /// The task ended: its remaining turns pass to the tasks after it. What it has it keeps until it is let go.
         void drop(const std::string &task);
+
+        // Who has each resource (D93): the unit whose use of it has begun and not ended, by the graph's uses (exec/use.h). The
+        // resource itself knows at most which run it serves, not which of its units.
+
+        /// The task has the resource from now, where no other has: whether it does.
+        bool hold(const std::string &resource, const std::string &task);
+        void free(const std::string &resource, const std::string &task);
+        /// The task that has it; "" when none.
+        std::string holder(const std::string &resource) const;
+        std::set<std::string> heldBy(const std::string &task) const;
+        const std::map<std::string, std::string> &holders() const { return holders_; }
 
     private:
         const std::string *first(const std::string &resource) const;
@@ -68,6 +79,7 @@ namespace bt_nodes
         std::vector<std::pair<std::string, std::string>> since_;   // (resource, task) taken since the mark
         bool overtaken_ = false;
         std::set<std::string> admitted_;
+        std::map<std::string, std::string> holders_; // resource -> task
     };
 
     /// The batch blackboard's entry holding its std::shared_ptr<TurnLedger>; `@turns` from a task's tree.

@@ -691,6 +691,86 @@ TEST_F(Fixture, AnOpenStepSaysWhatItWaitsForWhileItWaits)
     EXPECT_FALSE(task->runs()[0].waiting);
 }
 
+TEST(TurnLedger, OneTaskHasAResourceUntilItLetsItGo)
+{
+    TurnLedger ledger;
+    EXPECT_TRUE(ledger.hold("urn:module", "urn:task:A"));
+    EXPECT_TRUE(ledger.hold("urn:module", "urn:task:A")) << "it has it already";
+    EXPECT_FALSE(ledger.hold("urn:module", "urn:task:B"));
+    ledger.free("urn:module", "urn:task:B");
+    EXPECT_EQ(ledger.holder("urn:module"), "urn:task:A") << "only who has it lets it go";
+    ledger.drop("urn:task:A");
+    EXPECT_EQ(ledger.heldBy("urn:task:A"), (std::set<std::string>{"urn:module"})) << "a task that failed is still there";
+    ledger.free("urn:module", "urn:task:A");
+    EXPECT_TRUE(ledger.hold("urn:module", "urn:task:B"));
+}
+
+// Where the graph does not say when a resource is occupied (D93): two units of one run at the same module.
+TEST_F(Fixture, AUnitTakesAResourceOnceTheUnitBeforeItInTheRunHasLetItGo)
+{
+    auto shared = BT::Blackboard::create();
+    auto ledger = std::make_shared<TurnLedger>();
+    shared->set(TURNS_KEY, ledger);
+    ledger->set({{MODULE, {"urn:task:A", "urn:task:B"}}});
+    std::string serves; // whom the store shows the module occupied for
+    store.rows = [&, before = store.rows](const std::string &q)
+    {
+        if (q.find("?serves") != std::string::npos)
+            return serves == "urn:run" ? std::vector<Row>{{{"serves", Term::iri(serves)}}} : std::vector<Row>{};
+        if (q.find("?held") != std::string::npos)
+            return std::vector<Row>{{{"held", Term::literal(false)}}};
+        return before(q);
+    };
+    invoker.answer = [&](const json &inputs)
+    {
+        calls.push_back(inputs);
+        serves = "urn:run";
+        return json{{"ErrorID", 0}, {"Weight", 2.0}};
+    };
+    const auto tree = [&](const std::string &task, const std::string &tag)
+    {
+        auto blackboard = BT::Blackboard::create(shared);
+        blackboard->set("task", "urn:task:" + task);
+        blackboard->set("session", std::string("urn:run"));
+        blackboard->set("unit", "urn:unit:" + task);
+        blackboard->set("module", MODULE);
+        ledger->admit("urn:task:" + task);
+        return factory.createTreeFromText(R"(<root BTCPP_format="4"><BehaviorTree ID="Unit">)" +
+            fillLeaf("", tag, tag == "TakeLeaf" ? R"(occupies="{module}" retry_ms="1" begun="{begun_00}" held="{held_00}"
+                approach="SELECT ?held WHERE { $occupied &lt;urn:p#free&gt; $session }")" : R"(occupies="{module}")") +
+            "</BehaviorTree></root>", blackboard);
+    };
+    auto a = tree("A", "TakeLeaf"), b = tree("B", "TakeLeaf");
+    ASSERT_EQ(run(a), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(calls.size(), 1u) << "the module is occupied for the run";
+    EXPECT_EQ(ledger->holder(MODULE), "urn:task:A");
+    for (int i = 0; i < 5; ++i)
+        ASSERT_EQ(b.tickOnce(), BT::NodeStatus::RUNNING) << "the store shows the run on it either way; A has it";
+    EXPECT_EQ(b.rootBlackboard()->get<std::string>("begun_00"), "ran") << "its way there may begin";
+    EXPECT_TRUE(b.rootBlackboard()->get<bool>("held_00")) << "ahead of the module";
+    ledger->free(MODULE, "urn:task:A");
+    ASSERT_EQ(run(b), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(calls.size(), 1u) << "it serves the run already";
+    EXPECT_EQ(ledger->holder(MODULE), "urn:task:B");
+    auto freed = tree("B", "FreeLeaf");
+    ASSERT_EQ(run(freed), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(calls.size(), 2u);
+    EXPECT_EQ(ledger->holder(MODULE), "");
+}
+
+TEST_F(Fixture, WhatCannotBeTakenIsLetGoAgain)
+{
+    auto shared = BT::Blackboard::create();
+    auto ledger = std::make_shared<TurnLedger>();
+    shared->set(TURNS_KEY, ledger);
+    store.rows = [before = store.rows](const std::string &q) { return q.find("?serves") != std::string::npos ? std::vector<Row>{} : before(q); };
+    invoker.answer = [](const json &) { return json{{"ErrorID", 3}}; };
+    auto t = factory.createTreeFromText(leafTree(R"(<Script code="session:='urn:run'"/>)" +
+        fillLeaf("", "TakeLeaf", R"(occupies="{module}" retry_ms="1" approach="" begun="{begun_00}" held="{held_00}")")), BT::Blackboard::create(shared));
+    EXPECT_EQ(run(t), BT::NodeStatus::FAILURE);
+    EXPECT_EQ(ledger->holder(MODULE), "");
+}
+
 TEST_F(Fixture, WithoutALedgerWaitTurnIsItsChild)
 {
     auto blackboard = BT::Blackboard::create();

@@ -906,6 +906,98 @@ namespace bt_nodes
         BT::DecoratorNode::halt();
     }
 
+    // ── Hold, LetGo ──────────────────────────────────────────────────
+
+    namespace
+    {
+        std::shared_ptr<TurnLedger> ledgerOf(const BT::TreeNode &node)
+        {
+            if (auto entry = node.config().blackboard->getAnyLocked(std::string("@") + TURNS_KEY); entry && !entry->empty())
+                return entry->cast<std::shared_ptr<TurnLedger>>();
+            return nullptr;
+        }
+    }
+
+    Hold::Hold(const std::string &name, const BT::NodeConfig &config) : BT::StatefulActionNode(name, config) {}
+
+    BT::PortsList Hold::providedPorts()
+    {
+        return {BT::InputPort<std::string>("resource", "the instance it is to have: its IRI, or {key}"),
+                BT::InputPort<std::string>("task", "{task}", "the task"),
+                BT::InputPort<unsigned>("timeout_ms", 900000, "how long another may still have it"),
+                BT::BidirectionalPort("held", "true where another task had it")};
+    }
+
+    BT::NodeStatus Hold::onStart()
+    {
+        for_.clear();
+        since_ = trace::Clock::now();
+        deadline_ = timing::Steady::now() + std::chrono::milliseconds(getInput<unsigned>("timeout_ms").value_or(900000));
+        return onRunning();
+    }
+
+    BT::NodeStatus Hold::onRunning()
+    {
+        const auto ledger = ledgerOf(*this);
+        const std::string resource = required(*this, "resource"), task = required(*this, "task");
+        if (!ledger || ledger->hold(resource, task))
+        {
+            waited(false);
+            return BT::NodeStatus::SUCCESS;
+        }
+        if (const auto holder = ledger->holder(resource); holder != for_)
+        {
+            if (for_.empty())
+                setOutput("held", true); // as the store's answer of `approach` is kept
+            for_ = holder;
+            if (auto trace = taskTrace(*this))
+            {
+                trace::TaskTrace::Waiting now;
+                now.what = trace::TaskTrace::Waiting::For::Turn;
+                now.since = since_;
+                now.resource = resource;
+                now.task = for_;
+                trace->waits(traceSpan(*this), std::move(now));
+            }
+        }
+        if (timing::Steady::now() < deadline_)
+            return BT::NodeStatus::RUNNING;
+        BT_LOG_WARN(name() << ": " << for_ << " has " << resource << " still");
+        waited(false);
+        return BT::NodeStatus::FAILURE;
+    }
+
+    void Hold::onHalted() { waited(true); }
+
+    void Hold::waited(bool halted)
+    {
+        if (for_.empty())
+            return;
+        if (auto trace = taskTrace(*this))
+        {
+            std::map<std::string, trace::Field> fields{{"waited_for", for_}};
+            if (halted)
+                fields["halted"] = true;
+            trace->waitsNoMore(traceSpan(*this));
+            trace->phase(traceSpan(*this), {"cond-wait", since_, trace::Clock::now()}, std::move(fields));
+        }
+    }
+
+    LetGo::LetGo(const std::string &name, const BT::NodeConfig &config) : BT::SyncActionNode(name, config) {}
+
+    BT::PortsList LetGo::providedPorts()
+    {
+        return {BT::InputPort<std::string>("resource", "the instance it has: its IRI, or {key}"),
+                BT::InputPort<std::string>("task", "{task}", "the task")};
+    }
+
+    BT::NodeStatus LetGo::tick()
+    {
+        if (const auto ledger = ledgerOf(*this))
+            ledger->free(required(*this, "resource"), required(*this, "task"));
+        return BT::NodeStatus::SUCCESS;
+    }
+
     // ── After ────────────────────────────────────────────────────────
 
     After::After(const std::string &name, const BT::NodeConfig &config) : BT::DecoratorNode(name, config) {}
@@ -1101,6 +1193,8 @@ namespace bt_nodes
     {
         factory.registerNodeType<Step>("Step");
         factory.registerNodeType<WaitTurn>("WaitTurn");
+        factory.registerNodeType<Hold>("Hold");
+        factory.registerNodeType<LetGo>("LetGo");
         factory.registerNodeType<EndsAfter>("EndsAfter");
         factory.registerNodeType<After>("After");
         factory.registerNodeType<MintUnit>("MintUnit");

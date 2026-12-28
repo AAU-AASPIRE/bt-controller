@@ -5,6 +5,7 @@
 #include "exec/journal.h"
 #include "state/state_store.h"
 #include "bt/turns.h"
+#include "timing.h"
 #include "trace/trace.h"
 
 #include <behaviortree_cpp/bt_factory.h>
@@ -232,6 +233,34 @@ namespace bt_nodes
         bool waited_ = false;
         trace::Clock::time_point since_;
         std::string waited_for_;
+    };
+
+    /// <Hold resource="IRI or {key}" held="{held}" timeout_ms="..."/>: the task has the resource from now (TurnLedger::hold), once
+    /// no other unit of the run has; until then it is RUNNING, the step's `cond-wait` phase in the trace, with the task it waited
+    /// for, and FAILURE where that takes longer than `timeout_ms`. `held` is "true" where another had it. Without a ledger, SUCCESS.
+    class Hold : public BT::StatefulActionNode
+    {
+    public:
+        Hold(const std::string &name, const BT::NodeConfig &config);
+        static BT::PortsList providedPorts();
+        BT::NodeStatus onStart() override;
+        BT::NodeStatus onRunning() override;
+        void onHalted() override;
+
+    private:
+        void waited(bool halted);
+        std::string for_;
+        trace::Clock::time_point since_;
+        timing::Steady::time_point deadline_;
+    };
+
+    /// <LetGo resource="IRI or {key}"/>: the task no longer has the resource (TurnLedger::free): the next unit may.
+    class LetGo : public BT::SyncActionNode
+    {
+    public:
+        LetGo(const std::string &name, const BT::NodeConfig &config);
+        static BT::PortsList providedPorts();
+        BT::NodeStatus tick() override;
     };
 
     /// A chain of a graph compiled into a tree (exec/compile.h, plan 4.14 step 7): it starts once the leaves before it

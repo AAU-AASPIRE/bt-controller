@@ -113,4 +113,30 @@ namespace bt_nodes
         for (auto &[resource, queue] : order_)
             queue.erase(std::remove(queue.begin(), queue.end(), task), queue.end());
     }
+
+    bool TurnLedger::hold(const std::string &resource, const std::string &task)
+    {
+        return holders_.emplace(resource, task).first->second == task;
+    }
+
+    void TurnLedger::free(const std::string &resource, const std::string &task)
+    {
+        if (const auto at = holders_.find(resource); at != holders_.end() && at->second == task)
+            holders_.erase(at);
+    }
+
+    std::string TurnLedger::holder(const std::string &resource) const
+    {
+        const auto at = holders_.find(resource);
+        return at == holders_.end() ? "" : at->second;
+    }
+
+    std::set<std::string> TurnLedger::heldBy(const std::string &task) const
+    {
+        std::set<std::string> found;
+        for (const auto &[resource, holder] : holders_)
+            if (holder == task)
+                found.insert(resource);
+        return found;
+    }
 }
