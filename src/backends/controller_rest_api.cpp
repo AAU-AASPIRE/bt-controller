@@ -208,6 +208,31 @@ void ControllerRestApi::start()
             res.set_content(text(answer), "application/json");
         });
 
+        // Resource: the IRI of a module the run keeps; By: who is to have it
+        const auto asked = [](const Request &req, const std::string &name) -> std::string
+        {
+            const auto body = nlohmann::json::parse(req.body, nullptr, false);
+            if (req.has_param(name))
+                return req.get_param_value(name);
+            return body.is_object() && body.contains(name) && body[name].is_string() ? body[name].get<std::string>() : "";
+        };
+        svr.Post("/operations/HandOver", [this, asked](const Request &req, Response &res)
+        {
+            const auto resource = asked(req, "Resource"), by = asked(req, "By");
+            const auto [status, answer] = controller_->HandOver(resource, by);
+            std::cout << "REST API: HandOver received, Resource=" << resource << ": " << status << std::endl;
+            res.status = status;
+            res.set_content(text(answer), "application/json");
+        });
+        svr.Post("/operations/TakeBack", [this, asked](const Request &req, Response &res)
+        {
+            const auto resource = asked(req, "Resource");
+            const auto [status, answer] = controller_->TakeBack(resource);
+            std::cout << "REST API: TakeBack received, Resource=" << resource << ": " << status << std::endl;
+            res.status = status;
+            res.set_content(text(answer), "application/json");
+        });
+
         svr.Get("/units", [this](const Request &, Response &res)
         { res.set_content(text(controller_->units()), "application/json"); });
 

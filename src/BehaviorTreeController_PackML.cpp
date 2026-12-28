@@ -283,6 +283,7 @@ void BehaviorTreeController::Starting()
         std::cout << "State: " << PackML::stateToString(PackML::State::EXECUTE) << std::endl;
         return;
     }
+    beginKeeping(pid);
     // The schedule (step 8): which instances each unit's roles get, the order on each, how many at once.
     const bool scheduled = scheduleBatch(pid, options);
     if (!no_instance_.empty())
@@ -290,6 +291,8 @@ void BehaviorTreeController::Starting()
         Aborting();
         return;
     }
+    occupyKept();
+    options.session = session_;
 
     // The unit the task is about, where it exists already (a recovery's, D66 (5)): its first task's.
     if (!given_unit.empty())
@@ -394,7 +397,7 @@ void BehaviorTreeController::Starting()
     {
         if (!state_store_)
             return std::nullopt;
-        const auto held = heldBy(unit.task);
+        const auto held = inUseBy(unit.task);
         const auto holder = holderOf(unit.unit);
         std::string names;
         for (const auto &r : held)
@@ -426,7 +429,8 @@ void BehaviorTreeController::Starting()
                 assigned = it->second;
         const auto compiled = exec::compile::compile(process.graph, process.line, process.reading, process.product, assigned,
                                                      process.declared.value_or(std::map<std::string, std::vector<std::string>>{}));
-        const auto takeout = exec::compile::takeouts(process.line, process.reading, holding);
+        const auto kept = heldBy(session_);
+        const auto takeout = exec::compile::takeouts(process.line, process.reading, holding, {kept.begin(), kept.end()});
         const auto xml = exec::compile::releases(compiled, process.graph, held, 6, 5000, takeout);
         if (xml.empty())
             return std::nullopt;
@@ -438,7 +442,7 @@ void BehaviorTreeController::Starting()
     batch_->on_released = [this](const bt_run::UnitRecord &unit, BT::NodeStatus)
     {
         std::string names;
-        const auto left = heldBy(unit.task);
+        const auto left = inUseBy(unit.task);
         for (const auto &r : left)
             names += " " + r.substr(r.rfind('/') + 1);
         try
@@ -535,7 +539,7 @@ void BehaviorTreeController::leaveUnits(const std::string &how)
             const auto trace = task_traces_.find(unit.task);
             if (trace == task_traces_.end())
                 continue; // it had ended
-            auto held = heldBy(unit.task);
+            auto held = inUseBy(unit.task);
             if (std::find(working.begin(), working.end(), unit.task) == working.end())
             {
                 journal_->deviationConcerns(unit.task + "/deviation", nodes_->writer, held); // its release does not come now
@@ -626,6 +630,7 @@ void BehaviorTreeController::Execute()
     BT::NodeStatus r;
     try
     {
+        handOver();
         r = batch_->tick();
         if (r == BT::NodeStatus::RUNNING)
             reschedule();
@@ -654,6 +659,7 @@ void BehaviorTreeController::Completing()
     std::cout << "Batch completed: " << BT::toStr(current_bt_tick_status_) << " (" << batch_->succeeded() << " of "
               << batch_->admitted() << " units succeeded)" << std::endl;
     writeRunMetrics(current_bt_tick_status_);
+    releaseKept(std::chrono::seconds(30), 3);
 }
 
 void BehaviorTreeController::Resetting()
@@ -683,6 +689,7 @@ void BehaviorTreeController::Stopping()
     if (batch_)
         batch_->halt();
     leaveUnits("stopped");
+    releaseKept(std::chrono::seconds(5), 1);
     open_calls_->noReleases();
     resolving_.reset(); // after the halt: it waits for a solve under way
     endTaskTraces("halted");
@@ -698,6 +705,7 @@ void BehaviorTreeController::Aborting()
     if (batch_)
         batch_->halt();
     leaveUnits("aborted");
+    releaseKept(std::chrono::seconds(5), 1);
     open_calls_->noReleases();
     resolving_.reset(); // after the halt: it waits for a solve under way
     endTaskTraces("halted");

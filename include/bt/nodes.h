@@ -285,8 +285,8 @@ namespace bt_nodes
     /// <EndsAfter firsts="done_03;done_04"> call </EndsAfter>: what an EndToEnd edge orders (execution model 17.1): it ends
     /// once its child has succeeded and each leaf in `firsts` has ended or is skipped (their done flags). Its child is not
     /// run again while it waits. Where one of the `held` flags is "true" as it starts (the resource one of them occupies still
-    /// served another task), how long it had run when the last of them ended is the node's `ahead_ms` in the trace. Without
-    /// `firsts` it is its child.
+    /// served another task), how long it had run when the last of them ended is the node's `ahead_ms` in the trace. With its
+    /// end the task is at the resources `arrives_at` (TurnLedger::arrived). Without `firsts` it is its child.
     class EndsAfter : public BT::DecoratorNode
     {
     public:

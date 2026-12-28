@@ -226,8 +226,10 @@
     <xs:complexType name="EndsAfterType">
         <xs:group ref="oneNodeGroup" minOccurs="1" maxOccurs="1"/>
         <xs:attributeGroup ref="commonAttributeGroup"/>
+        <xs:attribute name="arrives_at" type="stringOrBlackboardType" default=""/>
         <xs:attribute name="firsts" type="stringOrBlackboardType" default=""/>
         <xs:attribute name="held" type="stringOrBlackboardType" default=""/>
+        <xs:attribute name="task" type="stringOrBlackboardType" default="{task}"/>
     </xs:complexType>
     <xs:complexType name="FallbackType">
         <xs:group ref="oneNodeGroup" minOccurs="0" maxOccurs="unbounded"/>
@@ -474,6 +476,7 @@
     <xs:complexType name="WaitTurnType">
         <xs:group ref="oneNodeGroup" minOccurs="1" maxOccurs="1"/>
         <xs:attributeGroup ref="commonAttributeGroup"/>
+        <xs:attribute name="coming" type="stringOrBlackboardType" default=""/>
         <xs:attribute name="resource" type="stringOrBlackboardType" use="required"/>
         <xs:attribute name="task" type="stringOrBlackboardType" default="{task}"/>
     </xs:complexType>

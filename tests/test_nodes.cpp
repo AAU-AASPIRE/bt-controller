@@ -416,6 +416,8 @@ namespace
                (more.find("pre_awaited=") == std::string::npos ? " pre_awaited=\"\" started_with=\"\"" : "") +
                (more.find("ends_after=") == std::string::npos ? " ends_after=\"\"" : "") +
                (more.find("ahead_of=") == std::string::npos ? " ahead_of=\"\"" : "") +
+               (more.find("arrives_at=") == std::string::npos ? " arrives_at=\"\"" : "") +
+               (tag == "OccupyLeaf" && more.find("coming=") == std::string::npos ? " coming=\"\"" : "") +
                (tag == "OccupyLeaf" && more.find("approach=") == std::string::npos ? " approach=\"\"" : "") + "/>";
     }
 
@@ -451,7 +453,7 @@ TEST_F(Fixture, ALeafLeavesOutWhatItDoesNotNeed)
 {
     auto t = factory.createTreeFromText(leafTree(R"(<SubTree ID="Leaf" _autoremap="true" )" + SKILL + R"( node="Fill_1"
         resource="" role="" bindings="" pre="" start="" pre_awaited="" started_with="" invariant="" post="" call="" parameters=""
-        results="" outcomes="" ends_after="" ahead_of="" planned="InTolerance"/>)"));
+        results="" outcomes="" ends_after="" ahead_of="" arrives_at="" planned="InTolerance"/>)"));
     ASSERT_EQ(run(t), BT::NodeStatus::SUCCESS);
     EXPECT_EQ(asked(store, "ask ").size(), 0u) << "no condition to check";
     EXPECT_EQ(asked(store, "update ").size(), 0u) << "no effect to write";
@@ -691,6 +693,36 @@ TEST_F(Fixture, AnOpenStepSaysWhatItWaitsForWhileItWaits)
     EXPECT_FALSE(task->runs()[0].waiting);
 }
 
+TEST(TurnLedger, TheNextTurnComesOnceTheOneBeforeIsThere)
+{
+    TurnLedger ledger;
+    ledger.set({{"urn:filling", {"1", "3", "1"}}});
+    for (const auto *task : {"1", "3"})
+        ledger.admit(task);
+    ledger.passes("urn:filling", "1");
+    ledger.hold("urn:filling", "1");
+    ledger.taken("urn:filling", "1", true);
+    EXPECT_FALSE(ledger.mayOccupy("urn:filling", "3")) << "it has it, and is on its way there: 3 might be there first, and 1 never";
+    EXPECT_EQ(ledger.next("urn:filling"), "1");
+    EXPECT_FALSE(ledger.idle("urn:filling"));
+    ledger.mark();
+    EXPECT_TRUE(ledger.replace({{"urn:filling", {"3", "1"}}})) << "its turn is over: an order made since names only its next one";
+    EXPECT_FALSE(ledger.mayOccupy("urn:filling", "3"));
+    ledger.arrived("urn:filling", "3");
+    EXPECT_FALSE(ledger.mayOccupy("urn:filling", "3")) << "that was another";
+    ledger.arrived("urn:filling", "1");
+    EXPECT_TRUE(ledger.mayOccupy("urn:filling", "3")) << "it may set off while 1 is served";
+
+    ledger.taken("urn:filling", "3", true);
+    ledger.drop("3");
+    EXPECT_TRUE(ledger.mayOccupy("urn:filling", "1")) << "one that ended on the way comes no more";
+    ledger.free("urn:filling", "1");
+    ledger.hold("urn:filling", "1");
+    ledger.taken("urn:filling", "1", true);
+    ledger.free("urn:filling", "1");
+    EXPECT_TRUE(ledger.idle("urn:filling")) << "nor one that let it go before it was there";
+}
+
 TEST(TurnLedger, OneTaskHasAResourceUntilItLetsItGo)
 {
     TurnLedger ledger;
@@ -703,6 +735,36 @@ TEST(TurnLedger, OneTaskHasAResourceUntilItLetsItGo)
     EXPECT_EQ(ledger.heldBy("urn:task:A"), (std::set<std::string>{"urn:module"})) << "a task that failed is still there";
     ledger.free("urn:module", "urn:task:A");
     EXPECT_TRUE(ledger.hold("urn:module", "urn:task:B"));
+}
+
+TEST(TurnLedger, NoTurnComesWhereAFailedTaskStillIsOrWhatAPersonIsToHave)
+{
+    TurnLedger ledger;
+    ledger.admit("urn:task:A");
+    ledger.admit("urn:task:B");
+    ledger.set({{"urn:module", {"urn:task:A", "urn:task:B"}}});
+    ledger.passes("urn:module", "urn:task:A");
+    ledger.setAside("urn:module", "somebody");
+    EXPECT_FALSE(ledger.idle("urn:module")) << "A is on its way there";
+    ASSERT_TRUE(ledger.hold("urn:module", "urn:task:A")) << "and goes on";
+    ledger.taken("urn:module", "urn:task:A");
+    EXPECT_FALSE(ledger.idle("urn:module"));
+    EXPECT_FALSE(ledger.mayOccupy("urn:module", "urn:task:B"));
+    EXPECT_FALSE(ledger.mayOccupy("urn:module", "urn:task:C")) << "nor one the order does not name";
+    EXPECT_EQ(ledger.next("urn:module"), "somebody");
+    ledger.free("urn:module", "urn:task:A");
+    EXPECT_TRUE(ledger.idle("urn:module"));
+    EXPECT_FALSE(ledger.mayOccupy("urn:module", "urn:task:B"));
+    ledger.giveBack("urn:module");
+    EXPECT_TRUE(ledger.mayOccupy("urn:module", "urn:task:B"));
+
+    ASSERT_TRUE(ledger.hold("urn:module", "urn:task:A"));
+    EXPECT_TRUE(ledger.mayOccupy("urn:module", "urn:task:B")) << "A leaves it by itself: B may set off, and waits for it there";
+    ledger.drop("urn:task:A");
+    EXPECT_FALSE(ledger.mayOccupy("urn:module", "urn:task:B")) << "A has failed there";
+    EXPECT_EQ(ledger.next("urn:module"), "urn:task:A");
+    ledger.free("urn:module", "urn:task:A");
+    EXPECT_TRUE(ledger.mayOccupy("urn:module", "urn:task:B"));
 }
 
 // Where the graph does not say when a resource is occupied (D93): two units of one run at the same module.
@@ -736,8 +798,8 @@ TEST_F(Fixture, AUnitTakesAResourceOnceTheUnitBeforeItInTheRunHasLetItGo)
         blackboard->set("module", MODULE);
         ledger->admit("urn:task:" + task);
         return factory.createTreeFromText(R"(<root BTCPP_format="4"><BehaviorTree ID="Unit">)" +
-            fillLeaf("", tag, tag == "TakeLeaf" ? R"(occupies="{module}" retry_ms="1" begun="{begun_00}" held="{held_00}"
-                approach="SELECT ?held WHERE { $occupied &lt;urn:p#free&gt; $session }")" : R"(occupies="{module}")") +
+            fillLeaf("", tag, tag == "TakeLeaf" ? R"(occupies="{module}" occupant="{session}" retry_ms="1" begun="{begun_00}" held="{held_00}"
+                approach="SELECT ?held WHERE { $occupied &lt;urn:p#free&gt; $occupant }")" : R"(occupies="{module}")") +
             "</BehaviorTree></root>", blackboard);
     };
     auto a = tree("A", "TakeLeaf"), b = tree("B", "TakeLeaf");
@@ -752,6 +814,11 @@ TEST_F(Fixture, AUnitTakesAResourceOnceTheUnitBeforeItInTheRunHasLetItGo)
     ASSERT_EQ(run(b), BT::NodeStatus::SUCCESS);
     EXPECT_EQ(calls.size(), 1u) << "it serves the run already";
     EXPECT_EQ(ledger->holder(MODULE), "urn:task:B");
+    auto given = tree("B", "GiveLeaf");
+    ASSERT_EQ(run(given), BT::NodeStatus::SUCCESS);
+    EXPECT_EQ(calls.size(), 1u) << "the run keeps the module: only that B is done there is written down";
+    EXPECT_EQ(ledger->holder(MODULE), "");
+    ASSERT_TRUE(ledger->hold(MODULE, "urn:task:B"));
     auto freed = tree("B", "FreeLeaf");
     ASSERT_EQ(run(freed), BT::NodeStatus::SUCCESS);
     EXPECT_EQ(calls.size(), 2u);
@@ -766,7 +833,7 @@ TEST_F(Fixture, WhatCannotBeTakenIsLetGoAgain)
     store.rows = [before = store.rows](const std::string &q) { return q.find("?serves") != std::string::npos ? std::vector<Row>{} : before(q); };
     invoker.answer = [](const json &) { return json{{"ErrorID", 3}}; };
     auto t = factory.createTreeFromText(leafTree(R"(<Script code="session:='urn:run'"/>)" +
-        fillLeaf("", "TakeLeaf", R"(occupies="{module}" retry_ms="1" approach="" begun="{begun_00}" held="{held_00}")")), BT::Blackboard::create(shared));
+        fillLeaf("", "TakeLeaf", R"(occupies="{module}" occupant="{session}" retry_ms="1" approach="" begun="{begun_00}" held="{held_00}")")), BT::Blackboard::create(shared));
     EXPECT_EQ(run(t), BT::NodeStatus::FAILURE);
     EXPECT_EQ(ledger->holder(MODULE), "");
 }

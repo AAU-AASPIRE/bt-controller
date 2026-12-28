@@ -240,8 +240,11 @@ TEST(Compile, ALeafMayStartWithTheClaimBeforeItAndEndsNoEarlier)
     EXPECT_NE(occupy.find("held=\"{held_" + two(claim) + "}\""), std::string::npos) << occupy;
     EXPECT_NE(leaf.find("ahead_of=\"held_" + two(claim) + "\""), std::string::npos) << leaf;
     EXPECT_NE(occupy.find("approach=\"SELECT "), std::string::npos) << occupy;
+    EXPECT_NE(leaf.find("arrives_at=\"" + compiled.leaves.at(claim).at("occupies") + "\""), std::string::npos) << leaf;
+    EXPECT_NE(occupy.find("coming=\"true\""), std::string::npos) << occupy << ": the next one's turn comes once this one is there";
     const auto other = tag("<SubTree", "node=\"" + compiled.leaves.at(path("Occupying_CappingModule")).at("node") + "\"");
     EXPECT_NE(other.find("approach=\"\""), std::string::npos) << other << ": nothing waits for its turn, nothing is asked";
+    EXPECT_NE(other.find("coming=\"\""), std::string::npos) << other;
 }
 
 namespace

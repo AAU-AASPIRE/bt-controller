@@ -274,6 +274,11 @@ namespace exec::graph
         return found;
     }
 
+    bool Graph::kept(const std::string &role) const
+    {
+        return std::any_of(uses.begin(), uses.end(), [&](const auto &use) { return use.kept && use.role == role; });
+    }
+
     bool Graph::startsBefore(const std::string &first, const std::string &second) const
     {
         using Event = std::pair<std::string, bool>; // a process, and whether it is its end

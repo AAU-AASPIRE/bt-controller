@@ -240,6 +240,10 @@ TEST_F(Fixture, EachUnitIsMadeByATaskOfTheProcess)
     }
     EXPECT_EQ(bt_run::taskIri(process + "/", "x"), process + "/tasks/x");
     EXPECT_EQ(bt_run::taskIri("", "x"), "urn:uuid:x");
+    EXPECT_EQ(bt_run::runIri(process, "x"), process + "/runs/x");
+    EXPECT_TRUE(bt_run::isRun(process + "/runs/x"));
+    EXPECT_FALSE(bt_run::isRun(process + "/tasks/x"));
+    EXPECT_FALSE(bt_run::isRun("urn:uuid:x"));
 }
 
 TEST_F(Fixture, HaltingStopsEveryRunningInstance)

@@ -192,28 +192,68 @@ TEST(Use, OnEveryWayThroughTheGraphEachUseThatBeganEnds)
     }
 }
 
-TEST(Use, ItsTreeTakesAndGivesBackAndAsksForTheRunsControlOnly)
+TEST(Use, TheRunKeepsWhatStandsAndEachUnitTakesWhatMoves)
 {
     const auto &f = twoFills();
     const auto compiled = exec::compile::compile(derived(), f.line, f.reading, f.product);
     EXPECT_TRUE(leaves(compiled, "OccupyLeaf").empty());
     EXPECT_EQ(leaves(compiled, "TakeLeaf").size(), derived().uses.size());
     EXPECT_TRUE(leaves(compiled, "HoldLeaf").empty()) << "every resource of the lab offers to be occupied";
-    std::size_t frees = 0;
+    std::size_t frees = 0, gives = 0;
     for (const auto &use : derived().uses)
-        frees += use.frees.size();
-    EXPECT_EQ(leaves(compiled, "FreeLeaf").size(), frees);
+    {
+        EXPECT_EQ(use.kept, use.role != "PlanarShuttle") << use.role;
+        EXPECT_EQ(derived().kept(use.role), use.kept);
+        (use.kept ? gives : frees) += use.frees.size();
+    }
+    EXPECT_GT(frees, 0u);
+    EXPECT_EQ(leaves(compiled, "FreeLeaf").size(), frees) << "a unit's shuttle is released once the vial is off it";
+    EXPECT_EQ(leaves(compiled, "GiveLeaf").size(), gives) << "a module stays occupied";
     for (const auto &[path, attributes] : compiled.leaves)
     {
-        EXPECT_EQ(attributes.at("bindings").find("{task}"), std::string::npos) << path << ": " << attributes.at("bindings");
-        EXPECT_EQ(attributes.at("subjects").find("\"task\""), std::string::npos) << path << ": calls are made in the run's session";
-        if (!derived().processes.at(path).derived)
-            EXPECT_TRUE(attributes.at("pre").find("OccupiedBy") == std::string::npos ||
-                        attributes.at("bindings").find("{session}") != std::string::npos) << path;
+        const auto &process = derived().processes.at(path);
+        const bool kept = derived().kept(process.binding->role);
+        EXPECT_EQ(attributes.at("subjects").find(kept ? "\"task\"" : "\"session\""), std::string::npos)
+            << path << ": its calls are made in the session it is occupied for";
+        if (attributes.at("ID") == "TakeLeaf")
+            EXPECT_EQ(attributes.at("occupant"), kept ? "{session}" : "{task}") << path;
+        if (attributes.at("ID") == "GiveLeaf")
+        {
+            EXPECT_EQ(attributes.at("pre").find("OccupiedBy"), std::string::npos) << path << ": " << attributes.at("pre");
+            EXPECT_EQ(attributes.at("post"), "") << path;
+        }
     }
+    // Loading asks that the shuttle that gets the vial is the unit's own, and that its module is the run's.
+    const auto loading = std::find_if(compiled.leaves.begin(), compiled.leaves.end(), [](const auto &l) { return l.first.find("/Loading") != std::string::npos &&
+                                                                                                              l.second.at("ID") == "Leaf"; });
+    ASSERT_NE(loading, compiled.leaves.end());
+    EXPECT_NE(loading->second.at("pre").find("OccupiedBy"), std::string::npos) << loading->second.at("pre");
+    EXPECT_NE(loading->second.at("bindings").find("{task}"), std::string::npos) << loading->second.at("bindings");
+    EXPECT_NE(loading->second.at("bindings").find("{session}"), std::string::npos) << loading->second.at("bindings");
     // a module is given back once the carrier has left it: it is no longer where the module is (its Location is derived)
     const auto &free = compiled.leaves.at(derived().uses.front().frees.front());
     EXPECT_NE(free.at("pre").find("AbsoluteX"), std::string::npos) << free.at("pre");
+}
+
+TEST(Use, TheRunOccupiesWhatItKeepsAtOnceAndAFailedUnitsUseOfItEndsWithoutACall)
+{
+    const auto &f = twoFills();
+    const auto xml = exec::compile::occupies(f.line, f.reading, {AAS + "FillingModule", AAS + "StopperingModule", "urn:offers:nothing"});
+    EXPECT_NE(xml.find("Occupy FillingModule"), std::string::npos) << xml;
+    EXPECT_NE(xml.find("Occupy StopperingModule"), std::string::npos) << xml;
+    EXPECT_NE(xml.find("&quot;session&quot;"), std::string::npos) << xml;
+    EXPECT_EQ(xml.find("OccupyLeaf"), std::string::npos) << "it waits for nobody";
+    EXPECT_EQ(exec::compile::occupies(f.line, f.reading, {"urn:offers:nothing"}), "");
+
+    const auto compiled = exec::compile::compile(derived(), f.line, f.reading, f.product);
+    const auto released = exec::compile::releases(compiled, derived(), {AAS + "FillingModule"});
+    EXPECT_NE(released.find("GiveLeaf"), std::string::npos) << released;
+    EXPECT_EQ(released.find("FreeLeaf"), std::string::npos) << released;
+    EXPECT_EQ(released.find("AbsoluteX"), std::string::npos) << "its shuttle need not have left\n" << released;
+
+    const auto ended = exec::compile::frees(f.line, f.reading, {AAS + "FillingModule"}, "", 1, 250, true);
+    EXPECT_NE(ended.find("Release FillingModule"), std::string::npos) << "as the run ends: about no unit";
+    EXPECT_EQ(ended.find("HeldBy"), std::string::npos) << ended;
 }
 
 TEST(Use, AResourceNothingIsCalledOfIsStillOneUnitsAtATime)
@@ -230,7 +270,7 @@ TEST(Use, AResourceNothingIsCalledOfIsStillOneUnitsAtATime)
     EXPECT_EQ(leaves(compiled, "HoldLeaf").size(), 2u);
     ASSERT_FALSE(leaves(compiled, "GiveLeaf").empty());
     for (const auto &[path, attributes] : compiled.leaves)
-        if (attributes.at("ID") == "GiveLeaf")
+        if (attributes.at("ID") == "GiveLeaf" && attributes.at("resource") == AAS + "FillingModule")
             EXPECT_NE(attributes.at("pre").find("AbsoluteX"), std::string::npos) << path << ": what was there is gone";
     // its other leaves do not ask what it cannot show
     for (const auto &[path, attributes] : compiled.leaves)

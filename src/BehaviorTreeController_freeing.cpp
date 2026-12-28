@@ -33,7 +33,7 @@ namespace
 std::vector<std::string> BehaviorTreeController::heldBy(const std::string &task)
 {
     std::vector<std::string> held;
-    if (state_store_)
+    if (state_store_ && !task.empty())
         for (const auto &row : state_store_->select("SELECT ?r WHERE { GRAPH <" + STATE + "> { ?r <" + LAB + "OccupiedBy> <" + task +
                                                     "> } } ORDER BY ?r"))
             held.push_back(row.at("r").value);
@@ -44,7 +44,7 @@ void BehaviorTreeController::letGoOf(const bt_run::UnitRecord &unit)
 {
     try
     {
-        const auto shown = heldBy(unit.task);
+        const auto shown = inUseBy(unit.task);
         const auto holder = holderOf(unit.unit);
         for (const auto &resource : batch_->turns().heldBy(unit.task))
             if (resource != holder && std::find(shown.begin(), shown.end(), resource) == shown.end())
@@ -94,12 +94,13 @@ std::optional<BT::Tree> BehaviorTreeController::freeingTree(const std::string &t
               << (holder ? ", its unit held by" + named({*holder}) : "") << std::endl;
     if (!compiled_process_)
         return std::nullopt;
-    const auto xml = exec::compile::frees(compiled_process_->line, compiled_process_->reading, held, holder.value_or(""));
+    const auto xml = exec::compile::frees(compiled_process_->line, compiled_process_->reading, held, holder.value_or(""), 3, 2000,
+                                          bt_run::isRun(task));
     if (xml.empty())
         return std::nullopt;
     auto blackboard = BT::Blackboard::create();
     blackboard->set("unit", unit);
-    blackboard->set("task", task); // the occupant the devices know, and the Session of every call
+    blackboard->set("task", task); // the occupant the devices know, and the Session of every call: a task, or a run
     auto tree = bt_factory_->createTreeFromText(xml, std::move(blackboard));
     tree.applyVisitor([](BT::TreeNode *node)
                       { if (auto *skill = dynamic_cast<bt_nodes::Skill *>(node)) skill->prepare(); });

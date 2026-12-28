@@ -847,7 +847,8 @@ namespace bt_nodes
     BT::PortsList WaitTurn::providedPorts()
     {
         return {BT::InputPort<std::string>("resource", "the instance occupied: its IRI, or {key}"),
-                BT::InputPort<std::string>("task", "{task}", "the task whose turn it waits for")};
+                BT::InputPort<std::string>("task", "{task}", "the task whose turn it waits for"),
+                BT::InputPort<std::string>("coming", "", "true: the task is on its way there still, the next one's turn comes once it is there")};
     }
 
     BT::NodeStatus WaitTurn::tick()
@@ -893,7 +894,8 @@ namespace bt_nodes
         {
             if (status == BT::NodeStatus::SUCCESS)
                 if (auto entry = config().blackboard->getAnyLocked(std::string("@") + TURNS_KEY); entry && !entry->empty())
-                    entry->cast<std::shared_ptr<TurnLedger>>()->taken(required(*this, "resource"), required(*this, "task"));
+                    entry->cast<std::shared_ptr<TurnLedger>>()->taken(required(*this, "resource"), required(*this, "task"),
+                                                                              getInput<std::string>("coming").value_or("") == "true");
             passed_ = waited_ = false;
             resetChild();
         }
@@ -1077,7 +1079,9 @@ namespace bt_nodes
     BT::PortsList EndsAfter::providedPorts()
     {
         return {BT::InputPort<std::string>("firsts", "", "the done flags of the leaves it ends no earlier than, ';'-separated"),
-                BT::InputPort<std::string>("held", "", "the flags of those saying \"true\" where their resource still served another task, ';'-separated")};
+                BT::InputPort<std::string>("held", "", "the flags of those saying \"true\" where their resource still served another task, ';'-separated"),
+                BT::InputPort<std::string>("arrives_at", "", "the resources the task is at once this has ended, ';'-separated"),
+                BT::InputPort<std::string>("task", "{task}", "the task")};
     }
 
     BT::NodeStatus EndsAfter::tick()
@@ -1125,6 +1129,10 @@ namespace bt_nodes
         if (!met_)
             return BT::NodeStatus::RUNNING;
         started_ = false;
+        if (const auto places = partsOf(getInput<std::string>("arrives_at").value_or("")); !places.empty())
+            if (const auto ledger = ledgerOf(*this))
+                for (const auto &place : places)
+                    ledger->arrived(place, required(*this, "task"));
         return BT::NodeStatus::SUCCESS;
     }
 

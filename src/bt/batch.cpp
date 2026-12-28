@@ -8,11 +8,26 @@
 
 namespace bt_run
 {
-    std::string taskIri(const std::string &process_aas_id, const std::string &uuid)
+    namespace
     {
-        if (process_aas_id.empty())
-            return "urn:uuid:" + uuid;
-        return process_aas_id + (process_aas_id.back() == '/' ? "" : "/") + "tasks/" + uuid;
+        const std::string RUNS = "runs/";
+
+        std::string iriOf(const std::string &process_aas_id, const std::string &what, const std::string &uuid)
+        {
+            if (process_aas_id.empty())
+                return "urn:uuid:" + uuid;
+            return process_aas_id + (process_aas_id.back() == '/' ? "" : "/") + what + uuid;
+        }
+    }
+
+    std::string taskIri(const std::string &process_aas_id, const std::string &uuid) { return iriOf(process_aas_id, "tasks/", uuid); }
+
+    std::string runIri(const std::string &process_aas_id, const std::string &uuid) { return iriOf(process_aas_id, RUNS, uuid); }
+
+    bool isRun(const std::string &occupant)
+    {
+        const auto last = occupant.rfind('/');
+        return last != std::string::npos && last + 1 >= RUNS.size() && occupant.compare(last + 1 - RUNS.size(), RUNS.size(), RUNS) == 0;
     }
 
     Batch::Batch(MakeTree make_tree, BatchOptions options, std::string process_aas_id)
@@ -94,7 +109,7 @@ namespace bt_run
         auto blackboard = BT::Blackboard::create(shared_); // its parent holds the turns (`@turns`)
         blackboard->set("unit", record.unit);
         blackboard->set("task", record.task);
-        blackboard->set("session", record.task);
+        blackboard->set("session", options_.session.empty() ? record.task : options_.session);
         blackboard->set("ordinal", static_cast<int>(record.ordinal));
         blackboard->set("ProcessAASId", process_aas_id_);
         auto instance = std::make_unique<Instance>(Instance{units_.size(), make_tree_(blackboard), blackboard, std::nullopt});

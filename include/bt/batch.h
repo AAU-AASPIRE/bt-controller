@@ -31,6 +31,8 @@ namespace bt_run
         /// The units that exist already, by the task that works on them (task IRI -> unit IRI): the failed vial a recovery
         /// takes off (plan D66 (5)). By task, since the order of admission may change; a task with none makes a unit, minted.
         std::map<std::string, std::string> units;
+        /// Whom what the run keeps is occupied for (runIri, D93), every unit's `session`; empty: each unit's own task.
+        std::string session;
     };
 
     /// One unit of the batch: its IRI, the task that makes it, its slot, how its tree ended.
@@ -38,7 +40,7 @@ namespace bt_run
     {
         std::string unit;
         bool given = false;      // it existed before (BatchOptions::units): not this batch's to admit or end
-        std::string task;        // <process AAS id>/tasks/<uuid> (D50): the occupant, the Session of its calls
+        std::string task;        // <process AAS id>/tasks/<uuid> (D50): the occupant of what it takes itself, the Session of the calls there
         std::size_t ordinal = 0; // 1 for the first unit admitted
         std::size_t slot = 0;
         BT::NodeStatus status = BT::NodeStatus::RUNNING; // SUCCESS or FAILURE once its tree ended
@@ -50,6 +52,9 @@ namespace bt_run
 
     /// The IRI of a task of the process (D50): `<process AAS id>/tasks/<uuid>`, a urn:uuid: with no process.
     std::string taskIri(const std::string &process_aas_id, const std::string &uuid);
+    /// The IRI of a run of the process (D93): `<process AAS id>/runs/<uuid>`; and whether an occupant is one.
+    std::string runIri(const std::string &process_aas_id, const std::string &uuid);
+    bool isRun(const std::string &occupant);
 
     class Batch
     {
@@ -58,7 +63,7 @@ namespace bt_run
         using MakeTree = std::function<BT::Tree(BT::Blackboard::Ptr)>;
 
         /// Each instance's blackboard holds, before its tree is built: `unit` (urn:uuid:<uuid>, minted here, D35),
-        /// `task` (taskIri, D50), `ordinal` and `ProcessAASId`.
+        /// `task` (taskIri, D50), `session` (BatchOptions::session, else the task), `ordinal` and `ProcessAASId`.
         Batch(MakeTree make_tree, BatchOptions options, std::string process_aas_id);
         ~Batch();
 

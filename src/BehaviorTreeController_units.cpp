@@ -80,6 +80,14 @@ void BehaviorTreeController::updateUnits(bool now)
                 out["product"] = std::move(product);
             for (const auto &[resource, task] : exec::scheduling::held(graph, runningUnits(true)))
                 held[resource] = task;
+            if (!session_.empty())
+            {
+                out["session"] = session_;
+                out["keeps"] = keeps_;
+                out["handed"] = nlohmann::json::object(); // set aside for a person: given once it is released
+                for (const auto &[resource, to] : handedOver())
+                    out["handed"][resource] = {{"by", to.by}, {"given", to.given}};
+            }
             for (std::size_t i = 0; i < std::min(NEXT, pending.size()); ++i)
             {
                 nlohmann::json one{{"task", pending[i]}, {"starts_on", nlohmann::json::array()}};

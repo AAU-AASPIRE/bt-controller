@@ -33,6 +33,7 @@ namespace bt_nodes
       <input_port name="results" default="">the blackboard prefix of the answer's outputs and invocation</input_port>
       <input_port name="ends_after" default="">the done flags of the leaves it ends no earlier than, ';'-separated</input_port>
       <input_port name="ahead_of" default="">the held flags of those, ';'-separated</input_port>
+      <input_port name="arrives_at" default="">the resources the task is at once it has ended, ';'-separated</input_port>
       <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>
       <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>)";
 
@@ -47,7 +48,7 @@ namespace bt_nodes
 
         // Under the Invariant, which is checked while the leaf waits for another's end too (17.2 (4)).
         const char *ENDS_AFTER = R"(
-          <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}">)";
+          <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}" arrives_at="{arrives_at}">)";
 
         const char *SKILL = R"(
           <Skill name="Call" capability="{capability}" subjects="{subjects}" call="{call}" parameters="{parameters}"
@@ -105,14 +106,15 @@ namespace bt_nodes
           </Sequence>
         </ForceSuccess>)"; };
         // Where the graph does not say when a resource is occupied (D93), the run keeps which of its units has what: a use
-        // begins (TakeLeaf) in the unit's turn, once no other unit of the run has the resource, and the resource is occupied for the
-        // run where it is not already; it ends (FreeLeaf) once what was there is gone. HoldLeaf and GiveLeaf are those of a
-        // resource nothing is called of. The unit does not have it where the taking fails.
-        const std::string hold = approach("session") + R"(
+        // begins (TakeLeaf) in the unit's turn, once no other unit of the run has the resource, and the resource is occupied where it
+        // is not already, for `occupant`: the run, which keeps it until its end, or the unit's task. It ends once what was there is
+        // gone: what the run keeps is only written down as free (GiveLeaf), any other is released (FreeLeaf). A resource nothing is
+        // called of is only written down (HoldLeaf, GiveLeaf). The unit does not have it where the taking fails.
+        const std::string hold = approach("occupant") + R"(
         <Hold name="No other unit has it" resource="{occupies}" held="{held}" timeout_ms="{wait_ms}"/>)";
         const std::string begins = R"(
     <Step node="{node}" resource="{resource}" role="{role}">
-      <WaitTurn name="Turn" resource="{occupies}">
+      <WaitTurn name="Turn" resource="{occupies}" coming="{coming}">
       <Sequence>)" + hold + R"(
         <Fallback name="Taken, or let go">
         <Sequence name="Take">)", begun = R"(
@@ -126,10 +128,10 @@ namespace bt_nodes
       </WaitTurn>
     </Step>)";
         const std::string serves = R"(
-          <Fallback name="It serves the run">
+          <Fallback name="It serves whom it is to">
             <Bind name="Already" query="SELECT ?serves WHERE { GRAPH &lt;)" + state_graph + R"(&gt; { $occupied &lt;)" + occupied_by +
-                                   R"(&gt; ?serves FILTER(?serves = $session) } }" bindings="occupied={occupies};session={session}"/>)" +
-                                   claimFor("session") + R"(
+                                   R"(&gt; ?serves FILTER(?serves = $occupant) } }" bindings="occupied={occupies};occupant={occupant}"/>)" +
+                                   claimFor("occupant") + R"(
           </Fallback>)";
         const std::string let_go = R"(
         <LetGo name="Let go" resource="{occupies}"/>)";
@@ -139,11 +141,14 @@ namespace bt_nodes
         </ReactiveSequence>)";
         const std::string turn_ports = R"(
       <input_port name="occupies">the resource the task occupies: its IRI, or {key}</input_port>
-      <input_port name="approach" default="">a SELECT on $occupied and who it is occupied for ($task or $session): a row where what waits for its turn may begin once it has come, its ?held whether another task is on the resource still</input_port>
+      <input_port name="approach" default="">a SELECT on $occupied and who it is occupied for ($task or $occupant): a row where what waits for its turn may begin once it has come, its ?held whether another task is on the resource still</input_port>
       <inout_port name="begun">the flag those wait for: "ran"</inout_port>
       <inout_port name="held">that ?held: "true" or "false"</inout_port>
+      <input_port name="coming" default="">true: a leaf that waits for the turn ends as the task is there; the next task's turn comes then, not before</input_port>
       <input_port name="wait_ms" default="900000">how long to wait for another task to release it (a skill's longest run)</input_port>
       <input_port name="retry_ms" default="200">the pause before a refused claim is made again</input_port>)";
+        const std::string take_ports = turn_ports + R"(
+      <input_port name="occupant" default="">whom it is occupied for: the run ({session}) or the unit's task ({task})</input_port>)";
         const std::string give_ports = R"(
       <input_port name="occupies">the resource the task has: its IRI, or {key}</input_port>)";
 
@@ -156,7 +161,7 @@ namespace bt_nodes
   </BehaviorTree>
   <BehaviorTree ID="OccupyLeaf">
     <Step node="{node}" resource="{resource}" role="{role}">
-      <WaitTurn name="Turn" resource="{occupies}">
+      <WaitTurn name="Turn" resource="{occupies}" coming="{coming}">
       <Sequence>)" + CONDITIONS_BEFORE + approach("task") + R"(
         <ReactiveSequence name="While the call runs">)" + INVARIANT + ENDS_AFTER + claim + R"(
           </EndsAfter>
@@ -190,9 +195,9 @@ namespace bt_nodes
     </SubTree>
     <SubTree ID="OccupyLeaf">)" + PORTS + turn_ports + R"(
     </SubTree>
-    <SubTree ID="TakeLeaf">)" + PORTS + turn_ports + R"(
+    <SubTree ID="TakeLeaf">)" + PORTS + take_ports + R"(
     </SubTree>
-    <SubTree ID="HoldLeaf">)" + PORTS + turn_ports + R"(
+    <SubTree ID="HoldLeaf">)" + PORTS + take_ports + R"(
     </SubTree>
     <SubTree ID="FreeLeaf">)" + PORTS + give_ports + R"(
     </SubTree>

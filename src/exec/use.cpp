@@ -604,7 +604,6 @@ namespace exec::use
                 {
                     const auto free = leaf(role, scheduling::RELEASING, "Releasing", of);
                     frees.push_back(free);
-                    graph.processes.at(free).let_go = uses.moves(role);
                     for (const auto &ending : last)
                         if (ending.start)
                             for (const auto &left : stretch.left_by.at(ending.leaf))
@@ -616,7 +615,7 @@ namespace exec::use
                         graph.processes.at(free).join = graph::ALL;
                 }
                 for (const auto &reserve : reserves)
-                    graph.uses.push_back({role, reserve, frees});
+                    graph.uses.push_back({role, reserve, frees, !uses.moves(role)});
             }
 
         // What a leaf waited for it still does, by what takes the resources it needs: that waits for the same.

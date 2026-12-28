@@ -104,6 +104,11 @@ public:
     /// one whose answer is still waited for, 503 where the journal did not take it. The answer's `release` says whether
     /// the release follows.
     std::pair<int, nlohmann::json> Confirm(const std::string &call);
+    /// A person is to have a module the run keeps (D93): released once the unit that uses it is done there, and no other gets its turn
+    /// until it is taken back. The HTTP status and what to answer: 404 for one the run does not keep, 409 while none runs, or
+    /// where another has it already.
+    std::pair<int, nlohmann::json> HandOver(const std::string &resource, const std::string &by);
+    std::pair<int, nlohmann::json> TakeBack(const std::string &resource);
     bool isRunning() const;
     /// The state and the batch's units, for /health.
     nlohmann::json status() const;
@@ -146,6 +151,36 @@ private:
     bool tickFreeing();
     std::optional<BT::Tree> freeingTree(const std::string &task, const std::string &unit);
     void haltFreeing();
+
+    // ── What the run keeps (D93, BehaviorTreeController_keeping.cpp) ──
+    std::string session_;         // whom it is occupied for; empty where the graph says itself what each task occupies
+    std::string run_unit_;        // stands for the unit in the run's own calls, which are about none
+    std::set<std::string> keeps_; // the instances its units may use
+    /// Names the run's session, where it keeps anything, and releases what runs that are gone still have.
+    void beginKeeping(const std::string &process_id);
+    void releaseLeftBehind();
+    /// What of the instances each role may get the run keeps.
+    void keep(const std::map<std::string, std::vector<std::string>> &eligible);
+    /// Occupies it, before the first unit; and releases it, less what a unit that did not end is at.
+    void occupyKept();
+    void releaseKept(std::chrono::seconds limit, int attempts);
+    /// What the unit made by this task has: what is occupied for the task, and what it uses of the run's.
+    std::vector<std::string> inUseBy(const std::string &task);
+    struct Handed
+    {
+        std::string by;
+        bool given = false; // released: they may occupy it
+    };
+    std::map<std::string, Handed> handed_; // by resource; the REST thread's too
+    mutable std::mutex handed_mutex_;
+    std::map<std::string, Handed> handedOver() const;
+    std::map<std::string, BT::Tree> giving_; // the releases under way for them
+    /// Each tick: set aside what is to be handed over, release it once it is idle, and give turns again where it was taken back.
+    void handOver();
+    BT::Tree treeOf(const std::string &xml, const std::string &session); // of the run's own calls, made in `session`
+    /// Ticks a tree to its end, at most `limit` long; `commands`: a Stop or an Abort ends it too. Whether it ended.
+    bool runThrough(BT::Tree tree, std::chrono::seconds limit, bool commands);
+
     std::unique_ptr<bt_nodes::NodeContext> nodes_;
     // The execution trace (D48): the sink, the run's tags, and each running unit's trace
     std::unique_ptr<trace::Tracer> tracer_;

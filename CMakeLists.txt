@@ -34,6 +34,7 @@ add_library(bt_controller_common STATIC
     src/BehaviorTreeController_reschedule.cpp
     src/BehaviorTreeController_units.cpp
     src/BehaviorTreeController_freeing.cpp
+    src/BehaviorTreeController_keeping.cpp
     src/state/state_store.cpp
     src/exec/aas_invoker.cpp
     src/exec/call.cpp

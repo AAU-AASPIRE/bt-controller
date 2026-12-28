@@ -17,7 +17,9 @@ compiled (D16), and reads its tree from the Process AAS (D28).
 | `Hold`/`Unhold`, `Suspend`/`Unsuspend` | EXECUTE ⇄ HELD, SUSPENDED: ticking stops, nothing is halted; calls in flight finish, the trees go on where they stopped |
 | `Complete` | EXECUTE, HELD, SUSPENDED → COMPLETE, once the units running have ended: no more are admitted (`/health`: `batch.closed`), and a new schedule being solved for those is not taken. Held or suspended, the units go on only after `Unhold` or `Unsuspend` (the answer's `waits_for`). 409 where no batch runs |
 | `POST /operations/Confirm {"Call": "<urn:uuid>"}` | none: a person has looked at the resource of a call that got no answer, so the release of its unit goes on (below) |
-| `GET /units` | the batch as it is now, for whoever looks at it: the `product` where it makes one (its AAS, display name and asset type), the process (`steps`, `edges`) with the tree compiled from it (the steps' `number` in it, what each `has` of what a leaf may have, the `branches` of its Parallel, and once what is inside a leaf, `leaves`), each unit with the steps it has done and when, those it will not take (`skipped`) and those open, since when and what each waits for (its turn at a resource and whose it is, or a condition with what the store has of its subjects), who is on each resource (`held`) and whose turn comes next (`turns`), the units to come, the last schedules (`solves`) |
+| `POST /operations/HandOver {"Resource": "<aas id>", "By": "<who>"}` | none: a module the run keeps goes to a person: no unit gets a turn there any more, and once the one there is done it is released (200; 404 where the run does not keep it, 409 where no batch runs or somebody else has it) |
+| `POST /operations/TakeBack {"Resource": "<aas id>"}` | none: it is the run's again; the next unit there occupies it. Not taken back, a run that starts leaves it out |
+| `GET /units` | the batch as it is now, for whoever looks at it: the `product` where it makes one (its AAS, display name and asset type), the process (`steps`, `edges`) with the tree compiled from it (the steps' `number` in it, what each `has` of what a leaf may have, the `branches` of its Parallel, and once what is inside a leaf, `leaves`), each unit with the steps it has done and when, those it will not take (`skipped`) and those open, since when and what each waits for (its turn at a resource and whose it is, or a condition with what the store has of its subjects), who is on each resource (`held`) and whose turn comes next (`turns`), what the run keeps (`session`, `keeps`) and to whom of that something goes (`handed`), the units to come, the last schedules (`solves`) |
 | `GET /health` | the state and the batch: quantity, instances, admitted, running, succeeded, failed, whether it is closed and why (`why_closed`, where the controller ended it early); the calls in question (`in_question`); with a trace, what its sink wrote, dropped and has queued |
 
 Starting registers the nodes, compiles the Process AAS's process graph into the tree (without one: reads its Policy submodel's
@@ -69,6 +71,16 @@ it is compiled, `withUses` puts a leaf before each use of a resource and one aft
 is in use while a skill of it runs, a place while something is at it, a carrier while it holds something. They are named like the
 capabilities they stand for (`Occupying_FillingModule_2`), are marked `derived`, and `GET /units` shows them with the others.
 `Graph::uses` says which belong together. A graph that has claims of its own (a task's, or a product's planned before) is run as it says.
+
+**What a run keeps** (`BehaviorTreeController_keeping.cpp`, D93). While a run lasts, only the controller commands the line, so what does not
+move about (`Use::kept`: every role that no Transporting carries, the modules) is occupied once, for the run and all its units: as it
+starts, before the first unit, in the session `<process>/runs/<uuid>`. Every call to such a module, and every condition on whom it
+serves, is in that session; a carrier is occupied for the unit's task, as before. Which unit uses a module is the turn ledger's
+(`bt/turns`) alone. One that could not be occupied at the start is by the first unit that comes to it. The run gives them back as it ends,
+completed, stopped or aborted, but those a unit that did not end is still at: they stay occupied until that is put right
+(the run's session in `Frees`). A run that starts first releases what a run that is over still has (its controller had died), unless a
+deviation that is not closed is about it, a unit is in it, or a call of that run got no answer. A module where a unit failed gives no
+turns: the others wait. A graph with claims of its own keeps nothing.
 
 The controller compiles its process graph (submodel `ProcessStructures`, aas-model's spec 17) into the unit's tree
 (`exec/compile`, plan 4.14 step 7). Where it has none, the controller takes the tree from the Policy submodel's element with semanticId
@@ -135,8 +147,13 @@ binding to the node's `results` (`{a03_Weight}`) is the answer's output of that 
 own `$invocation`. A halted call's late answer is traced under its ended node.
 
 **The leaves of a use** (D93): `TakeLeaf` waits for the unit's turn as `OccupyLeaf` does, then until no other unit of the run has the resource
-(`Hold`), and occupies it; `FreeLeaf` waits for what the Releasing asks (the carrier has left), releases it and lets it go. `HoldLeaf` and `GiveLeaf` are
-the same for a resource that offers neither: nothing is called, one unit has it at a time all the same.
+(`Hold`), and occupies it for its `occupant` (the run or the unit's task) where it is not already; `FreeLeaf` waits for what the Releasing asks
+(the carrier has left), releases it and lets it go. Of what the run keeps, `GiveLeaf` waits for the same and only lets it go. `HoldLeaf` and `GiveLeaf`
+are also those of a resource that offers neither: nothing is called, one unit has it at a time all the same.
+
+**Driving ahead, one at a time.** The way to a resource may begin with the turn there (a StartToStart edge), while another unit is still
+served. The next turn comes only once the one before has arrived (`WaitTurn coming`, `EndsAfter arrives_at`, `TurnLedger::arrived`),
+not as soon as it has the resource: two that set off at one instant could arrive in the other order, and each would wait for the other.
 
 **The leaf templates** (`bt/templates.cpp`, registered with the nodes): every leaf of a compiled tree is a SubTree,
 `<SubTree ID="Leaf" _autoremap="true" .../>` or `OccupyLeaf`, so the conditions, effects and call are put together the
@@ -275,6 +292,8 @@ or fails a node: what cannot be written is a gap in history.
 | `exec/compile` | The process graph compiled into the unit's tree: its terms as SPARQL over the store. A term on a derived variable (a shuttle's `Location`) is written as what the variable's `Derivation` in its AAS holds (aas-model's spec 7.2): the controller has no rule of its own for any, and refuses one without. An `Exists` in a condition is asked as a nested pattern: its variable is whatever its Body says of it in the store (spec 5.3). A role whose `Only` names a type AAS is that part (spec 17.1) |
 | `bt/tree_view` | How a unit's tree stands, for `GET /units`: its leaves' templates, told once from the tree itself, a letter for each node of a leaf under way, and the branches the unit does not take |
 | `exec/units` | What `GET /units` tells of the process and of a unit (the picture itself: `BehaviorTreeController_units.cpp`, taken at most every 200 ms while the trees are ticked) |
+| `exec/use` | When a unit uses each resource (above) |
+| `bt/turns` | Whose turn it is at each resource, who has it, and what is set aside for a person |
 | `exec/claim` | Which instances may be used now (spec 17.5): those whose claim, the capability the role does first, has no Pre term about the resource itself that the store contradicts, and that no other task holds |
 | `exec/capability` | A capability resolved from its resource's AAS: SkillInvocation (with the End terms and the AAS elements its operands reference), Operation, outcomes, errors (code to idShort), Subjects |
 | `exec/operation` | Invoking an Operation as declared: typed input and in-out variables, references where `AcceptsReference` (D27), outputs read by type |

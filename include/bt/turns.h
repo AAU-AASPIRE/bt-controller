@@ -46,15 +46,18 @@ namespace bt_nodes
         /// waiting for one that is not spawned would wait for ever (18 Dec, Order0017). One at a time: while another task has
         /// passed there and is not on it yet, no turn comes, not even one the order does not name. That one may be on its way
         /// there already (a StartToStart edge from its Occupying, D82), and whoever took the resource before it would stand in
-        /// each other's way.
+        /// each other's way: so until it is there, though it has the resource (`taken` as it comes, `arrived`). No turn comes where a unit that failed still has the resource, nor where it is set aside: it has
+        /// to be put right, or given back, first.
         bool mayOccupy(const std::string &resource, const std::string &task) const;
         /// The task is spawned: its turns count from now.
         void admit(const std::string &task) { admitted_.insert(task); }
-        /// The task the others wait for there: the one next on it, else the first in the resource's order among the admitted; ""
-        /// when none.
+        /// The task the others wait for there: who it is set aside for, the failed one that has it, the one next on it, else the
+        /// first in the resource's order among the admitted; "" when none.
         std::string next(const std::string &resource) const;
-        /// The task occupied the resource: its turn there is over.
-        void taken(const std::string &resource, const std::string &task);
+        /// The task occupied the resource: its turn there is over. `coming`: it is on its way there still, and the next one's turn
+        /// comes once it has `arrived`.
+        void taken(const std::string &resource, const std::string &task, bool coming = false);
+        void arrived(const std::string &resource, const std::string &task);
         /// The task ended: its remaining turns pass to the tasks after it. What it has it keeps until it is let go.
         void drop(const std::string &task);
 
@@ -69,9 +72,17 @@ namespace bt_nodes
         std::set<std::string> heldBy(const std::string &task) const;
         const std::map<std::string, std::string> &holders() const { return holders_; }
 
+        /// `who`, no unit of the run, is to have the resource: nobody gets a turn there any more, whoever has it or is on the way there
+        /// goes on until its use ends (`idle`).
+        void setAside(const std::string &resource, const std::string &who) { aside_[resource] = who; }
+        void giveBack(const std::string &resource) { aside_.erase(resource); }
+        bool idle(const std::string &resource) const { return holder(resource).empty() && other(resource, "").empty(); }
+
     private:
         const std::string *first(const std::string &resource) const;
-        /// Another task than this one that has passed there and is not on it yet; "" when none.
+        /// Who has it and does not leave it by themselves; "" when none.
+        std::string stays(const std::string &resource) const;
+        /// Another task than this one that has passed there and is not on it, or not there, yet; "" when none.
         std::string other(const std::string &resource, const std::string &task) const;
 
         Order order_;
@@ -79,7 +90,9 @@ namespace bt_nodes
         std::vector<std::pair<std::string, std::string>> since_;   // (resource, task) taken since the mark
         bool overtaken_ = false;
         std::set<std::string> admitted_;
+        std::map<std::string, std::string> coming_;  // resource -> the task that has it and is not there yet
         std::map<std::string, std::string> holders_; // resource -> task
+        std::map<std::string, std::string> aside_;   // resource -> who is to have it
     };
 
     /// The batch blackboard's entry holding its std::shared_ptr<TurnLedger>; `@turns` from a task's tree.

@@ -8,7 +8,7 @@
         <Update name="Start" update="{start}" bindings="{bindings}"/>
         <ReactiveSequence name="While the call runs">
           <Predicate name="Invariant" query="{invariant}" bindings="{bindings}" check="Invariant"/>
-          <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}">
+          <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}" arrives_at="{arrives_at}">
           <Skill name="Call" capability="{capability}" subjects="{subjects}" call="{call}" parameters="{parameters}"
                  results="{results}" outcomes="{outcomes}" outcome="{outcome}" error="{error}"/>
           </EndsAfter>
@@ -20,7 +20,7 @@
   </BehaviorTree>
   <BehaviorTree ID="OccupyLeaf">
     <Step node="{node}" resource="{resource}" role="{role}">
-      <WaitTurn name="Turn" resource="{occupies}">
+      <WaitTurn name="Turn" resource="{occupies}" coming="{coming}">
       <Sequence>
         <AwaitQuery name="Pre awaited" query="{pre_awaited}" bindings="{bindings}" until="{started_with}" timeout_ms="900000"
                     phase="cond-wait" check="Pre"/>
@@ -35,7 +35,7 @@
         </ForceSuccess>
         <ReactiveSequence name="While the call runs">
           <Predicate name="Invariant" query="{invariant}" bindings="{bindings}" check="Invariant"/>
-          <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}">
+          <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}" arrives_at="{arrives_at}">
           <Sequence name="Claim">
             <Script name="Claim begins" code="_claim_failed:=false"/>
             <RetryUntilSuccessful name="Until the resource serves the task" num_attempts="-1">
@@ -70,12 +70,12 @@
   </BehaviorTree>
   <BehaviorTree ID="TakeLeaf">
     <Step node="{node}" resource="{resource}" role="{role}">
-      <WaitTurn name="Turn" resource="{occupies}">
+      <WaitTurn name="Turn" resource="{occupies}" coming="{coming}">
       <Sequence>
         <ForceSuccess name="What waits for the turn">
           <Sequence name="The turn has come">
             <ScriptCondition name="Something waits" code="approach != ''"/>
-            <Bind name="Free, or with a unit" query="{approach}" bindings="occupied={occupies};session={session}"/>
+            <Bind name="Free, or with a unit" query="{approach}" bindings="occupied={occupies};occupant={occupant}"/>
             <Script name="May begin" code="begun:='ran'"/>
           </Sequence>
         </ForceSuccess>
@@ -89,9 +89,9 @@
         <Update name="Start" update="{start}" bindings="{bindings}"/>
         <ReactiveSequence name="While the call runs">
           <Predicate name="Invariant" query="{invariant}" bindings="{bindings}" check="Invariant"/>
-          <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}">
-          <Fallback name="It serves the run">
-            <Bind name="Already" query="SELECT ?serves WHERE { GRAPH &lt;https://smartproductionlab.aau.dk/state&gt; { $occupied &lt;https://smartproductionlab.aau.dk/semantics/OccupiedBy&gt; ?serves FILTER(?serves = $session) } }" bindings="occupied={occupies};session={session}"/>
+          <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}" arrives_at="{arrives_at}">
+          <Fallback name="It serves whom it is to">
+            <Bind name="Already" query="SELECT ?serves WHERE { GRAPH &lt;https://smartproductionlab.aau.dk/state&gt; { $occupied &lt;https://smartproductionlab.aau.dk/semantics/OccupiedBy&gt; ?serves FILTER(?serves = $occupant) } }" bindings="occupied={occupies};occupant={occupant}"/>
           <Sequence name="Claim">
             <Script name="Claim begins" code="_claim_failed:=false"/>
             <RetryUntilSuccessful name="Until the resource serves the task" num_attempts="-1">
@@ -99,8 +99,8 @@
                 <Sequence name="Claim when free">
                   <Script name="Claim clears the error" code="error:=''"/>
                   <AwaitQuery name="Free of other tasks"
-                              query="ASK { FILTER NOT EXISTS { GRAPH &lt;https://smartproductionlab.aau.dk/state&gt; { $occupied &lt;https://smartproductionlab.aau.dk/semantics/OccupiedBy&gt; ?other } FILTER(?other != $session) } }"
-                              bindings="occupied={occupies};session={session}" timeout_ms="{wait_ms}" phase="cond-wait" check="Pre"/>
+                              query="ASK { FILTER NOT EXISTS { GRAPH &lt;https://smartproductionlab.aau.dk/state&gt; { $occupied &lt;https://smartproductionlab.aau.dk/semantics/OccupiedBy&gt; ?other } FILTER(?other != $occupant) } }"
+                              bindings="occupied={occupies};occupant={occupant}" timeout_ms="{wait_ms}" phase="cond-wait" check="Pre"/>
           <Skill name="Call" capability="{capability}" subjects="{subjects}" call="{call}" parameters="{parameters}"
                  results="{results}" outcomes="{outcomes}" outcome="{outcome}" error="{error}"/>
                 </Sequence>
@@ -133,12 +133,12 @@
   </BehaviorTree>
   <BehaviorTree ID="HoldLeaf">
     <Step node="{node}" resource="{resource}" role="{role}">
-      <WaitTurn name="Turn" resource="{occupies}">
+      <WaitTurn name="Turn" resource="{occupies}" coming="{coming}">
       <Sequence>
         <ForceSuccess name="What waits for the turn">
           <Sequence name="The turn has come">
             <ScriptCondition name="Something waits" code="approach != ''"/>
-            <Bind name="Free, or with a unit" query="{approach}" bindings="occupied={occupies};session={session}"/>
+            <Bind name="Free, or with a unit" query="{approach}" bindings="occupied={occupies};occupant={occupant}"/>
             <Script name="May begin" code="begun:='ran'"/>
           </Sequence>
         </ForceSuccess>
@@ -168,7 +168,7 @@
         <Update name="Start" update="{start}" bindings="{bindings}"/>
         <ReactiveSequence name="While the call runs">
           <Predicate name="Invariant" query="{invariant}" bindings="{bindings}" check="Invariant"/>
-          <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}">
+          <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}" arrives_at="{arrives_at}">
           <Skill name="Call" capability="{capability}" subjects="{subjects}" call="{call}" parameters="{parameters}"
                  results="{results}" outcomes="{outcomes}" outcome="{outcome}" error="{error}"/>
           </EndsAfter>
@@ -209,6 +209,7 @@
       <input_port name="results" default="">the blackboard prefix of the answer's outputs and invocation</input_port>
       <input_port name="ends_after" default="">the done flags of the leaves it ends no earlier than, ';'-separated</input_port>
       <input_port name="ahead_of" default="">the held flags of those, ';'-separated</input_port>
+      <input_port name="arrives_at" default="">the resources the task is at once it has ended, ';'-separated</input_port>
       <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>
       <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>
     </SubTree>
@@ -230,12 +231,14 @@
       <input_port name="results" default="">the blackboard prefix of the answer's outputs and invocation</input_port>
       <input_port name="ends_after" default="">the done flags of the leaves it ends no earlier than, ';'-separated</input_port>
       <input_port name="ahead_of" default="">the held flags of those, ';'-separated</input_port>
+      <input_port name="arrives_at" default="">the resources the task is at once it has ended, ';'-separated</input_port>
       <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>
       <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>
       <input_port name="occupies">the resource the task occupies: its IRI, or {key}</input_port>
-      <input_port name="approach" default="">a SELECT on $occupied and who it is occupied for ($task or $session): a row where what waits for its turn may begin once it has come, its ?held whether another task is on the resource still</input_port>
+      <input_port name="approach" default="">a SELECT on $occupied and who it is occupied for ($task or $occupant): a row where what waits for its turn may begin once it has come, its ?held whether another task is on the resource still</input_port>
       <inout_port name="begun">the flag those wait for: "ran"</inout_port>
       <inout_port name="held">that ?held: "true" or "false"</inout_port>
+      <input_port name="coming" default="">true: a leaf that waits for the turn ends as the task is there; the next task's turn comes then, not before</input_port>
       <input_port name="wait_ms" default="900000">how long to wait for another task to release it (a skill's longest run)</input_port>
       <input_port name="retry_ms" default="200">the pause before a refused claim is made again</input_port>
     </SubTree>
@@ -257,14 +260,17 @@
       <input_port name="results" default="">the blackboard prefix of the answer's outputs and invocation</input_port>
       <input_port name="ends_after" default="">the done flags of the leaves it ends no earlier than, ';'-separated</input_port>
       <input_port name="ahead_of" default="">the held flags of those, ';'-separated</input_port>
+      <input_port name="arrives_at" default="">the resources the task is at once it has ended, ';'-separated</input_port>
       <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>
       <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>
       <input_port name="occupies">the resource the task occupies: its IRI, or {key}</input_port>
-      <input_port name="approach" default="">a SELECT on $occupied and who it is occupied for ($task or $session): a row where what waits for its turn may begin once it has come, its ?held whether another task is on the resource still</input_port>
+      <input_port name="approach" default="">a SELECT on $occupied and who it is occupied for ($task or $occupant): a row where what waits for its turn may begin once it has come, its ?held whether another task is on the resource still</input_port>
       <inout_port name="begun">the flag those wait for: "ran"</inout_port>
       <inout_port name="held">that ?held: "true" or "false"</inout_port>
+      <input_port name="coming" default="">true: a leaf that waits for the turn ends as the task is there; the next task's turn comes then, not before</input_port>
       <input_port name="wait_ms" default="900000">how long to wait for another task to release it (a skill's longest run)</input_port>
       <input_port name="retry_ms" default="200">the pause before a refused claim is made again</input_port>
+      <input_port name="occupant" default="">whom it is occupied for: the run ({session}) or the unit's task ({task})</input_port>
     </SubTree>
     <SubTree ID="HoldLeaf">
       <input_port name="node" default="">the graph node's id, the step's span in the trace</input_port>
@@ -284,14 +290,17 @@
       <input_port name="results" default="">the blackboard prefix of the answer's outputs and invocation</input_port>
       <input_port name="ends_after" default="">the done flags of the leaves it ends no earlier than, ';'-separated</input_port>
       <input_port name="ahead_of" default="">the held flags of those, ';'-separated</input_port>
+      <input_port name="arrives_at" default="">the resources the task is at once it has ended, ';'-separated</input_port>
       <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>
       <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>
       <input_port name="occupies">the resource the task occupies: its IRI, or {key}</input_port>
-      <input_port name="approach" default="">a SELECT on $occupied and who it is occupied for ($task or $session): a row where what waits for its turn may begin once it has come, its ?held whether another task is on the resource still</input_port>
+      <input_port name="approach" default="">a SELECT on $occupied and who it is occupied for ($task or $occupant): a row where what waits for its turn may begin once it has come, its ?held whether another task is on the resource still</input_port>
       <inout_port name="begun">the flag those wait for: "ran"</inout_port>
       <inout_port name="held">that ?held: "true" or "false"</inout_port>
+      <input_port name="coming" default="">true: a leaf that waits for the turn ends as the task is there; the next task's turn comes then, not before</input_port>
       <input_port name="wait_ms" default="900000">how long to wait for another task to release it (a skill's longest run)</input_port>
       <input_port name="retry_ms" default="200">the pause before a refused claim is made again</input_port>
+      <input_port name="occupant" default="">whom it is occupied for: the run ({session}) or the unit's task ({task})</input_port>
     </SubTree>
     <SubTree ID="FreeLeaf">
       <input_port name="node" default="">the graph node's id, the step's span in the trace</input_port>
@@ -311,6 +320,7 @@
       <input_port name="results" default="">the blackboard prefix of the answer's outputs and invocation</input_port>
       <input_port name="ends_after" default="">the done flags of the leaves it ends no earlier than, ';'-separated</input_port>
       <input_port name="ahead_of" default="">the held flags of those, ';'-separated</input_port>
+      <input_port name="arrives_at" default="">the resources the task is at once it has ended, ';'-separated</input_port>
       <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>
       <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>
       <input_port name="occupies">the resource the task has: its IRI, or {key}</input_port>
@@ -333,6 +343,7 @@
       <input_port name="results" default="">the blackboard prefix of the answer's outputs and invocation</input_port>
       <input_port name="ends_after" default="">the done flags of the leaves it ends no earlier than, ';'-separated</input_port>
       <input_port name="ahead_of" default="">the held flags of those, ';'-separated</input_port>
+      <input_port name="arrives_at" default="">the resources the task is at once it has ended, ';'-separated</input_port>
       <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>
       <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>
       <input_port name="occupies">the resource the task has: its IRI, or {key}</input_port>

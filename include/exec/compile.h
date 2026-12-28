@@ -32,7 +32,7 @@ namespace exec::compile
 
     inline constexpr const char *UNIT_KEY = "{unit}";
     inline constexpr const char *TASK_KEY = "{task}";
-    /// Whoever the line's resources are occupied for where the graph does not say it (D93): the run, not each unit's task.
+    /// Whoever the resources a run keeps are occupied for (graph::Use::kept, D93): the run, not each unit's task.
     inline constexpr const char *SESSION_KEY = "{session}";
 
     /// A float as Python's repr writes it (40.0, 0.0001, 1e-05).
@@ -110,16 +110,21 @@ namespace exec::compile
     /// and then ToMaintenance. Each from the model's capability, compiled as a leaf. The task keeps holding it: its
     /// Releasing needs the unit gone, which the recovery sees to. The fragment for `releases`' `takeout`; empty where none
     /// of `held` offers ToMaintenance.
+    /// `kept`: those of `held` that are occupied for the run, not for the task.
     std::string takeouts(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &held,
-                         const std::string &occupant = TASK_KEY);
+                         const std::set<std::string> &kept = {});
+
+    /// The tree "Occupy" by which a run occupies `resources` before its first unit (D93), each once and all at the same time, by
+    /// its Occupying as its model has it. What it does not get a unit's own taking waits for. Empty where none offers one.
+    std::string occupies(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &resources);
 
     /// The tree "Release" for a task that failed in a run that is gone (stopped, aborted, the controller started anew), so
     /// that its own release never ran: what `releases` and `takeouts` do, without the graph it ran. Each of `held` by its
     /// Releasing as the resource's model has it, the unit's `carrier` (what still has it; empty: nothing) as the other
     /// resource it names, and the carrier taken out of production, whether the task still holds it or not. Empty where
-    /// there is nothing to do.
+    /// there is nothing to do. `of_run`: what a run had occupied for itself (D93), about no unit.
     std::string frees(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &held,
-                      const std::string &carrier, int attempts = 3, int pause_ms = 2000);
+                      const std::string &carrier, int attempts = 3, int pause_ms = 2000, bool of_run = false);
 
     /// Each role of `graph` -> the line's instances that may fill it: of its type (or its Only), offering every
     /// capability its leaves require. What the scheduler chooses among (step 8).

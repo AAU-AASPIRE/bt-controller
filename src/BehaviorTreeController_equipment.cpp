@@ -59,6 +59,7 @@ bool BehaviorTreeController::setupEquipmentAndNodes(const std::string &)
 namespace
 {
     constexpr const char *TASK = "https://smartproductionlab.aau.dk/Task"; // the asset type of a task AAS (D64 (4))
+    const std::string OCCUPIED_BY = "https://smartproductionlab.aau.dk/semantics/OccupiedBy";
 
     /// The unit's tree compiled from the Process AAS's graph (plan 4.14 step 7) on its line's AASs, the properties the
     /// store's vocabulary derives read from it; "" where the Process AAS has no ProcessStructures (a tree in its Policy).
@@ -141,8 +142,30 @@ std::map<std::string, std::vector<std::string>> BehaviorTreeController::instance
     exec::claim::State state;
     for (const auto &row : shownNow(exec::claim::asked(process.graph, process.reading, eligible)))
         state[row.at("s").value][row.at("p").value].push_back(row.at("v").value);
+    // What the run keeps is one unit's while it uses it (the ledger), else free.
+    if (batch_ && !session_.empty())
+        for (auto &[resource, variables] : state)
+            if (const auto by = variables.find(OCCUPIED_BY); by != variables.end() && by->second == std::vector<std::string>{session_})
+            {
+                const auto unit = batch_->turns().holder(resource);
+                by->second = unit.empty() ? std::vector<std::string>{} : std::vector<std::string>{unit};
+            }
     std::vector<exec::claim::LeftOut> left;
+    const auto able = eligible;
     eligible = exec::claim::usable(process.graph, process.reading, std::move(eligible), state, running, &left);
+    // What is handed over is nobody's to use; where a role has nothing else, the units of a run that goes on wait for it.
+    const auto handed = handedOver();
+    const auto aside = [&](const std::string &instance) { return handed.count(instance) > 0; };
+    for (auto &[role, instances] : eligible)
+    {
+        std::erase_if(instances, aside);
+        if (instances.empty() && batch_)
+            std::copy_if(able.at(role).begin(), able.at(role).end(), std::back_inserter(instances), aside);
+        else if (instances.empty())
+            for (const auto &instance : able.at(role))
+                if (aside(instance))
+                    left.push_back({role, instance, "handed over to " + handed.at(instance).by});
+    }
     for (const auto &[role, instance, why] : left)
         std::cerr << "  " << role << ": " << instance.substr(instance.rfind('/') + 1) << " left out: " << why << std::endl;
     for (const auto &[role, instances] : eligible)
@@ -193,6 +216,7 @@ bool BehaviorTreeController::scheduleBatch(const std::string &pid, bt_run::Batch
             std::cerr << pid << ": no instance that can be claimed for the role " << no_instance_ << ": not started" << std::endl;
             return false;
         }
+        keep(eligible);
         const auto ahead = exec::scheduling::ahead(tasks, scheduleWindow()); // the others are planned as these start
         const auto later = tasks.size() - ahead.size();
         auto problem = exec::scheduling::problem(process.graph, process.line, process.reading, eligible, ahead, positionsNow());

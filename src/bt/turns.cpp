@@ -21,12 +21,21 @@ namespace bt_nodes
             for (const auto &passing : found->second)
                 if (passing != task)
                     return passing;
-        return "";
+        const auto coming = coming_.find(resource);
+        return coming == coming_.end() || coming->second == task ? "" : coming->second;
+    }
+
+    std::string TurnLedger::stays(const std::string &resource) const
+    {
+        if (const auto aside = aside_.find(resource); aside != aside_.end())
+            return aside->second;
+        const auto has = holder(resource);
+        return has.empty() || admitted_.count(has) ? "" : has;
     }
 
     bool TurnLedger::mayOccupy(const std::string &resource, const std::string &task) const
     {
-        if (!other(resource, task).empty())
+        if (!other(resource, task).empty() || !stays(resource).empty())
             return false;
         const auto found = order_.find(resource);
         if (found == order_.end())
@@ -40,6 +49,8 @@ namespace bt_nodes
 
     std::string TurnLedger::next(const std::string &resource) const
     {
+        if (const auto who = stays(resource); !who.empty())
+            return who;
         if (const auto passing = other(resource, ""); !passing.empty())
             return passing;
         const auto *head = first(resource);
@@ -93,8 +104,16 @@ namespace bt_nodes
         return true;
     }
 
-    void TurnLedger::taken(const std::string &resource, const std::string &task)
+    void TurnLedger::arrived(const std::string &resource, const std::string &task)
     {
+        if (const auto at = coming_.find(resource); at != coming_.end() && at->second == task)
+            coming_.erase(at);
+    }
+
+    void TurnLedger::taken(const std::string &resource, const std::string &task, bool coming)
+    {
+        if (coming)
+            coming_[resource] = task;
         since_.emplace_back(resource, task);
         passing_[resource].erase(task);
         const auto found = order_.find(resource);
@@ -108,6 +127,7 @@ namespace bt_nodes
     void TurnLedger::drop(const std::string &task)
     {
         admitted_.erase(task);
+        std::erase_if(coming_, [&](const auto &c) { return c.second == task; });
         for (auto &[resource, tasks] : passing_)
             tasks.erase(task);
         for (auto &[resource, queue] : order_)
@@ -123,6 +143,7 @@ namespace bt_nodes
     {
         if (const auto at = holders_.find(resource); at != holders_.end() && at->second == task)
             holders_.erase(at);
+        arrived(resource, task);
     }
 
     std::string TurnLedger::holder(const std::string &resource) const

@@ -76,7 +76,6 @@ namespace exec::graph
         std::optional<std::string> join;
         bool derived = false; // of no plan: where a resource is taken and given back (exec/use.h, D93)
         std::vector<Left> left;     // of a derived one that gives back
-        bool let_go = false;        // of a derived one that gives back: the resource is released at once, not kept for the run
 
         bool needsAll() const { return join == ALL; }
     };
@@ -87,6 +86,9 @@ namespace exec::graph
         std::string role;
         std::string reserve;
         std::vector<std::string> frees;
+        /// The run has the resource occupied from its start to its end, and only writes down which unit uses it when. Not one that is
+        /// itself moved about: standing where another's work is it would be in the way of whoever comes there next.
+        bool kept = false;
     };
 
     /// Which ends of its two processes an edge orders (17.1, D82): second starts once first has ended (an edge without a
@@ -124,6 +126,8 @@ namespace exec::graph
         std::map<std::string, Role> roles;
         std::set<std::string> guards; // the Guards' paths (their terms are not read yet)
         std::vector<Use> uses;        // derived (exec/use.h); empty where the graph says itself what it occupies
+        /// Whether the run keeps what fills the role (Use::kept): it is occupied for the run, any other for the unit's task.
+        bool kept(const std::string &role) const;
         /// What breaks the rules the graph alone decides (section 17.8): "<code> <path>", as modplan's findings.
         std::vector<std::string> findings;
 
