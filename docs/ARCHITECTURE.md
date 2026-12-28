@@ -58,7 +58,17 @@ a turn of its own: after its predecessors, and after every unit before it on the
 that ends no earlier than a claim (EndToEnd) is planned to end with it at the earliest; `exec_planned`'s `assumed_ms` is what
 it takes without that wait, and it is `late` by its own time only.
 
+Taking a resource and giving it back take time in the schedule, at least 1 ms where nothing is called: with none, units that each
+wait for the place of the next, in a circle, could all go at one instant, which no line can do (D93). Since the solver keeps the
+same waits as the tree (one unit on a resource, one on its way to it), its order has no such circle.
+
 ## The Process AAS
+
+**When a unit uses each resource** (`exec/use`, D93, execution model 17.4). The graph of a product has no Occupying and no Releasing. Before
+it is compiled, `withUses` puts a leaf before each use of a resource and one after it on each branch, from three rules: a resource
+is in use while a skill of it runs, a place while something is at it, a carrier while it holds something. They are named like the
+capabilities they stand for (`Occupying_FillingModule_2`), are marked `derived`, and `GET /units` shows them with the others.
+`Graph::uses` says which belong together. A graph that has claims of its own (a task's, or a product's planned before) is run as it says.
 
 The controller compiles its process graph (submodel `ProcessStructures`, aas-model's spec 17) into the unit's tree
 (`exec/compile`, plan 4.14 step 7). Where it has none, the controller takes the tree from the Policy submodel's element with semanticId
@@ -86,6 +96,8 @@ anything else an IRI.
 | `Bind query bindings` | The first row of a SELECT onto the blackboard, by column; FAILURE without a row |
 | `Update update bindings` | One update: an effect phase, a unit's admission; it also binds `$writer` and `$time` for the provenance record |
 | `AwaitQuery query bindings timeout_ms poll_ms phase check` | RUNNING until the ASK holds (SUCCESS) or the timeout (FAILURE): an effect on an observed or derived variable (D36), or a condition waited for (`phase="cond-wait" check="Pre"`: an Occupying waiting for its resource) |
+| `Hold resource held timeout_ms` | RUNNING until no other unit of the run has the resource, then this one has it (SUCCESS); FAILURE after the timeout. `held`: set true where another had it when it began (D93) |
+| `LetGo resource` | The unit has the resource no longer |
 | `Pause msec` | RUNNING for so long on the line's clock, then SUCCESS; instead of BT.CPP's `Sleep`, whose timer runs on real time |
 | `Step node capability resource role` | A decorator: the leaf of the process graph its child runs, one span of the unit's trace (below) |
 | `Skill capability subjects call outcome error` | Runs the capability: its subjects bound, its state read, the SkillInvocation's inputs evaluated, the Operation invoked, the answer read by the SkillInvocation, on a thread of its own; the outcome on `outcome`, a skill's error on `error`; with `results="<prefix>"` each output of the answer on `<prefix><idShort>` and the call's IRI on `<prefix>invocation` |
@@ -121,6 +133,10 @@ sent, the call reads the answer, journals it, writes the outcome's End effects w
 same request, and awaits the observed ones, on its own thread, so a halt after the call is sent loses nothing. A
 binding to the node's `results` (`{a03_Weight}`) is the answer's output of that name; `{a03_invocation}` the call's
 own `$invocation`. A halted call's late answer is traced under its ended node.
+
+**The leaves of a use** (D93): `TakeLeaf` waits for the unit's turn as `OccupyLeaf` does, then until no other unit of the run has the resource
+(`Hold`), and occupies it; `FreeLeaf` waits for what the Releasing asks (the carrier has left), releases it and lets it go. `HoldLeaf` and `GiveLeaf` are
+the same for a resource that offers neither: nothing is called, one unit has it at a time all the same.
 
 **The leaf templates** (`bt/templates.cpp`, registered with the nodes): every leaf of a compiled tree is a SubTree,
 `<SubTree ID="Leaf" _autoremap="true" .../>` or `OccupyLeaf`, so the conditions, effects and call are put together the
