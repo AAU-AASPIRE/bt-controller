@@ -6,7 +6,6 @@
 #include "exec/compile.h"
 #include "exec/scheduling.h"
 #include "exec/use.h"
-#include "without_claims.h"
 
 #include <gtest/gtest.h>
 
@@ -999,40 +998,38 @@ namespace
         return f;
     }
 
-    /// The lab's line with a product filled and stoppered twice, planned without claims, its uses derived (D93); three carriers.
-    const Fixture &filledTwice()
+    /// The lab's line with a product filled and stoppered twice, planned without claims, its uses derived (D93).
+    Fixture filledTwice(int carriers)
     {
-        static const Fixture found = []
+        Fixture f;
+        auto process = nlohmann::json::array(), line = nlohmann::json::array();
+        const std::string name = "PlanarShuttle1";
+        const auto given = load("two_fills_envs.json"), planned = load("two_fills_unclaimed.json");
+        process.push_back(planned["envs"][0]);
+        for (const auto &env : given["envs"])
         {
-            Fixture f;
-            auto process = nlohmann::json::array(), line = nlohmann::json::array();
-            const std::string name = "PlanarShuttle1";
-            const auto given = load("two_fills_envs.json");
-            for (const auto &env : given["envs"])
-            {
-                const auto &shell = env["assetAdministrationShells"][0];
-                const bool made = last(shell.value("id", "")) == "Order0001Process";
-                (made ? process : line).push_back(env);
-                if (last(shell.value("id", "")) == name)
-                    for (const std::string copy : {"PlanarShuttle2", "PlanarShuttle3"})
-                    {
-                        auto text = env.dump();
-                        for (auto at = text.find(name); at != std::string::npos; at = text.find(name, at + copy.size()))
-                            text.replace(at, name.size(), copy);
-                        line.push_back(nlohmann::json::parse(text));
-                    }
-            }
-            f.process = exec::reading::Environment::fromEnvironments(process);
-            f.line = exec::reading::Environment::fromEnvironments(line);
-            f.reading = exec::reading::read(f.line, {LAB + "Free", LAB + "Location"});
-            f.info = exec::compile::processInformation(f.process);
-            for (const auto &sm : f.process.submodels())
-                if (sm.value("idShort", "") == "ProcessStructures")
-                    f.graph = without_claims::withoutClaims(exec::graph::readGraph(sm, f.process.shells()[0]["id"]));
-            f.graph = exec::use::withUses(f.graph, f.reading, exec::compile::eligibleInstances(f.graph, f.line, f.reading));
-            return f;
-        }();
-        return found;
+            const auto &shell = env["assetAdministrationShells"][0];
+            if (last(shell.value("id", "")) != "Order0001Process")
+                line.push_back(env);
+            if (last(shell.value("id", "")) == name)
+                for (int k = 2; k <= carriers; ++k)
+                {
+                    const auto copy = "PlanarShuttle" + std::to_string(k);
+                    auto text = env.dump();
+                    for (auto at = text.find(name); at != std::string::npos; at = text.find(name, at + copy.size()))
+                        text.replace(at, name.size(), copy);
+                    line.push_back(nlohmann::json::parse(text));
+                }
+        }
+        f.process = exec::reading::Environment::fromEnvironments(process);
+        f.line = exec::reading::Environment::fromEnvironments(line);
+        f.reading = exec::reading::read(f.line, {LAB + "Free", LAB + "Location"});
+        f.info = exec::compile::processInformation(f.process);
+        for (const auto &sm : f.process.submodels())
+            if (sm.value("idShort", "") == "ProcessStructures")
+                f.graph = exec::graph::readGraph(sm, f.process.shells()[0]["id"]);
+        f.graph = exec::use::withUses(f.graph, f.reading, exec::compile::eligibleInstances(f.graph, f.line, f.reading));
+        return f;
     }
 
     const std::vector<std::string> FIVE{"urn:t:1", "urn:t:2", "urn:t:3", "urn:t:4", "urn:t:5"};
@@ -1070,15 +1067,24 @@ TEST(Rescheduling, AUnitSetsOffForAPlaceThatServesAnotherWhereItsWayMayOverlapTh
 // The two visits of a unit to a place are two turns, and another unit's may come in between (Order0116, D93).
 TEST(Rescheduling, UnitsThatComeBackToAPlaceRunThrough)
 {
-    for (const auto solving : {schedule::Time{0}, schedule::Time{1500}})
+    // With as many carriers as units each of two places can have a unit on it and one waiting for it, whose ways on are the
+    // other place: a circle, which no schedule may lead into.
+    for (const int carriers : {3, 4, 6})
     {
-        Line line(filledTwice());
-        line.solving = solving;
-        line.run(FIVE);
-        ASSERT_FALSE(HasFatalFailure()) << solving;
-        EXPECT_EQ(line.finished.size(), 5u) << solving;
-        EXPECT_GT(line.ahead, 0u);
-        EXPECT_EQ(line.most_ahead, 1u) << "one at a time to each place";
+        const auto fixture = filledTwice(carriers);
+        std::vector<std::string> tasks;
+        for (int i = 1; i <= std::max(carriers, 5); ++i)
+            tasks.push_back("urn:t:" + std::to_string(i));
+        for (const auto solving : {schedule::Time{0}, schedule::Time{1500}})
+        {
+            Line line(fixture);
+            line.solving = solving;
+            line.run(tasks);
+            ASSERT_FALSE(HasFatalFailure()) << carriers << " carriers, " << solving;
+            EXPECT_EQ(line.finished.size(), tasks.size()) << carriers << " carriers, " << solving;
+            EXPECT_GT(line.ahead, 0u);
+            EXPECT_EQ(line.most_ahead, 1u) << "one at a time to each place";
+        }
     }
 }
 

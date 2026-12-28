@@ -370,12 +370,10 @@ namespace exec::scheduling
         for (const auto &path : leaves)
         {
             const auto &p = graph.processes.at(path);
-            if (p.derived) // no work of its own: the resource is there, or waited for
-            {
-                process.leaves.push_back({path, p.binding->role, 0, {}, p.capability});
-                continue;
-            }
-            schedule::Leaf leaf{path, std::nullopt, DEFAULT_DURATION, {}, p.capability};
+            // Taking a resource and giving it back take the time of the call, or next to none where nothing is called, but
+            // never none: units that each wait for the place of the next, in a circle, could else all go at one instant.
+            const schedule::Time least = p.derived ? 1 : 0, nominal = p.derived ? least : DEFAULT_DURATION;
+            schedule::Leaf leaf{path, std::nullopt, nominal, {}, p.capability};
             if (p.binding)
             {
                 leaf.role = p.binding->role;
@@ -384,7 +382,7 @@ namespace exec::scheduling
                 for (const auto &instance : it != eligible.end() ? it->second : std::vector<std::string>{})
                 {
                     bool learned = false;
-                    const auto d = duration(instance, p, learned).value_or(DEFAULT_DURATION);
+                    const auto d = std::max(least, duration(instance, p, learned).value_or(nominal));
                     if (learned)
                         found.learned[path].insert(instance);
                     if (first)
