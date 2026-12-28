@@ -55,6 +55,15 @@ namespace exec::graph
 
     inline constexpr const char *ANY = "Any", *ALL = "All"; // a process's Join
 
+    /// What a derived leaf waits for as the leaf it begins with takes something away: that `property` of `what` (role "": the
+    /// unit) is no longer `where`.
+    struct Left
+    {
+        BoundSubject what;
+        std::string property;
+        BoundSubject where;
+    };
+
     /// A leaf: the capability it requires (its meaning, a vocabulary IRI), its binding, the product step it refines, and
     /// what it needs of several edges into it (its Join): one of them true (Any, also where it states none) or All.
     struct Process
@@ -65,8 +74,19 @@ namespace exec::graph
         std::optional<Binding> binding;
         std::optional<std::string> refines;
         std::optional<std::string> join;
+        bool derived = false; // of no plan: where a resource is taken and given back (exec/use.h, D93)
+        std::vector<Left> left;     // of a derived one that gives back
+        bool let_go = false;        // of a derived one that gives back: the resource is released at once, not kept for the run
 
         bool needsAll() const { return join == ALL; }
+    };
+
+    /// One use of a resource by a unit (D93): the leaf that waits for it, and those that give it back, one on each branch.
+    struct Use
+    {
+        std::string role;
+        std::string reserve;
+        std::vector<std::string> frees;
     };
 
     /// Which ends of its two processes an edge orders (17.1, D82): second starts once first has ended (an edge without a
@@ -103,6 +123,7 @@ namespace exec::graph
         std::vector<Edge> edges;
         std::map<std::string, Role> roles;
         std::set<std::string> guards; // the Guards' paths (their terms are not read yet)
+        std::vector<Use> uses;        // derived (exec/use.h); empty where the graph says itself what it occupies
         /// What breaks the rules the graph alone decides (section 17.8): "<code> <path>", as modplan's findings.
         std::vector<std::string> findings;
 

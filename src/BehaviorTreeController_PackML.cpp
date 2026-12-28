@@ -460,6 +460,8 @@ void BehaviorTreeController::Starting()
         if (unit.slot == 0)
             bt_publisher_.reset(); // before its tree goes
         metrics_.unitEnded(unit, tree);
+        if (unit.status == BT::NodeStatus::FAILURE)
+            letGoOf(unit);
         if (auto found = task_traces_.find(unit.task); found != task_traces_.end())
         {
             std::map<std::string, trace::Field> why;

@@ -127,6 +127,9 @@ private:
     std::map<std::string, std::string> release_waits_; // task -> what its release was last said to wait for
     /// From the store: the resources occupied by the task; what the unit is on or in.
     std::vector<std::string> heldBy(const std::string &task);
+    /// What the run has down for a failed unit (TurnLedger::hold) and no resource shows: a taking that was broken off, or a
+    /// resource nothing is called of. What a resource still serves it stays down for.
+    void letGoOf(const bt_run::UnitRecord &unit);
     std::optional<std::string> holderOf(const std::string &unit);
 
     // ── What failed tasks of runs that are gone still hold (Start's `frees`, BehaviorTreeController_freeing.cpp) ──

@@ -14,6 +14,7 @@
 #include "state/state_store.h"
 #include "utils.h"
 
+#include <algorithm>
 #include <iostream>
 
 namespace
@@ -37,6 +38,22 @@ std::vector<std::string> BehaviorTreeController::heldBy(const std::string &task)
                                                     "> } } ORDER BY ?r"))
             held.push_back(row.at("r").value);
     return held;
+}
+
+void BehaviorTreeController::letGoOf(const bt_run::UnitRecord &unit)
+{
+    try
+    {
+        const auto shown = heldBy(unit.task);
+        const auto holder = holderOf(unit.unit);
+        for (const auto &resource : batch_->turns().heldBy(unit.task))
+            if (resource != holder && std::find(shown.begin(), shown.end(), resource) == shown.end())
+                batch_->turns().free(resource, unit.task);
+    }
+    catch (const std::exception &e) // it stays down for the unit: nobody else is sent there
+    {
+        std::cerr << "What " << unit.task << " still holds cannot be read: " << e.what() << std::endl;
+    }
 }
 
 std::optional<std::string> BehaviorTreeController::holderOf(const std::string &unit)

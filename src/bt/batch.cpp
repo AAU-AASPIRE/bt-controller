@@ -94,6 +94,7 @@ namespace bt_run
         auto blackboard = BT::Blackboard::create(shared_); // its parent holds the turns (`@turns`)
         blackboard->set("unit", record.unit);
         blackboard->set("task", record.task);
+        blackboard->set("session", record.task);
         blackboard->set("ordinal", static_cast<int>(record.ordinal));
         blackboard->set("ProcessAASId", process_aas_id_);
         auto instance = std::make_unique<Instance>(Instance{units_.size(), make_tree_(blackboard), blackboard, std::nullopt});

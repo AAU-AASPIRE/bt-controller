@@ -32,6 +32,8 @@ namespace exec::compile
 
     inline constexpr const char *UNIT_KEY = "{unit}";
     inline constexpr const char *TASK_KEY = "{task}";
+    /// Whoever the line's resources are occupied for where the graph does not say it (D93): the run, not each unit's task.
+    inline constexpr const char *SESSION_KEY = "{session}";
 
     /// A float as Python's repr writes it (40.0, 0.0001, 1e-05).
     std::string pyFloat(double value);
@@ -108,7 +110,8 @@ namespace exec::compile
     /// and then ToMaintenance. Each from the model's capability, compiled as a leaf. The task keeps holding it: its
     /// Releasing needs the unit gone, which the recovery sees to. The fragment for `releases`' `takeout`; empty where none
     /// of `held` offers ToMaintenance.
-    std::string takeouts(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &held);
+    std::string takeouts(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &held,
+                         const std::string &occupant = TASK_KEY);
 
     /// The tree "Release" for a task that failed in a run that is gone (stopped, aborted, the controller started anew), so
     /// that its own release never ran: what `releases` and `takeouts` do, without the graph it ran. Each of `held` by its

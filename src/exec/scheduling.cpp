@@ -370,6 +370,11 @@ namespace exec::scheduling
         for (const auto &path : leaves)
         {
             const auto &p = graph.processes.at(path);
+            if (p.derived) // no work of its own: the resource is there, or waited for
+            {
+                process.leaves.push_back({path, p.binding->role, 0, {}, p.capability});
+                continue;
+            }
             schedule::Leaf leaf{path, std::nullopt, DEFAULT_DURATION, {}, p.capability};
             if (p.binding)
             {
@@ -408,7 +413,7 @@ namespace exec::scheduling
             for (const auto &path : order)
             {
                 const auto &p = graph.processes.at(path);
-                if (!p.binding)
+                if (!p.binding || p.derived)
                     continue;
                 const auto it = eligible.find(p.binding->role);
                 auto scheduled = std::find_if(process.leaves.begin(), process.leaves.end(),
@@ -458,11 +463,16 @@ namespace exec::scheduling
                 }
             }
 
-        // Each Occupying's span: to the Releasing of the same role that it reaches on the assumed path.
+        // Each use's span: from the leaf that takes the resource to the one that gives it back on the assumed path.
+        for (const auto &use : graph.uses)
+            for (const auto &free : use.frees)
+                if (leaves.count(use.reserve) && leaves.count(free))
+                    process.spans.push_back({use.role, use.reserve, free});
+        // Where the graph says them itself, each Occupying's: to the Releasing of the same role that it reaches there.
         for (const auto &path : leaves)
         {
             const auto &occupying = graph.processes.at(path);
-            if (occupying.capability != OCCUPYING || !occupying.binding)
+            if (occupying.capability != OCCUPYING || !occupying.binding || occupying.derived)
                 continue;
             const auto after = reached(graph, {path}, [&](const graph::Edge &edge)
                                        { return leaves.count(edge.second) > 0; });
@@ -993,8 +1003,8 @@ namespace exec::scheduling
         std::map<std::string, std::deque<std::string>> found;
         for (const auto &[instance, held] : schedule.order)
             for (const auto &h : held)
-                if (!over.count({h.task, h.role, h.start}) && (found[instance].empty() || found[instance].back() != h.task))
-                    found[instance].push_back(h.task);
+                if (!over.count({h.task, h.role, h.start}))
+                    found[instance].push_back(h.task); // each of its uses has a turn of its own
         return found;
     }
 

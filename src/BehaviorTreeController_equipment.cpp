@@ -14,6 +14,7 @@
 #include "exec/compile.h"
 #include "exec/line_reader.h"
 #include "exec/scheduling.h"
+#include "exec/use.h"
 #include "backends/aas/aas_client.h"
 #include "timing.h"
 #include "utils.h"
@@ -57,6 +58,8 @@ bool BehaviorTreeController::setupEquipmentAndNodes(const std::string &)
 
 namespace
 {
+    constexpr const char *TASK = "https://smartproductionlab.aau.dk/Task"; // the asset type of a task AAS (D64 (4))
+
     /// The unit's tree compiled from the Process AAS's graph (plan 4.14 step 7) on its line's AASs, the properties the
     /// store's vocabulary derives read from it; "" where the Process AAS has no ProcessStructures (a tree in its Policy).
     std::string compiledTree(AASClient &aas, state::StateStore *store, const std::string &pid,
@@ -76,7 +79,7 @@ namespace
                 structures = &submodel;
         if (!structures)
             return "";
-        const auto graph = exec::graph::withoutGoingAheadOfAReturn(exec::graph::readGraph(*structures, pid));
+        auto graph = exec::graph::withoutGoingAheadOfAReturn(exec::graph::readGraph(*structures, pid));
         const auto info = exec::compile::processInformation(process);
         if (info.line.empty() || info.product.empty())
             throw std::runtime_error(pid + "'s ProcessInformation names no Line or no Product");
@@ -101,6 +104,12 @@ namespace
                     std::cerr << " " << instance.substr(instance.rfind('/') + 1);
                 std::cerr << std::endl;
             }
+        // A product's graph says what is done, not when each resource is occupied: that follows from it (D93). A task's says it itself.
+        if (const auto *product = line.shell(info.product);
+            product && product->value("assetInformation", nlohmann::json::object()).value("assetType", "") != TASK)
+            graph = exec::use::withUses(std::move(graph), reading,
+                                        declared ? exec::compile::eligibleInstances(graph, line, reading, *declared)
+                                                 : exec::compile::eligibleInstances(graph, line, reading));
         const auto compiled = exec::compile::compile(graph, line, reading, info.product, {},
                                                      declared.value_or(std::map<std::string, std::vector<std::string>>{}));
         kept = std::make_shared<BehaviorTreeController::CompiledProcess>(
@@ -126,8 +135,7 @@ std::map<std::string, std::vector<std::string>> BehaviorTreeController::instance
     // (3)). Not for a task's graph (D64 (4)): a task is about resources that are not in production (the readiness task
     // brings them up), and names its own.
     const auto *product = process.line.shell(process.product);
-    const bool task = product && product->value("assetInformation", nlohmann::json::object()).value("assetType", "") ==
-                                     "https://smartproductionlab.aau.dk/Task";
+    const bool task = product && product->value("assetInformation", nlohmann::json::object()).value("assetType", "") == TASK;
     if (!state_store_ || task)
         return eligible;
     exec::claim::State state;
@@ -324,6 +332,7 @@ bool BehaviorTreeController::createBehaviorTree(const std::string &pid, const st
         auto bb = BT::Blackboard::create();
         bb->set("unit", std::string("urn:uuid:00000000-0000-0000-0000-000000000000"));
         bb->set("task", bt_run::taskIri(pid, "00000000-0000-0000-0000-000000000000"));
+        bb->set("session", bb->get<std::string>("task"));
         bb->set("ProcessAASId", pid);
         leaf_shapes_ = bt_run::leafShapes(makeInstance(bb));
         return true;
