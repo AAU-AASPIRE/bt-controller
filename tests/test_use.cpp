@@ -1,5 +1,6 @@
 // When a unit has each resource to itself, derived from what the graph's leaves do (exec/use.h, plan D93): the lab's line with a
-// product filled and stoppered twice (tests/fixtures/two_fills_envs.json), its graph without the claims it was planned with.
+// product filled and stoppered twice (tests/fixtures/two_fills_envs.json, planned with its claims), and the graph pddl-planner
+// gives it without them (tests/fixtures/two_fills_unclaimed.json).
 #include "exec/compile.h"
 #include "exec/scheduling.h"
 #include "exec/use.h"
@@ -35,19 +36,27 @@ namespace
         static const Line found = []
         {
             Line f;
-            std::ifstream in(std::string(FIXTURES_DIR) + "/two_fills_envs.json");
+            const auto given = [](const std::string &file)
+            {
+                std::ifstream in(std::string(FIXTURES_DIR) + "/" + file);
+                return nlohmann::json::parse(in)["envs"];
+            };
+            const auto graphOf = [&](const nlohmann::json &process)
+            {
+                const auto made = exec::reading::Environment::fromEnvironments(process);
+                f.product = exec::compile::processInformation(made).product;
+                for (const auto &sm : made.submodels())
+                    if (sm.value("idShort", "") == "ProcessStructures")
+                        return exec::graph::readGraph(sm, made.shells()[0]["id"]);
+                throw std::runtime_error("no graph");
+            };
             auto process = nlohmann::json::array(), line = nlohmann::json::array();
-            const auto given = nlohmann::json::parse(in);
-            for (const auto &env : given["envs"])
+            for (const auto &env : given("two_fills_envs.json"))
                 (env["assetAdministrationShells"][0]["id"] == AAS + "Order0001Process" ? process : line).push_back(env);
-            const auto made = exec::reading::Environment::fromEnvironments(process);
             f.line = exec::reading::Environment::fromEnvironments(line);
             f.reading = exec::reading::read(f.line, {LAB + "Free", LAB + "Location"});
-            f.product = exec::compile::processInformation(made).product;
-            for (const auto &sm : made.submodels())
-                if (sm.value("idShort", "") == "ProcessStructures")
-                    f.planned = exec::graph::readGraph(sm, made.shells()[0]["id"]);
-            f.bare = withoutClaims(f.planned);
+            f.planned = graphOf(process);
+            f.bare = graphOf(given("two_fills_unclaimed.json"));
             f.eligible = exec::compile::eligibleInstances(f.bare, f.line, f.reading);
             return f;
         }();
@@ -106,6 +115,23 @@ TEST(Use, AGraphThatSaysItsClaimsIsLeftAsItIs)
     const auto same = exec::use::withUses(f.planned, f.reading, f.eligible);
     EXPECT_EQ(same.processes.size(), f.planned.processes.size());
     EXPECT_TRUE(same.uses.empty());
+}
+
+TEST(Use, TheGraphPlannedWithoutClaimsIsTheOneWithThemLessThose)
+{
+    const auto &f = twoFills();
+    const auto stripped = exec::use::withUses(withoutClaims(f.planned), f.reading, f.eligible);
+    const auto made = [](const Graph &graph)
+    {
+        std::multiset<std::string> found;
+        for (const auto &[path, process] : graph.processes)
+            if (!process.capability.empty())
+                found.insert(process.capability);
+        return found;
+    };
+    EXPECT_EQ(made(stripped), made(derived()));
+    for (const auto *role : {"LoadingModule", "FillingModule", "StopperingModule", "InspectionModule", "UnloadingModule", "PlanarShuttle"})
+        EXPECT_EQ(uses(stripped, role).size(), uses(derived(), role).size()) << role;
 }
 
 TEST(Use, APlaceIsInUseWhileTheUnitsCarrierIsThereAndFreeBetweenTwoVisits)
