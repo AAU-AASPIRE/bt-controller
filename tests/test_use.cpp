@@ -192,43 +192,38 @@ TEST(Use, OnEveryWayThroughTheGraphEachUseThatBeganEnds)
     }
 }
 
-TEST(Use, TheRunKeepsWhatStandsAndEachUnitTakesWhatMoves)
+TEST(Use, AllAUnitUsesIsOccupiedForTheRun)
 {
     const auto &f = twoFills();
     const auto compiled = exec::compile::compile(derived(), f.line, f.reading, f.product);
     EXPECT_TRUE(leaves(compiled, "OccupyLeaf").empty());
     EXPECT_EQ(leaves(compiled, "TakeLeaf").size(), derived().uses.size());
     EXPECT_TRUE(leaves(compiled, "HoldLeaf").empty()) << "every resource of the lab offers to be occupied";
-    std::size_t frees = 0, gives = 0;
+    std::size_t gives = 0;
     for (const auto &use : derived().uses)
-    {
-        EXPECT_EQ(use.kept, use.role != "PlanarShuttle") << use.role;
-        EXPECT_EQ(derived().kept(use.role), use.kept);
-        (use.kept ? gives : frees) += use.frees.size();
-    }
-    EXPECT_GT(frees, 0u);
-    EXPECT_EQ(leaves(compiled, "FreeLeaf").size(), frees) << "a unit's shuttle is released once the vial is off it";
-    EXPECT_EQ(leaves(compiled, "GiveLeaf").size(), gives) << "a module stays occupied";
+        gives += use.frees.size();
+    EXPECT_TRUE(derived().occupiedByRun());
+    EXPECT_FALSE(f.planned.occupiedByRun()) << "it says itself what each unit's task occupies";
+    EXPECT_TRUE(leaves(compiled, "FreeLeaf").empty()) << "nothing of this line asks to be told that it is needed no longer (D94: test_dismissing)";
+    EXPECT_EQ(leaves(compiled, "GiveLeaf").size(), gives) << "it stays occupied";
     for (const auto &[path, attributes] : compiled.leaves)
     {
-        const auto &process = derived().processes.at(path);
-        const bool kept = derived().kept(process.binding->role);
-        EXPECT_EQ(attributes.at("subjects").find(kept ? "\"task\"" : "\"session\""), std::string::npos)
+        EXPECT_EQ(attributes.at("subjects").find("\"task\""), std::string::npos)
             << path << ": its calls are made in the session it is occupied for";
         if (attributes.at("ID") == "TakeLeaf")
-            EXPECT_EQ(attributes.at("occupant"), kept ? "{session}" : "{task}") << path;
+            EXPECT_EQ(attributes.at("occupant"), "{session}") << path;
         if (attributes.at("ID") == "GiveLeaf")
         {
             EXPECT_EQ(attributes.at("pre").find("OccupiedBy"), std::string::npos) << path << ": " << attributes.at("pre");
             EXPECT_EQ(attributes.at("post"), "") << path;
         }
     }
-    // Loading asks that the shuttle that gets the vial is the unit's own, and that its module is the run's.
+    // Loading asks that its module and the shuttle that gets the vial are the run's; which unit has them the run writes down.
     const auto loading = std::find_if(compiled.leaves.begin(), compiled.leaves.end(), [](const auto &l) { return l.first.find("/Loading") != std::string::npos &&
                                                                                                               l.second.at("ID") == "Leaf"; });
     ASSERT_NE(loading, compiled.leaves.end());
     EXPECT_NE(loading->second.at("pre").find("OccupiedBy"), std::string::npos) << loading->second.at("pre");
-    EXPECT_NE(loading->second.at("bindings").find("{task}"), std::string::npos) << loading->second.at("bindings");
+    EXPECT_EQ(loading->second.at("bindings").find("{task}"), std::string::npos) << loading->second.at("bindings");
     EXPECT_NE(loading->second.at("bindings").find("{session}"), std::string::npos) << loading->second.at("bindings");
     // a module is given back once the carrier has left it: it is no longer where the module is (its Location is derived)
     const auto &free = compiled.leaves.at(derived().uses.front().frees.front());

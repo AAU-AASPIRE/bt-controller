@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <iostream>
+#include <set>
 
 namespace
 {
@@ -88,8 +89,14 @@ void BehaviorTreeController::beginFreeing(const std::vector<std::string> &tasks,
 
 std::optional<BT::Tree> BehaviorTreeController::freeingTree(const std::string &task, const std::string &unit)
 {
-    const auto held = heldBy(task);
     const auto holder = holderOf(unit);
+    auto held = heldBy(task);
+    // What another unit is on stays occupied until that one is taken off: a run has the carriers of all its units (D94).
+    std::set<std::string> loaded;
+    if (state_store_)
+        for (const auto &row : state_store_->select("SELECT DISTINCT ?h WHERE { GRAPH <" + STATE + "> { ?u <" + LAB + "HeldBy> ?h } }"))
+            loaded.insert(row.at("h").value);
+    std::erase_if(held, [&](const auto &r) { return r != holder && loaded.count(r); });
     std::cerr << task << " failed before and holds" << named(held)
               << (holder ? ", its unit held by" + named({*holder}) : "") << std::endl;
     if (!compiled_process_)

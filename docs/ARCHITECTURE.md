@@ -72,15 +72,23 @@ is in use while a skill of it runs, a place while something is at it, a carrier 
 capabilities they stand for (`Occupying_FillingModule_2`), are marked `derived`, and `GET /units` shows them with the others.
 `Graph::uses` says which belong together. A graph that has claims of its own (a task's, or a product's planned before) is run as it says.
 
-**What a run keeps** (`BehaviorTreeController_keeping.cpp`, D93). While a run lasts, only the controller commands the line, so what does not
-move about (`Use::kept`: every role that no Transporting carries, the modules) is occupied once, for the run and all its units: as it
-starts, before the first unit, in the session `<process>/runs/<uuid>`. Every call to such a module, and every condition on whom it
-serves, is in that session; a carrier is occupied for the unit's task, as before. Which unit uses a module is the turn ledger's
-(`bt/turns`) alone. One that could not be occupied at the start is by the first unit that comes to it. The run gives them back as it ends,
+**What a run keeps** (`BehaviorTreeController_keeping.cpp`, D93, D94). While a run lasts, only the controller commands the line, so every
+resource that can fill a role of its graph, whether it moves or not, is occupied once, for the run and all its units: as it
+starts, before the first unit, in the session `<process>/runs/<uuid>`. Every call, and every condition on whom a resource serves, is in
+that session (`Graph::occupiedByRun`). Which unit uses a resource is the turn ledger's (`bt/turns`) alone. One that could not be occupied at the start is by the first unit that comes to it. The run gives them back as it ends,
 completed, stopped or aborted, but those a unit that did not end is still at: they stay occupied until that is put right
 (the run's session in `Frees`). A run that starts first releases what a run that is over still has (its controller had died), unless a
 deviation that is not closed is about it, a unit is in it, or a call of that run got no answer. A module where a unit failed gives no
 turns: the others wait. A graph with claims of its own keeps nothing.
+
+**When a resource is no longer needed** (D94). Being occupied says who may command a resource, not that it is needed where it is. A
+resource may offer a capability for being told that it is not (`lab:Dismissing`, found by that meaning; a shuttle's, after which the
+table may move it out of the way). Where one does, the end of a use calls it: `withUses` makes the last leaf of the use that
+capability, and `withDismissals` adds it after the last use in a graph that states its claims (a changeover, a recovery), unless the
+graph has it already. A run also tells it to what it has just occupied and to what it gives back. Where nothing is offered, nothing is
+called. What the capability asks first (its Pre: nothing is on the shuttle) decides whether it may be told; the controller knows no
+kind of resource, product or task here. That it could not be told, or refused, fails neither the unit nor the task: the resource stays where it
+is. That the unit is gone is asked apart (`gone`), and without it the use does not end.
 
 The controller compiles its process graph (submodel `ProcessStructures`, aas-model's spec 17) into the unit's tree
 (`exec/compile`, plan 4.14 step 7). Where it has none, the controller takes the tree from the Policy submodel's element with semanticId
@@ -148,7 +156,8 @@ own `$invocation`. A halted call's late answer is traced under its ended node.
 
 **The leaves of a use** (D93): `TakeLeaf` waits for the unit's turn as `OccupyLeaf` does, then until no other unit of the run has the resource
 (`Hold`), and occupies it for its `occupant` (the run or the unit's task) where it is not already; `FreeLeaf` waits for what the Releasing asks
-(the carrier has left), releases it and lets it go. Of what the run keeps, `GiveLeaf` waits for the same and only lets it go. `HoldLeaf` and `GiveLeaf`
+(the carrier has left), releases it and lets it go. Of what the run keeps, `FreeLeaf` calls the Dismissing the resource offers instead (D94),
+and `GiveLeaf`, where it offers none, waits for the same and only lets it go. `HoldLeaf` and `GiveLeaf`
 are also those of a resource that offers neither: nothing is called, one unit has it at a time all the same.
 
 **Driving ahead, one at a time.** The way to a resource may begin with the turn there (a StartToStart edge), while another unit is still

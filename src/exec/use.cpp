@@ -225,14 +225,6 @@ namespace exec::use
 
             const std::map<std::string, std::vector<Stretch>> &found() const { return found_; }
             const Leaves &later(const std::string &path) const { return later_.at(path); }
-            /// Whether the role's resource is itself moved about: standing where another's work is, it is in the way of whoever is
-            /// to come there next.
-            bool moves(const std::string &role) const
-            {
-                return std::any_of(leaves_.begin(), leaves_.end(), [&](const auto &leaf)
-                                   { return std::any_of(leaf.second.effects.begin(), leaf.second.effects.end(), [&](const Effect &e)
-                                                        { return e.property == LOCATION && e.of.role == role && e.of.name.empty(); }); });
-            }
 
         private:
             static void reach(const std::string &from, const std::map<std::string, Leaves> &next, Leaves &seen)
@@ -476,10 +468,63 @@ namespace exec::use
                            { return p.second.capability == scheduling::OCCUPYING || p.second.capability == scheduling::RELEASING; });
     }
 
+    Graph withDismissals(Graph graph, const reading::Reading &reading, const std::map<std::string, std::vector<std::string>> &eligible)
+    {
+        const Graph planned = graph;
+        const auto before = planned.before();
+        const auto offered = [&](const std::string &role) // by whatever fills it: which one does is not known here
+        {
+            const auto may = eligible.find(role);
+            return may != eligible.end() && !may->second.empty() &&
+                   std::all_of(may->second.begin(), may->second.end(), [&](const auto &instance)
+                               { return compile::planned(reading, instance, scheduling::DISMISSING, "Dismissing") != nullptr; });
+        };
+        const auto dismissed = [&](const std::string &path, const std::string &role) // by the graph itself, on a way there
+        {
+            Leaves seen;
+            std::vector<std::string> open = {path};
+            while (!open.empty())
+            {
+                const auto at = open.back();
+                open.pop_back();
+                if (const auto &p = planned.processes.at(at); p.capability == scheduling::DISMISSING && p.binding && p.binding->role == role)
+                    return true;
+                if (const auto it = before.find(at); it != before.end())
+                    for (const auto &earlier : it->second)
+                        if (seen.insert(earlier).second)
+                            open.push_back(earlier);
+            }
+            return false;
+        };
+        std::size_t edges = 0;
+        for (const auto &[path, releasing] : planned.processes)
+        {
+            if (releasing.capability != scheduling::RELEASING || !releasing.binding || !offered(releasing.binding->role) ||
+                dismissed(path, releasing.binding->role))
+                continue;
+            graph::Process process;
+            process.name = "Dismissing_" + releasing.name;
+            process.path = planned.name + "/Processes/" + process.name;
+            process.capability = scheduling::DISMISSING;
+            process.binding = graph::Binding{releasing.binding->role, {}, {}};
+            process.join = releasing.join;
+            process.derived = true;
+            for (auto &edge : graph.edges) // it waits for what the Releasing waited for, and that for it
+                if (edge.second == path && edge.decides())
+                    edge.second = process.path;
+            graph.edges.push_back({planned.name + "/Precedes/dismissed_" + std::to_string(++edges), process.path, path, std::nullopt, std::nullopt});
+            graph.processes.at(path).join = std::nullopt;
+            graph.processes[process.path] = std::move(process);
+        }
+        return graph;
+    }
+
     Graph withUses(Graph graph, const reading::Reading &reading, const std::map<std::string, std::vector<std::string>> &eligible)
     {
-        if (stated(graph) || !graph.findings.empty())
+        if (!graph.findings.empty())
             return graph;
+        if (stated(graph))
+            return withDismissals(std::move(graph), reading, eligible);
         const Graph planned = graph;
         const Uses uses(planned, reading, eligible);
         const auto all = ways(planned);
@@ -500,14 +545,21 @@ namespace exec::use
             graph.edges.push_back({precedes + "derived_" + std::to_string(++edges), first, second, std::move(outcome), std::nullopt, relation});
         };
 
+        /// The capability of that meaning as the first of `role`'s instances that offers one has it.
+        const auto offered = [&](const std::string &role, const std::string &meaning, const std::string &plain) -> const Capability *
+        {
+            if (const auto may = eligible.find(role); may != eligible.end())
+                for (const auto &instance : may->second)
+                    if (const auto *capability = compile::planned(reading, instance, meaning, plain))
+                        return capability;
+            return nullptr;
+        };
         /// The leaf that takes `role`'s resource or gives it back: as the capability of that meaning is planned, its subjects what
         /// those of the same kind are in the leaves the use is of.
         const auto leaf = [&](const std::string &role, const std::string &meaning, const std::string &plain, const Leaves &of)
         {
             graph::Process process;
-            const auto may = eligible.find(role);
-            const auto *capability = may == eligible.end() || may->second.empty() ? nullptr
-                                                                                  : compile::planned(reading, may->second.front(), meaning, plain);
+            const auto *capability = offered(role, meaning, plain);
             const auto stem = (capability ? capability->path.substr(capability->path.find_last_of('/') + 1) : plain) + "_" + role;
             process.name = stem;
             for (int n = 2; graph.processes.count(processes + process.name); ++n)
@@ -602,7 +654,9 @@ namespace exec::use
                 }
                 for (const auto &[last, of] : ends)
                 {
-                    const auto free = leaf(role, scheduling::RELEASING, "Releasing", of);
+                    const bool dismisses = offered(role, scheduling::DISMISSING, "Dismissing") != nullptr;
+                    const auto free = leaf(role, dismisses ? scheduling::DISMISSING : scheduling::RELEASING, dismisses ? "Dismissing" : "Releasing", of);
+                    graph.processes.at(free).ends_use = true;
                     frees.push_back(free);
                     for (const auto &ending : last)
                         if (ending.start)
@@ -615,7 +669,7 @@ namespace exec::use
                         graph.processes.at(free).join = graph::ALL;
                 }
                 for (const auto &reserve : reserves)
-                    graph.uses.push_back({role, reserve, frees, !uses.moves(role)});
+                    graph.uses.push_back({role, reserve, frees});
             }
 
         // What a leaf waited for it still does, by what takes the resources it needs: that waits for the same.

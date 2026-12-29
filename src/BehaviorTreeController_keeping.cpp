@@ -1,9 +1,10 @@
-/// What a run keeps (plan D93): the modules its units use, occupied for the run from before its first unit to after its last.
+/// What a run keeps (plans D93, D94): the resources its units use, occupied for the run from before its first unit to after its last.
 ///
-/// One controller commands the line while a run lasts, so its units need not each occupy and release what does not move about: which
-/// of them uses it when is the turn ledger's. Occupied for the run, a module still refuses everybody else. It is given back
-/// as the run ends, also where that is stopped, less what a unit that failed is still at; and to a person who asks for it
-/// (HandOver) once the unit that uses it is done there, while the others wait for their turn.
+/// One controller commands the line while a run lasts, so its units need not each occupy and release what they use: which of them uses
+/// it when is the turn ledger's. Occupied for the run, a resource still refuses everybody else. It is given back as the run ends, also
+/// where that is stopped, less what a unit that failed is still at; and to a person who asks for it (HandOver) once the unit that uses
+/// it is done there, while the others wait for their turn. That a unit needs it no longer is said as the unit's use of it ends, by
+/// the capability the resource offers for that, if any (Dismissing); as the run begins and ends, of what nobody uses.
 
 #include "BehaviorTreeController.h"
 
@@ -70,8 +71,7 @@ void BehaviorTreeController::beginKeeping(const std::string &pid)
     run_unit_ = "urn:uuid:" + bt_utils::generateUuid();
     if (!compiled_process_)
         return;
-    const auto &uses = compiled_process_->graph.uses;
-    if (std::none_of(uses.begin(), uses.end(), [](const auto &use) { return use.kept; }))
+    if (!compiled_process_->graph.occupiedByRun())
         return;
     session_ = bt_run::runIri(pid, bt_utils::generateUuid());
     releaseLeftBehind();
@@ -99,7 +99,7 @@ void BehaviorTreeController::releaseLeftBehind()
                           << ": not released, calls of it got no answer (somebody has to look at the resource)" << std::endl;
                 continue;
             }
-            const auto xml = exec::compile::frees(compiled_process_->line, compiled_process_->reading, resources, "", 1, 1000, true);
+            const auto xml = exec::compile::frees(compiled_process_->line, compiled_process_->reading, resources, "", 1, 1000, true, true);
             if (xml.empty())
                 continue;
             runThrough(treeOf(xml, session), std::chrono::seconds(10), true);
@@ -117,8 +117,7 @@ void BehaviorTreeController::keep(const std::map<std::string, std::vector<std::s
     keeps_.clear();
     if (!session_.empty())
         for (const auto &[role, instances] : eligible)
-            if (compiled_process_->graph.kept(role))
-                keeps_.insert(instances.begin(), instances.end());
+            keeps_.insert(instances.begin(), instances.end());
 }
 
 void BehaviorTreeController::occupyKept()
@@ -156,7 +155,7 @@ void BehaviorTreeController::releaseKept(std::chrono::seconds limit, int attempt
             (batch_ && !batch_->turns().holder(resource).empty() ? stay : done).push_back(resource);
         if (!stay.empty())
             std::cerr << "The run keeps" << named(stay) << ": a unit that did not end is there" << std::endl;
-        const auto xml = exec::compile::frees(compiled_process_->line, compiled_process_->reading, done, "", attempts, 1000, true);
+        const auto xml = exec::compile::frees(compiled_process_->line, compiled_process_->reading, done, "", attempts, 1000, true, true);
         if (!xml.empty())
         {
             runThrough(treeOf(xml, session), limit, false);
@@ -245,7 +244,7 @@ void BehaviorTreeController::handOver()
             auto under_way = giving_.find(resource);
             if (under_way == giving_.end() && in(heldBy(session_), resource))
             {
-                const auto xml = exec::compile::frees(compiled_process_->line, compiled_process_->reading, {resource}, "", 3, 2000, true);
+                const auto xml = exec::compile::frees(compiled_process_->line, compiled_process_->reading, {resource}, "", 3, 2000, true, true);
                 if (!xml.empty())
                     under_way = giving_.emplace(resource, treeOf(xml, session_)).first;
             }

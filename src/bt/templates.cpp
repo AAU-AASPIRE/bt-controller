@@ -107,9 +107,9 @@ namespace bt_nodes
         </ForceSuccess>)"; };
         // Where the graph does not say when a resource is occupied (D93), the run keeps which of its units has what: a use
         // begins (TakeLeaf) in the unit's turn, once no other unit of the run has the resource, and the resource is occupied where it
-        // is not already, for `occupant`: the run, which keeps it until its end, or the unit's task. It ends once what was there is
-        // gone: what the run keeps is only written down as free (GiveLeaf), any other is released (FreeLeaf). A resource nothing is
-        // called of is only written down (HoldLeaf, GiveLeaf). The unit does not have it where the taking fails.
+        // is not already, for `occupant`: the run, which keeps it until its end. It ends once what was there is gone: that is only
+        // written down (GiveLeaf), and first said to a resource to which it makes a difference (FreeLeaf: its Dismissing, D94). A
+        // resource nothing is called of is only written down (HoldLeaf, GiveLeaf). The unit does not have it where the taking fails.
         const std::string hold = approach("occupant") + R"(
         <Hold name="No other unit has it" resource="{occupies}" held="{held}" timeout_ms="{wait_ms}"/>)";
         const std::string begins = R"(
@@ -139,6 +139,14 @@ namespace bt_nodes
         <ReactiveSequence name="While the call runs">)") + INVARIANT + ENDS_AFTER + SKILL + R"(
           </EndsAfter>
         </ReactiveSequence>)";
+        // A resource told that it is needed no longer (D94). That it is not told, or refuses, harms no unit: it stays where it is.
+        const std::string told = std::string(R"(
+        <ForceSuccess name="Told, where it may be">
+          <Sequence>
+            <Predicate name="Pre" query="{pre}" bindings="{bindings}" check="Pre"/>
+            <Update name="Start" update="{start}" bindings="{bindings}"/>)") + call + CONDITIONS_AFTER + R"(
+          </Sequence>
+        </ForceSuccess>)";
         const std::string turn_ports = R"(
       <input_port name="occupies">the resource the task occupies: its IRI, or {key}</input_port>
       <input_port name="approach" default="">a SELECT on $occupied and who it is occupied for ($task or $occupant): a row where what waits for its turn may begin once it has come, its ?held whether another task is on the resource still</input_port>
@@ -148,9 +156,12 @@ namespace bt_nodes
       <input_port name="wait_ms" default="900000">how long to wait for another task to release it (a skill's longest run)</input_port>
       <input_port name="retry_ms" default="200">the pause before a refused claim is made again</input_port>)";
         const std::string take_ports = turn_ports + R"(
-      <input_port name="occupant" default="">whom it is occupied for: the run ({session}) or the unit's task ({task})</input_port>)";
+      <input_port name="occupant" default="">whom it is occupied for: the run ({session})</input_port>)";
         const std::string give_ports = R"(
       <input_port name="occupies">the resource the task has: its IRI, or {key}</input_port>)";
+        const std::string free_ports = give_ports + R"(
+      <input_port name="gone" default="">that the unit, and what came with it, is not there any more, an ASK: without it the use does not end</input_port>
+      <input_port name="gone_bindings" default="">its variables, as `bindings`</input_port>)";
 
         return std::string(R"(<root BTCPP_format="4">
   <BehaviorTree ID="Leaf">
@@ -180,8 +191,15 @@ namespace bt_nodes
   </BehaviorTree>
   <BehaviorTree ID="FreeLeaf">
     <Step node="{node}" resource="{resource}" role="{role}">
-      <Sequence>)" + CONDITIONS_BEFORE + call + CONDITIONS_AFTER + let_go + R"(
+      <Sequence>
+        <AwaitQuery name="Gone awaited" query="{pre_awaited}" bindings="{gone_bindings}" until="{started_with}" timeout_ms="900000"
+                    phase="cond-wait" check="Pre"/>
+        <Predicate name="Gone" query="{gone}" bindings="{gone_bindings}" check="Pre"/>)" + told + let_go + R"(
       </Sequence>
+    </Step>
+  </BehaviorTree>
+  <BehaviorTree ID="TellLeaf">
+    <Step node="{node}" resource="{resource}" role="{role}">)" + told + R"(
     </Step>
   </BehaviorTree>
   <BehaviorTree ID="GiveLeaf">
@@ -199,7 +217,9 @@ namespace bt_nodes
     </SubTree>
     <SubTree ID="HoldLeaf">)" + PORTS + take_ports + R"(
     </SubTree>
-    <SubTree ID="FreeLeaf">)" + PORTS + give_ports + R"(
+    <SubTree ID="FreeLeaf">)" + PORTS + free_ports + R"(
+    </SubTree>
+    <SubTree ID="TellLeaf">)" + PORTS + R"(
     </SubTree>
     <SubTree ID="GiveLeaf">)" + PORTS + give_ports + R"(
     </SubTree>

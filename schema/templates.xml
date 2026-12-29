@@ -162,10 +162,13 @@
   <BehaviorTree ID="FreeLeaf">
     <Step node="{node}" resource="{resource}" role="{role}">
       <Sequence>
-        <AwaitQuery name="Pre awaited" query="{pre_awaited}" bindings="{bindings}" until="{started_with}" timeout_ms="900000"
+        <AwaitQuery name="Gone awaited" query="{pre_awaited}" bindings="{gone_bindings}" until="{started_with}" timeout_ms="900000"
                     phase="cond-wait" check="Pre"/>
-        <Predicate name="Pre" query="{pre}" bindings="{bindings}" check="Pre"/>
-        <Update name="Start" update="{start}" bindings="{bindings}"/>
+        <Predicate name="Gone" query="{gone}" bindings="{gone_bindings}" check="Pre"/>
+        <ForceSuccess name="Told, where it may be">
+          <Sequence>
+            <Predicate name="Pre" query="{pre}" bindings="{bindings}" check="Pre"/>
+            <Update name="Start" update="{start}" bindings="{bindings}"/>
         <ReactiveSequence name="While the call runs">
           <Predicate name="Invariant" query="{invariant}" bindings="{bindings}" check="Invariant"/>
           <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}" arrives_at="{arrives_at}">
@@ -175,8 +178,29 @@
         </ReactiveSequence>
         <ScriptCondition name="Planned outcome" code="planned == '' || outcome == planned"/>
         <Predicate name="Post" query="{post}" bindings="{bindings}" check="Post"/>
+          </Sequence>
+        </ForceSuccess>
         <LetGo name="Let go" resource="{occupies}"/>
       </Sequence>
+    </Step>
+  </BehaviorTree>
+  <BehaviorTree ID="TellLeaf">
+    <Step node="{node}" resource="{resource}" role="{role}">
+        <ForceSuccess name="Told, where it may be">
+          <Sequence>
+            <Predicate name="Pre" query="{pre}" bindings="{bindings}" check="Pre"/>
+            <Update name="Start" update="{start}" bindings="{bindings}"/>
+        <ReactiveSequence name="While the call runs">
+          <Predicate name="Invariant" query="{invariant}" bindings="{bindings}" check="Invariant"/>
+          <EndsAfter name="No earlier than" firsts="{ends_after}" held="{ahead_of}" arrives_at="{arrives_at}">
+          <Skill name="Call" capability="{capability}" subjects="{subjects}" call="{call}" parameters="{parameters}"
+                 results="{results}" outcomes="{outcomes}" outcome="{outcome}" error="{error}"/>
+          </EndsAfter>
+        </ReactiveSequence>
+        <ScriptCondition name="Planned outcome" code="planned == '' || outcome == planned"/>
+        <Predicate name="Post" query="{post}" bindings="{bindings}" check="Post"/>
+          </Sequence>
+        </ForceSuccess>
     </Step>
   </BehaviorTree>
   <BehaviorTree ID="GiveLeaf">
@@ -270,7 +294,7 @@
       <input_port name="coming" default="">true: a leaf that waits for the turn ends as the task is there; the next task's turn comes then, not before</input_port>
       <input_port name="wait_ms" default="900000">how long to wait for another task to release it (a skill's longest run)</input_port>
       <input_port name="retry_ms" default="200">the pause before a refused claim is made again</input_port>
-      <input_port name="occupant" default="">whom it is occupied for: the run ({session}) or the unit's task ({task})</input_port>
+      <input_port name="occupant" default="">whom it is occupied for: the run ({session})</input_port>
     </SubTree>
     <SubTree ID="HoldLeaf">
       <input_port name="node" default="">the graph node's id, the step's span in the trace</input_port>
@@ -300,7 +324,7 @@
       <input_port name="coming" default="">true: a leaf that waits for the turn ends as the task is there; the next task's turn comes then, not before</input_port>
       <input_port name="wait_ms" default="900000">how long to wait for another task to release it (a skill's longest run)</input_port>
       <input_port name="retry_ms" default="200">the pause before a refused claim is made again</input_port>
-      <input_port name="occupant" default="">whom it is occupied for: the run ({session}) or the unit's task ({task})</input_port>
+      <input_port name="occupant" default="">whom it is occupied for: the run ({session})</input_port>
     </SubTree>
     <SubTree ID="FreeLeaf">
       <input_port name="node" default="">the graph node's id, the step's span in the trace</input_port>
@@ -324,6 +348,30 @@
       <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>
       <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>
       <input_port name="occupies">the resource the task has: its IRI, or {key}</input_port>
+      <input_port name="gone" default="">that the unit, and what came with it, is not there any more, an ASK: without it the use does not end</input_port>
+      <input_port name="gone_bindings" default="">its variables, as `bindings`</input_port>
+    </SubTree>
+    <SubTree ID="TellLeaf">
+      <input_port name="node" default="">the graph node's id, the step's span in the trace</input_port>
+      <input_port name="resource" default="">the instance it runs on (trace)</input_port>
+      <input_port name="role" default="">the role the instance fills (trace)</input_port>
+      <input_port name="bindings" default="">the leaf's variables: name=IRI or name={key}, ';'-separated</input_port>
+      <input_port name="pre" default="">Pre, an ASK</input_port>
+      <input_port name="start" default="">the Start effects, an update</input_port>
+      <input_port name="pre_awaited" default="">Pre once more where it is waited for while `started_with` run, an ASK</input_port>
+      <input_port name="started_with" default="">the done flags of the leaves it started with whose Start effects its Pre may need, ';'-separated</input_port>
+      <input_port name="invariant" default="">the Invariant, an ASK, checked while the call runs</input_port>
+      <input_port name="post" default="">Post, an ASK</input_port>
+      <input_port name="capability">the capability (ModelReference keys, a JSON array)</input_port>
+      <input_port name="subjects">its subjects (a JSON array)</input_port>
+      <input_port name="call" default="">the SkillInvocation's hash the plan was made with</input_port>
+      <input_port name="parameters" default="">the inputs the plan gives, [{name, value}]</input_port>
+      <input_port name="results" default="">the blackboard prefix of the answer's outputs and invocation</input_port>
+      <input_port name="ends_after" default="">the done flags of the leaves it ends no earlier than, ';'-separated</input_port>
+      <input_port name="ahead_of" default="">the held flags of those, ';'-separated</input_port>
+      <input_port name="arrives_at" default="">the resources the task is at once it has ended, ';'-separated</input_port>
+      <input_port name="outcomes" default="">the End effects by outcome, [{outcome, update, awaits, bindings}]</input_port>
+      <input_port name="planned" default="">the outcome the plan assumed ("" without a OneOf)</input_port>
     </SubTree>
     <SubTree ID="GiveLeaf">
       <input_port name="node" default="">the graph node's id, the step's span in the trace</input_port>

@@ -2,6 +2,7 @@
 
 #include "exec/capability.h"
 #include "exec/claim.h"
+#include "exec/scheduling.h"
 
 #include <algorithm>
 #include <cctype>
@@ -28,7 +29,7 @@ namespace exec::compile
         const std::string PROVENANCE = STATE + "/provenance";
         const std::string RECORD = "https://smartproductionlab.aau.dk/dmp/state#";
         const std::string XSD = "http://www.w3.org/2001/XMLSchema#";
-        const std::string OCCUPYING = LAB + "Occupying", RELEASING = LAB + "Releasing";
+        const std::string OCCUPYING = LAB + "Occupying", RELEASING = LAB + "Releasing", DISMISSING = LAB + "Dismissing";
         const std::string OCCUPIED_BY = LAB + "OccupiedBy", SERVES = LAB + "Serves", TASK = LAB + "Task";
         const std::map<std::string, std::string> COMPARISONS = {{"eq", "="}, {"neq", "!="}, {"lt", "<"},
                                                                 {"leq", "<="}, {"gt", ">"}, {"geq", ">="}};
@@ -134,7 +135,6 @@ namespace exec::compile
             std::optional<std::string> within;
             std::vector<graph::Input> inputs;
             std::string role;
-            std::map<int, std::string> occupants = {}; // a subject -> whom it is occupied for, where another than the leaf's own resource
         };
 
         struct Output // a value only the call answers
@@ -169,8 +169,6 @@ namespace exec::compile
             std::string fresh(const std::string &stem = "v") { return "?" + stem + std::to_string(++n_); }
             std::string var(int index);
             std::string holder(int index);
-            /// Whom the resource `subject` is occupied for, where a term says so by the subject `task`.
-            std::string occupant(int subject, int task);
             /// What an operand refers to: a subject, an element, an IRI.
             Named named(const Operand &operand);
             /// The number a Formula gives, as an expression; `reads` gets the patterns that read its arguments.
@@ -621,11 +619,7 @@ namespace exec::compile
                 const bool numeric = formula || (term.operand.kind == Operand::Kind::Literal && term.operand.type == "number") ||
                                      valueType(term.property) == "number";
                 std::string reads;
-                const bool occupies = term.property == OCCUPIED_BY && term.operand.kind == Operand::Kind::Subject && !reading::isVariable(term.operand.index) &&
-                                      !reading::isVariable(term.subject);
-                const auto value = formula    ? "(" + scope.expression(fluent ? counted : term.operand, reads) + ")"
-                                   : occupies ? scope.occupant(term.subject, term.operand.index)
-                                              : scope.value(term.operand, numeric);
+                const auto value = formula ? "(" + scope.expression(fluent ? counted : term.operand, reads) + ")" : scope.value(term.operand, numeric);
                 const auto p = iri(term.property);
                 if (numeric)
                 {
@@ -1094,17 +1088,6 @@ namespace exec::compile
                 return iri(owner);
             const auto name = variable.substr(1) + "_holder";
             used[name] = owner;
-            return "$" + name;
-        }
-
-        std::string Scope::occupant(int subject, int task)
-        {
-            const auto variable = var(task);
-            const auto of = step_.occupants.find(subject);
-            if (!frames_.empty() || of == step_.occupants.end() || of->second == bound(task))
-                return variable;
-            const auto name = variable.substr(1) + "_on_" + nameOf(step_.capability->subjects.at(subject).name);
-            used[name] = of->second;
             return "$" + name;
         }
 
@@ -1678,18 +1661,60 @@ namespace exec::compile
             const auto &path = compiled.order[i];
             const auto &process = graph.processes.at(path);
             const auto leaf = compiled.leaves.find(path);
-            if (process.capability != LAB + "Releasing" || leaf == compiled.leaves.end())
+            if (!scheduling::givesBack(process) || leaf == compiled.leaves.end())
                 continue;
             const auto &resource = leaf->second.at("resource");
             if (std::find(held.begin(), held.end(), resource) == held.end() || !done.insert(resource).second)
                 continue;
             auto attrib = leaf->second;
-            attrib["pre"] = compiled.let_go.at(path);
+            attrib[attrib.count("gone") ? "gone" : "pre"] = compiled.let_go.at(path);
             attrib["outcome"] = "{release_outcome_" + two(i) + "}";
             attrib["error"] = "{release_error_" + two(i) + "}";
             inner += releaseOf(resource, attrib, attempts, pause_ms);
         }
         return releaseTree(inner, takeout);
+    }
+
+    namespace
+    {
+        /// `resource` told that it is needed no longer (D94), where it offers that: "" where it does not. Nothing is called where what
+        /// that does is so already, and nothing fails where it may not be: something is on it.
+        std::string dismissal(TreeCompiler &compiler, const reading::Reading &reading, const std::string &resource, const std::string &occupant,
+                              size_t index)
+        {
+            const auto *c = planned(reading, resource, DISMISSING, "Dismissing");
+            if (!c)
+                return "";
+            const auto own = forNoUnit(*c);
+            const auto bound = takeoutBound(own, resource, occupant);
+            Step step{word(c->path.substr(c->path.rfind('/') + 1)), &own, *bound, std::nullopt, {}, ""};
+            auto attrib = compiler.action(step, index);
+            attrib["outcome"] = "{dismiss_outcome_" + two(index) + "}";
+            attrib["error"] = "{dismiss_error_" + two(index) + "}";
+            auto so = own;
+            so.pre.clear();
+            std::vector<const Term *> effects;
+            flatEffects(own.end, effects);
+            for (const auto *effect : effects)
+                if (effect->op == "assign")
+                {
+                    auto term = *effect;
+                    term.kind = Term::Kind::Condition;
+                    term.op = "eq";
+                    so.pre.push_back(std::move(term));
+                }
+            std::string ways;
+            if (!so.pre.empty())
+            {
+                auto there = step;
+                there.capability = &so;
+                const auto conditions = compiler.action(there, index);
+                ways = element("Predicate", {{"name", "Is so already"}, {"query", conditions.at("pre")}, {"bindings", conditions.at("bindings")},
+                                             {"check", "Pre"}}, "            ");
+            }
+            return element("ForceSuccess", {{"name", "Dismiss " + resource.substr(resource.rfind('/') + 1)}}, "        ",
+                           element("Fallback", {}, "          ", ways + element("SubTree", attrib, "            ")));
+        }
     }
 
     std::string occupies(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &resources)
@@ -1711,9 +1736,12 @@ namespace exec::compile
                 attrib.erase(port);
             attrib["outcome"] = "{occupy_outcome_" + two(index) + "}";
             attrib["error"] = "{occupy_error_" + two(index) + "}";
+            // where one stood for a task that is over it is in nobody's way
+            const auto told = dismissal(compiler, reading, resource, SESSION_KEY, index);
             ++index;
             inner += element("ForceSuccess", {{"name", "Occupy " + resource.substr(resource.rfind('/') + 1)}}, "      ",
-                             element("SubTree", attrib, "        "));
+                             told.empty() ? element("SubTree", attrib, "        ")
+                                          : element("Sequence", {}, "       ", element("SubTree", attrib, "        ") + told));
         }
         if (inner.empty())
             return "";
@@ -1723,7 +1751,7 @@ namespace exec::compile
     }
 
     std::string frees(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &held,
-                      const std::string &carrier, int attempts, int pause_ms, bool of_run)
+                      const std::string &carrier, int attempts, int pause_ms, bool of_run, bool dismiss)
     {
         TreeCompiler compiler(line, reading, "", {});
         std::string inner;
@@ -1744,8 +1772,10 @@ namespace exec::compile
             auto attrib = compiler.action(step, index);
             attrib["outcome"] = "{release_outcome_" + two(index) + "}";
             attrib["error"] = "{release_error_" + two(index) + "}";
+            const auto told = dismiss ? dismissal(compiler, reading, resource, TASK_KEY, index) : "";
             ++index;
-            inner += releaseOf(resource, attrib, attempts, pause_ms);
+            const auto released = releaseOf(resource, attrib, attempts, pause_ms);
+            inner += told.empty() ? released : element("Sequence", {}, "     ", told + released);
         }
         return releaseTree(inner, carrier.empty() ? "" : takeouts(line, reading, {carrier}));
     }
@@ -2045,10 +2075,9 @@ namespace exec::compile
         };
 
         // Where the graph does not say when each resource is occupied (D93), the run sees to it: a leaf is not asked to check it of
-        // what offers no Occupying. What the run keeps is occupied for the run, whose session its calls are made in; what moves
-        // about, for the unit that is on it.
-        const bool derived = !graph.uses.empty();
-        const auto occupant = [&](const std::string &role) -> std::string { return graph.kept(role) ? SESSION_KEY : TASK_KEY; };
+        // what offers no Occupying. All of it is occupied for the run, whose session the calls are made in.
+        const bool derived = graph.occupiedByRun();
+        const std::string occupant = derived ? SESSION_KEY : TASK_KEY;
         const auto elementOf = [&](const std::string &role, const std::string &path, const std::string &of)
         {
             const auto hash = path.find('#');
@@ -2084,6 +2113,8 @@ namespace exec::compile
             {
                 if (capability)
                     own = *capability;
+                else if (!derived)
+                    throw Refused(process.path + ": " + instance + " offers no " + process.capability);
                 own.aas = instance;
                 capability = &own;
             }
@@ -2106,59 +2137,63 @@ namespace exec::compile
                     nothing.insert(static_cast<int>(s));
                 }
                 else
-                    step.bound[s] = subject.target == TASK ? occupant(process.binding->role) : UNIT_KEY;
+                    step.bound[s] = subject.target == TASK ? occupant : UNIT_KEY;
             }
-            if (derived)
-                for (const auto &[s, bound] : process.binding->subjects)
-                    if (!bound.role.empty())
-                        step.occupants[s] = occupant(bound.role);
-            if (process.derived)
+            if (process.derived && derived)
             {
                 // The run itself keeps which unit has what (TurnLedger); the resource is asked where it offers to be occupied.
                 own.pre = without(own.pre, nothing);
-                const bool gives = process.capability == RELEASING, kept = graph.kept(process.binding->role);
-                if (gives && kept) // no call is made: only that the unit is done there
+                const bool gives = process.ends_use, dismisses = process.capability == DISMISSING && !own.path.empty();
+                if (gives && !dismisses) // no call is made: only that the unit is done there
                 {
                     own.pre = withoutOccupancy(own, own.pre, [](int) { return true; });
                     for (auto *terms : {&own.start, &own.invariant, &own.end, &own.post})
                         terms->clear();
                 }
                 auto attrib = compiler.action(step, i);
-                if (gives && withoutOccupancy(own, own.pre, [](int) { return true; }).empty())
+                if (gives && (dismisses || withoutOccupancy(own, own.pre, [](int) { return true; }).empty()))
                 { // it asks nothing of what was there: that this is gone
                     auto asked = own;
                     auto gone_from = step;
                     gone_from.capability = &asked;
-                    for (const auto &left : process.left)
+                    const auto isGone = [&](const std::string &property, const std::string &what, const std::string &where)
                     {
-                        const auto subject = [&](const graph::BoundSubject &bound)
+                        const auto subject = [&](const std::string &bound)
                         {
-                            asked.subjects.push_back({Subject::Kind::Runtime, "", ""});
-                            gone_from.bound[static_cast<int>(asked.subjects.size()) - 1] = identity(bound, process.path);
+                            asked.subjects.push_back({Subject::Kind::Runtime, "gone" + std::to_string(asked.subjects.size()), ""}); // its variable
+                            gone_from.bound[static_cast<int>(asked.subjects.size()) - 1] = bound;
                             return static_cast<int>(asked.subjects.size()) - 1;
                         };
                         Term there, gone;
                         there.kind = Term::Kind::Condition;
                         there.path = process.path;
-                        there.property = left.property;
+                        there.property = property;
                         there.op = "eq";
-                        there.subject = subject(left.what);
+                        there.subject = subject(what);
                         there.operand.kind = Operand::Kind::Subject;
-                        there.operand.index = subject(left.where);
+                        there.operand.index = subject(where);
                         gone.kind = Term::Kind::Not;
                         gone.path = process.path;
                         gone.terms.push_back(std::move(there));
                         asked.pre.push_back(std::move(gone));
+                    };
+                    if (dismisses) // whether it may be told is asked apart: only that the unit is gone ends the use
+                    {
+                        asked.pre.clear();
+                        isGone(LAB + "HeldBy", UNIT_KEY, instance);
+                        compiled.let_go[process.path] = compiler.action(gone_from, i).at("pre"); // once it has failed: not what came with it
                     }
+                    for (const auto &left : process.left)
+                        isGone(left.property, identity(left.what, process.path), identity(left.where, process.path));
                     const auto conditions = compiler.action(gone_from, i);
-                    for (const auto *port : {"pre", "bindings"})
-                        attrib[port] = conditions.at(port);
+                    attrib[dismisses ? "gone" : "pre"] = conditions.at("pre");
+                    attrib[dismisses ? "gone_bindings" : "bindings"] = conditions.at("bindings");
                 }
-                attrib["ID"] = gives ? (own.path.empty() || kept ? "GiveLeaf" : "FreeLeaf") : (own.path.empty() ? "HoldLeaf" : "TakeLeaf");
+                attrib["ID"] = gives ? (dismisses ? "FreeLeaf" : "GiveLeaf") : (own.path.empty() ? "HoldLeaf" : "TakeLeaf");
                 attrib["occupies"] = instance;
                 if (!gives)
                 {
-                    attrib["occupant"] = occupant(process.binding->role);
+                    attrib["occupant"] = occupant;
                     attrib["wait_ms"] = CLAIM_WAIT_MS;
                     attrib["retry_ms"] = CLAIM_RETRY_MS;
                 }
@@ -2173,10 +2208,14 @@ namespace exec::compile
                 compiled.leaves[process.path] = compiler.action(step, i);
             }
             else
+            {
                 compiled.leaves[process.path] = compiler.action(step, i);
+                if (process.derived) // told beside what the graph says (use::withDismissals): the task does not depend on it
+                    compiled.leaves[process.path]["ID"] = "TellLeaf";
+            }
             if (!compiler.atStart(step, true).empty())
                 showing.insert(process.path);
-            if (process.capability == LAB + "Releasing")
+            if (scheduling::givesBack(process) && !compiled.let_go.count(process.path))
             {
                 const auto own = letGo(*step.capability);
                 auto alone = step;
@@ -2274,7 +2313,7 @@ namespace exec::compile
                 if (!with.empty())
                 {
                     attrib["started_with"] = join(with, ";");
-                    attrib["pre_awaited"] = attrib.at("pre");
+                    attrib["pre_awaited"] = attrib.at(attrib.count("gone") ? "gone" : "pre");
                 }
                 if (takesTurns(attrib))
                 {

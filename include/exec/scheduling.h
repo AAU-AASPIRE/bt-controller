@@ -19,7 +19,11 @@ namespace exec::scheduling
 {
     inline constexpr const char *OCCUPYING = "https://smartproductionlab.aau.dk/semantics/Occupying";
     inline constexpr const char *RELEASING = "https://smartproductionlab.aau.dk/semantics/Releasing";
+    /// That a task needs a resource no longer, where that makes a difference to it (vocabulary 0.48, D94).
+    inline constexpr const char *DISMISSING = "https://smartproductionlab.aau.dk/semantics/Dismissing";
     inline constexpr const char *REJECTING = "https://smartproductionlab.aau.dk/semantics/Rejecting";
+    /// Whether the unit has the resource no more once the leaf has ended.
+    inline bool givesBack(const graph::Process &process) { return process.capability == RELEASING || process.ends_use; }
     /// A leaf whose capability states no nominal Duration: this long (ms).
     inline constexpr schedule::Time DEFAULT_DURATION = 1000;
     /// A learned Duration (spec 17.11, D65) is taken from this many runs on; fewer, the authored one.

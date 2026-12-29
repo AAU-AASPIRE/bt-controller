@@ -417,6 +417,7 @@ namespace
                (more.find("ends_after=") == std::string::npos ? " ends_after=\"\"" : "") +
                (more.find("ahead_of=") == std::string::npos ? " ahead_of=\"\"" : "") +
                (more.find("arrives_at=") == std::string::npos ? " arrives_at=\"\"" : "") +
+               (tag == "FreeLeaf" && more.find("gone=") == std::string::npos ? " gone=\"\" gone_bindings=\"\"" : "") +
                (tag == "OccupyLeaf" && more.find("coming=") == std::string::npos ? " coming=\"\"" : "") +
                (tag == "OccupyLeaf" && more.find("approach=") == std::string::npos ? " approach=\"\"" : "") + "/>";
     }
@@ -823,6 +824,36 @@ TEST_F(Fixture, AUnitTakesAResourceOnceTheUnitBeforeItInTheRunHasLetItGo)
     ASSERT_EQ(run(freed), BT::NodeStatus::SUCCESS);
     EXPECT_EQ(calls.size(), 2u);
     EXPECT_EQ(ledger->holder(MODULE), "");
+}
+
+TEST_F(Fixture, AResourceThatIsNotToldOrRefusesIsLetGoAllTheSameOnceTheUnitIsGone)
+{
+    auto shared = BT::Blackboard::create();
+    auto ledger = std::make_shared<TurnLedger>();
+    shared->set(TURNS_KEY, ledger);
+    const auto free = [&](const std::string &gone)
+    {
+        EXPECT_TRUE(ledger->hold(MODULE, "urn:task:1"));
+        auto t = factory.createTreeFromText(leafTree(fillLeaf("", "FreeLeaf", R"(occupies="{module}" gone_bindings="unit={unit}" gone=")" + gone + "\"")), BT::Blackboard::create(shared));
+        return run(t);
+    };
+    const std::string GONE = "ASK { $unit &lt;urn:p#gone&gt; true }";
+    invoker.answer = [&](const json &inputs)
+    {
+        calls.push_back(inputs);
+        return json{{"ErrorID", 3}};
+    };
+    EXPECT_EQ(free(GONE), BT::NodeStatus::SUCCESS) << "it refused";
+    EXPECT_EQ(calls.size(), 1u);
+    EXPECT_EQ(ledger->holder(MODULE), "");
+    store.answer = [](const std::string &q) { return q.find("urn:p#empty") == std::string::npos; };
+    EXPECT_EQ(free(GONE), BT::NodeStatus::SUCCESS) << "it may not be told now";
+    EXPECT_EQ(calls.size(), 1u);
+    EXPECT_EQ(ledger->holder(MODULE), "");
+    store.answer = [](const std::string &q) { return q.find("urn:p#gone") == std::string::npos; };
+    EXPECT_EQ(free(GONE), BT::NodeStatus::FAILURE) << "the unit is there still";
+    EXPECT_EQ(calls.size(), 1u);
+    EXPECT_EQ(ledger->holder(MODULE), "urn:task:1");
 }
 
 TEST_F(Fixture, WhatCannotBeTakenIsLetGoAgain)

@@ -115,16 +115,18 @@ namespace exec::compile
                          const std::set<std::string> &kept = {});
 
     /// The tree "Occupy" by which a run occupies `resources` before its first unit (D93), each once and all at the same time, by
-    /// its Occupying as its model has it. What it does not get a unit's own taking waits for. Empty where none offers one.
+    /// its Occupying as its model has it, then told that no task needs it where it stands (its Dismissing, D94), where it offers that and
+    /// nothing is on it. What it does not get a unit's own taking waits for. Empty where none offers one.
     std::string occupies(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &resources);
 
     /// The tree "Release" for a task that failed in a run that is gone (stopped, aborted, the controller started anew), so
     /// that its own release never ran: what `releases` and `takeouts` do, without the graph it ran. Each of `held` by its
     /// Releasing as the resource's model has it, the unit's `carrier` (what still has it; empty: nothing) as the other
     /// resource it names, and the carrier taken out of production, whether the task still holds it or not. Empty where
-    /// there is nothing to do. `of_run`: what a run had occupied for itself (D93), about no unit.
+    /// there is nothing to do. `of_run`: what a run had occupied for itself (D93), about no unit. `dismiss`: each is told first that it
+    /// is needed no longer, where it offers that (D94); not before a recovery, whose plan starts from how the line is.
     std::string frees(const reading::Environment &line, const reading::Reading &reading, const std::vector<std::string> &held,
-                      const std::string &carrier, int attempts = 3, int pause_ms = 2000, bool of_run = false);
+                      const std::string &carrier, int attempts = 3, int pause_ms = 2000, bool of_run = false, bool dismiss = false);
 
     /// Each role of `graph` -> the line's instances that may fill it: of its type (or its Only), offering every
     /// capability its leaves require. What the scheduler chooses among (step 8).

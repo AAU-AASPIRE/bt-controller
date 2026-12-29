@@ -106,11 +106,13 @@ namespace
                 std::cerr << std::endl;
             }
         // A product's graph says what is done, not when each resource is occupied: that follows from it (D93). A task's says it itself.
-        if (const auto *product = line.shell(info.product);
-            product && product->value("assetInformation", nlohmann::json::object()).value("assetType", "") != TASK)
-            graph = exec::use::withUses(std::move(graph), reading,
-                                        declared ? exec::compile::eligibleInstances(graph, line, reading, *declared)
-                                                 : exec::compile::eligibleInstances(graph, line, reading));
+        // Whichever says it, what is needed no longer is told so (D94).
+        const auto *product = line.shell(info.product);
+        const bool task = product && product->value("assetInformation", nlohmann::json::object()).value("assetType", "") == TASK;
+        const auto may = declared ? exec::compile::eligibleInstances(graph, line, reading, *declared)
+                                  : exec::compile::eligibleInstances(graph, line, reading);
+        graph = !product || task ? exec::use::withDismissals(std::move(graph), reading, may)
+                                 : exec::use::withUses(std::move(graph), reading, may);
         const auto compiled = exec::compile::compile(graph, line, reading, info.product, {},
                                                      declared.value_or(std::map<std::string, std::vector<std::string>>{}));
         kept = std::make_shared<BehaviorTreeController::CompiledProcess>(

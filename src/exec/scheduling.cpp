@@ -566,7 +566,7 @@ namespace exec::scheduling
             for (const auto &[path, ran] : lastRuns(paths, unit))
             {
                 const auto &p = graph.processes.at(path);
-                if (!p.binding || ran->status != "succeeded" || !ran->end || (p.capability != OCCUPYING && p.capability != RELEASING))
+                if (!p.binding || ran->status != "succeeded" || !ran->end || (p.capability != OCCUPYING && !givesBack(p)))
                     continue;
                 const auto instance = unit.assigned.find(p.binding->role);
                 if (instance == unit.assigned.end())

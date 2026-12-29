@@ -152,7 +152,7 @@ private:
     std::optional<BT::Tree> freeingTree(const std::string &task, const std::string &unit);
     void haltFreeing();
 
-    // ── What the run keeps (D93, BehaviorTreeController_keeping.cpp) ──
+    // ── What the run keeps (D93, D94, BehaviorTreeController_keeping.cpp) ──
     std::string session_;         // whom it is occupied for; empty where the graph says itself what each task occupies
     std::string run_unit_;        // stands for the unit in the run's own calls, which are about none
     std::set<std::string> keeps_; // the instances its units may use
@@ -164,7 +164,7 @@ private:
     /// Occupies it, before the first unit; and releases it, less what a unit that did not end is at.
     void occupyKept();
     void releaseKept(std::chrono::seconds limit, int attempts);
-    /// What the unit made by this task has: what is occupied for the task, and what it uses of the run's.
+    /// What the unit made by this task has: what is occupied for the task (where its graph says so), and what it uses of the run's.
     std::vector<std::string> inUseBy(const std::string &task);
     struct Handed
     {
